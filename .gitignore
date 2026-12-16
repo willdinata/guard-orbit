@@ -1,0 +1,6 @@
+/target
+*.wasm
+.env
+*.key
+*.pem
+secrets/

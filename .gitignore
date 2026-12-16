@@ -1,8 +1,16 @@
 /target
+target/
 *.wasm
 .env
+.env.*
 *.key
 *.pem
+*.log
+.DS_Store
+.secrets/
 secrets/
+venv/
+.venv/
+.stellar/
 __pycache__/
 *.pyc

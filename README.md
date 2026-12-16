@@ -40,8 +40,20 @@ check is this project's contribution.
 ## One-command demo
 
 ```sh
+export PATH="$HOME/.cargo/bin:$PATH"   # cargo, rustc, stellar live here
 /tmp/stellar-venv/bin/python scripts/demo-replay.py
 ```
+
+> **Fresh clone?** Read [`docs/RUN.md`](docs/RUN.md) first. The offline
+> steps (`cargo test`, `stellar contract build`, merchant + dashboard
+> tests) need no identity and no network after the first crate fetch.
+> The live steps (deploy, `pay`, demo replay, merchant buy) sign with
+> the `guarded-owner` testnet identity, which is deliberately not in
+> the repo — RUN.md gives the identity-creation steps and the exact
+> address constants you must substitute with your own. A full build
+> writes ~2 GB into `target/`; do not build inside a small `/tmp`
+> tmpfs — set `CARGO_TARGET_DIR` if space is tight (verified
+> 17 Dec 2026, see `docs/PROGRESS.md`).
 
 Reuses vault #5 on Stellar testnet and runs the whole story end to end:
 a good 0.01 USDC pay → a forced price-guard block (revert #12 +

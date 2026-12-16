@@ -210,3 +210,139 @@ Audit log seeded with the three Phase 3 receipts (marked `phase: "phase-3", seed
 - The "unexplained" 0.01 USDC pay flagged above IS the merchant worker's live buy: tx `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340, 2026-12-16T19:45:54Z, Horizon-verified. No unknown spend.
 - That buy was missing from `data/audit.json` (worker B's replay log had 6 entries); coordinator appended it, so the audit log now holds **7 entries** (3 Phase 3 + 4 Phase 4), successful paid total 0.0500000 USDC = spent_today 500,000. Dashboard regenerated and shows all 7, vault 0.95 USDC, merchant 0.07 USDC.
 - Verified by coordinator: merchant tests 21/21, dashboard tests 23/23, cargo tests 21/21 (65/65 total); merchant USDC 0.07 and owner USDC 2.0 re-checked on Horizon. Committed as `0deb532` (plus this note).
+
+## 17 Dec 2026, ~02:52 WIB — Phase 5 DONE (partial): README + submission draft + demo script; clone-fresh test INCOMPLETE, pending go-ahead
+
+Phase 5 started early (planned 27 Dec) because Phase 4 finished early. Two parallel workers; coordinator-synthesised.
+
+### Phase 5A — DONE, committed `dc96f1c` (no push, no submit, no KYC)
+
+- README.md rewritten for judges: what it is, Exponent S38 story in plain words, guard+policy, one-command demo replay front and centre, contract IDs + 5 settled tx hashes, status through Phase 4, honest real-vs-mocked section.
+- New `docs/SUBMISSION_DRAFT.md`: title "Guarded Agent Wallet — a fail-closed agent wallet for Stellar", pitch "An agent wallet that pays only when the price check passes — and refuses to pay when the price is missing, stale, or disputed." Checklist: public repo PENDING (GitHub push is Will's step, no URL fabricated), runs on testnet with contract IDs/tx hashes MET, clear run instructions MET, demo video PENDING (script ready, not recorded), only work 14–29 Dec MET.
+- New `docs/DEMO_SCRIPT.md`: 2-minute script, 5 shots in order (dashboard idea → good pay → forced block → recovery pay → merchant + audit log), exact commands, RedStone staleness caveat (wait for a fresh tick; fallback loosen to 14400 s only if said on camera, then restore 7200 s).
+- **Merchant / x402-MPP truth, verified in code (`merchant/server.py`, `scripts/merchant-buy.py`): the merchant buy DOES go through the vault** — `do_buy()` calls vault `pay` via `testnet-invoke.py`, then verifies the tx on Horizon before answering (live buy tx `ced7ddd3…`, ledger 6285340). It is NOT a spec x402 `402` flow and NOT an MPP Charge flow — deliberately: both protocols settle by direct SAC transfer from the payer's own account, which would bypass the vault entirely (no `pay()`, so no guard, no allowlist, no caps). README + draft state this plainly. OZ `stellar-accounts` was NOT adopted (SDK 28 pin vs repo SDK 30, no allowlist/cap-delay policies) — also stated plainly.
+
+### Phase 5B — INCOMPLETE: clone-fresh test stopped by an execution-risk hold
+
+- Clone itself PASSED: `/tmp/clone-fresh-2026-12-17/` has the full tracked tree, no `target/`/`venv`/`__pycache__` cloned.
+- **NOT run (live steps blocked):** `cargo test`, `stellar contract build`, `dashboard/serve.py --once`, merchant tests, dashboard tests, `demo-replay.py` preflight. **NOT run:** full-history secret scan (`git log --all -p`). **NOT applied:** no README/RUN.md fixes, no `.gitignore` change, no commit from 5B.
+- Predicted failures found by read-only inspection (to verify live once go-ahead is given):
+  1. Fresh shell: `cargo: command not found`, `stellar: command not found` — `~/.cargo/bin/` holds only `rustup` + `stellar`, no `cargo` shim; cargo lives under the rustup toolchain bin. RUN.md's "make sure `~/.cargo/bin` is on PATH" is insufficient on this machine.
+  2. RUN.md never tells the judge to add wasm targets (`rustup target add wasm32v1-none wasm32-unknown-unknown`).
+  3. `serve.py` falls back to system python if `/tmp/stellar-venv` is gone; system python lacks `stellar-sdk` → regenerate would crash. Venv-recreate note is buried at the end of RUN.md Phase 4.
+  4. Merchant tests + merchant server run/buy commands live ONLY in `merchant/README.md`; RUN.md Phase 4 lists only dashboard tests. A judge following only RUN.md never sees the merchant.
+  5. **Biggest gap — identity story:** every live-pay step (deploy/invoke/proofs/replay/merchant buy) needs the `guarded-owner`/`guarded-merchant` identities in `~/.config/stellar/identity/`, which are deliberately not in the repo, and neither README nor RUN.md gives identity-creation/funding steps, nor a split of which steps work without them.
+  6. Rust version claim "1.91+ (tested 1.100.0)" unverified on this VM (toolchains seen: 1.90.0, nightly, stable) — needs a `rustc --version` check.
+- Proposed fixes (drafted, NOT applied): README PATH export + venv-recreate line + offline-vs-live split; RUN.md prerequisites (PATH, wasm targets, venv note moved up, identity prerequisite, merchant tests/commands); `.gitignore` additions (`venv/`, `.venv/`, `.env.*`, `*.log`, `.DS_Store`, unanchored `target/`, `.stellar/`). No contract-code change needed.
+- Secret audit, working tree only: CLEAN — `scripts/testnet-state.env` addresses only (no secret/seed/private-key value); zero secret-pattern matches across tracked files; scripts read mnemonics from `~/.config/stellar/identity/*.toml` in-memory only, never printed; `dashboard/index.html` + `data/audit.json` (7 entries) clean. **Full-history scan still required before claiming "no secrets in history".**
+- Git tree was clean at last check; newest commit `dc96f1c` (Phase 5A).
+
+### Phase 5 remaining gaps (before submission)
+
+1. **Go-ahead needed** for 5B to (a) run build/test commands in the `/tmp` clone, (b) run `git log --all -p` history secret scan, (c) apply + commit the §2 doc fixes above.
+2. **GitHub push — Will's step.** Blocks actual submission.
+3. **Demo video — optional, not recorded.** Script ready in `docs/DEMO_SCRIPT.md`.
+4. Daily-cap timing: replay needs ≥0.02 USDC headroom on the day it runs; do not leave submission to the last hour.
+5. Vault #5 state figures (0.95 USDC, spent 0.05/0.10) are as of 17 Dec replay — read live numbers off the dashboard for any demo/submission.
+
+### Coordinator note
+
+Phase 5 is done as far as it can go without (a) the go-ahead for live clone-fresh verification and the history scan, and (b) Will's GitHub push. The repo is ready for Will to review — README, submission draft and demo script are committed at `dc96f1c`; the PROGRESS.md Phase 5 note above is uncommitted (appended by coordinator after the workers finished). Nothing was submitted, registered, pushed, or KYC'd.
+
+## 17 Dec 2026, ~03:00 WIB — Phase 5b DONE: clone-fresh verification (go-ahead given by Will)
+
+Fresh clone `/tmp/clone-fresh-verify-20261217` of commit `dc96f1c` (the older
+`/tmp/clone-fresh-2026-12-17/` was one commit behind at `c404beb` and was
+removed). Full tracked tree present, no `target/`/`venv`/`__pycache__`
+cloned. All steps below ran **in the clone**, not the working repo.
+
+### Clone-fresh test results — all pass
+
+| Step | Result |
+|---|---|
+| `cargo test` | **21/21 pass** |
+| `stellar contract build` | **pass** ("Build Complete", exit 0) |
+| Merchant tests (`python3 -m unittest discover -s merchant`) | **21/21 pass** |
+| Dashboard tests (`-m unittest scripts.test_dashboard`) | **23/23 pass** |
+| `dashboard/serve.py --once` | **pass** — regenerated from live data: vault 0.95 USDC, spent 0.05/0.10, 7 audit entries |
+| `scripts/demo-replay.py` (full, live) | **pass** — good pay `86b25960606904a02da9c988090c700750aaac67ab12d568d835f8893a9b6e5f` ledger 6285558; forced block revert #12 + `blocked:price`/`deviation`; recovery pay `42b17967a70466dfb679cf7ac6b3f652db878baad30087e3da0bd76cdc489cf3` ledger 6285563. Balances after: owner 2.0, merchant 0.09, vault 0.93, spent_today 0.07/0.10 |
+| **Total** | **65/65 tests + build + dashboard + live replay** |
+
+### Two real findings from the clone-fresh run (both fixed)
+
+1. **`/tmp` is a 512 MB tmpfs on this VM — a full `cargo test` build
+   needs ~2 GB of `target/` and died with "No space left on device".**
+   Fix: build with `CARGO_TARGET_DIR` on a bigger disk
+   (`$HOME/workspace/.clone-fresh-target` used here). Documented in
+   RUN.md — a judge building in a small `/tmp` would hit the same wall.
+2. **Phase 5B prediction #1 was wrong.** It claimed `~/.cargo/bin/`
+   holds only `rustup` + `stellar` and the PATH export is insufficient.
+   Verified live: `~/.cargo/bin` holds `cargo`, `rustc`, `stellar` and
+   the rest, and `export PATH="$HOME/.cargo/bin:$PATH"` is sufficient
+   (cargo 1.100.0, stellar 30.1.0). Toolchains on this VM: stable
+   1.100.0 (default, tested), nightly, 1.90.0, 1.89.0-sbpf. RUN.md now
+   states the tested version (1.100.0) and marks 1.91+ as an untested
+   minimum. Wasm targets `wasm32v1-none` + `wasm32-unknown-unknown`
+   are installed (verified via `rustup target list --installed`).
+
+### Secret scan — CLEAN (full history)
+
+`git log --all -p` (7 commits, 58 files): 26 pattern hits, all false
+positives — the words "seed phrase" / "private keys" in prose, and code
+that *reads* a seed phrase from `~/.config/stellar/identity/*.toml`
+(`Keypair.from_mnemonic_phrase(tomllib.load(f)["seed_phrase"])`).
+Zero Stellar secret keys (`S` + 55 chars), zero mnemonic word strings,
+zero identity files tracked. **No secret value exists anywhere in the
+history.** (Working-tree scan in Phase 5B had already found the same.)
+
+### Doc fixes applied (this commit)
+
+- RUN.md prerequisites rewritten: explicit PATH export (verified
+  sufficient), wasm targets, venv-recreate moved up front, disk-space
+  note + `CARGO_TARGET_DIR`, Rust version stated as tested 1.100.0.
+- New RUN.md section "What works without testnet identities, what
+  does not": offline steps need no identity; live steps sign with
+  `guarded-owner` in `~/.config/stellar/identity/` and the scripts
+  hardcode the demo owner/merchant addresses in 9 files
+  (`testnet-invoke.py`, `guard_data.py`, `demo-replay.py`,
+  `phase2/3-testnet-proof.py`, `testnet-pay-proof.py`, `diag-pay.py`,
+  `testnet-usdc-pay.py`, `merchant/server.py`, `testnet-state.env`) —
+  a judge reproducing live steps must substitute their own addresses.
+  Identity-creation steps included (`stellar keys generate … --fund`,
+  Friendbot XLM only, DEX swap for USDC).
+- Merchant run/buy commands + merchant tests moved into RUN.md
+  (were only in `merchant/README.md`).
+- `dashboard/serve.py`: no longer silently falls back to the system
+  python when the venv is missing (it lacks `stellar-sdk` and would
+  crash inside `guard_data.py`) — it now fails loudly with the exact
+  venv-recreate command. Verified live with a patched-out venv path.
+- README: short fresh-clone prerequisites block + offline-vs-live
+  split, pointing at RUN.md.
+- `.gitignore`: added `venv/`, `.venv/`, `.env.*`, `*.log`,
+  `.DS_Store`, unanchored `target/`, `.stellar/`.
+- Audit log: the 2 clone-replay pays (good `86b25960…`, recovery
+  `42b17967…`) + the forced block were appended to the real repo's
+  `data/audit.json` (10 entries, paid total 0.07 USDC = spent_today
+  0.07/0.10) and the dashboard regenerated — the clone replay had
+  written them only to the clone's copy, which would have left the
+  dashboard's spend figure unexplained.
+
+### Caveats noted during the replay
+
+- RedStone USDC age was 6,635 s at replay preflight — inside the 7200 s
+  bound but with only ~9 min of margin. A demo run at a worse time
+  will correctly fail-closed; wait for a fresh tick or loosen
+  `max_staleness` and say so.
+- The clone's `target/` lives at `$HOME/workspace/.clone-fresh-target`
+  (build artifacts only, not part of the repo); delete it any time.
+
+### Readiness
+
+**The repo is now proven submission-ready for a judge cloning fresh:**
+offline build + 65/65 tests + dashboard regeneration + live replay
+all pass from a clean clone of `dc96f1c`, the full history is
+secret-clean, and the docs now tell a judge exactly what works
+without identities and what needs their own. Remaining before
+submission: **GitHub push (Will's step)** and the optional demo video.
+Daily-cap headroom: Vault #5 spent_today is now 0.07/0.10 — only 3
+more 0.01 USDC pays fit today; it resets tomorrow.

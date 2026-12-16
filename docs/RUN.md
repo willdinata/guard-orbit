@@ -2,12 +2,71 @@
 
 ## Prerequisites
 
-- Rust 1.91+ (tested with 1.100.0) — make sure `~/.cargo/bin` is on PATH.
-- Stellar CLI 30+ (tested with 30.1.0) — `stellar contract build` only.
-  The CLI cannot reach the testnet RPC from some networks (egress proxy);
-  all on-chain calls below use the Python SDK instead (see below).
-- Python 3.12 with `stellar-sdk` 17.0.2: `python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`
-- Testnet identities: `guarded-owner`, `guarded-merchant` (Stellar CLI identities in `~/.config/stellar/identity/`). Never commit these files or print their seed phrases.
+- Rust **1.100.0** (tested; 1.91+ is the stated minimum, older versions
+  untested) and Stellar CLI **30.1.0** (tested; 30+ required).
+  Both live under `~/.cargo/bin` on this machine — a fresh shell needs:
+  ```sh
+  export PATH="$HOME/.cargo/bin:$PATH"
+  cargo --version   # 1.100.0
+  stellar --version # 30.1.0
+  ```
+  (Verified: `~/.cargo/bin` does hold `cargo`, `rustc` and `stellar` —
+  the PATH export alone is sufficient; no rustup shim juggling needed.)
+- Wasm targets, needed by `stellar contract build`:
+  ```sh
+  rustup target add wasm32v1-none wasm32-unknown-unknown
+  ```
+- Python 3.12 with `stellar-sdk` 17.0.2, in a venv:
+  ```sh
+  python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk
+  ```
+  If the VM restarts, `/tmp/stellar-venv` may be gone — recreate it
+  **before** running anything below. `dashboard/serve.py` fails loudly
+  with the recreate command if the venv is missing instead of silently
+  falling back to the system python (which lacks `stellar-sdk`).
+- **Disk space:** a full build writes ~2 GB into `target/`. `/tmp` on
+  some machines is a small tmpfs (512 MB here) — do not build in `/tmp`.
+  If space is tight, point the build elsewhere:
+  ```sh
+  export CARGO_TARGET_DIR="$HOME/workspace/.clone-fresh-target"
+  ```
+
+## What works without testnet identities, what does not
+
+**Works with no identities and no network (after the first crate
+fetch):** `cargo test`, `stellar contract build`, the merchant tests,
+the dashboard tests, and `dashboard/serve.py --once` (the dashboard
+fetches live vault/oracle data, which needs network + the venv, but no
+signing identity).
+
+**Needs testnet identities:** every live-pay step — deploy, `init`,
+`pay`, the Phase 2/3 proof scripts, `scripts/demo-replay.py`, and the
+merchant buy. They sign with the Stellar CLI identity
+`guarded-owner` in `~/.config/stellar/identity/guarded-owner.toml`
+(and the merchant identity for trustlines). Those files are
+deliberately **not** in the repo and are never printed or committed.
+
+To reproduce the live steps with your own identities:
+1. Create them on testnet and fund with XLM:
+   ```sh
+   stellar keys generate guarded-owner --network testnet --fund
+   stellar keys generate guarded-merchant --network testnet --fund
+   ```
+   (Friendbot funds XLM only. For testnet USDC, use the DEX swap in
+   `scripts/dex-swap-xlm-usdc.py` — the Circle faucet is web-only,
+   reCAPTCHA-gated, and rate-limited to one request per 2 h.)
+2. Give the merchant a USDC trustline first, or `pay` fails with SAC
+   error 13 (`TrustlineMissingError`) — see
+   `scripts/add-usdc-trustlines.py`.
+3. **Substitute your own addresses.** The live scripts hardcode the
+   demo owner/merchant addresses (`OWNER` / `MERCHANT` constants in
+   `scripts/testnet-invoke.py`, `scripts/guard_data.py`,
+   `scripts/demo-replay.py`, `scripts/phase2-testnet-proof.py`,
+   `scripts/phase3-testnet-proof.py`, `merchant/server.py`, and
+   `scripts/testnet-state.env`) and `testnet-invoke.py` asserts the
+   signer matches the hardcoded owner. A fresh clone cannot run the
+   live steps as-is without editing those constants to your own
+   addresses — the offline tests and the build do not need this.
 
 ## Build and test (no network needed after first fetch)
 
@@ -132,6 +191,15 @@ python3 dashboard/serve.py --port 8123     # default port is 8123
 # Preflight checks spent_today headroom and live oracle ages first and
 # aborts rather than exceeding the daily cap or silently loosening the
 # guard. Safe to re-run the next day. Receipts land in data/audit.json.
+# Needs the guarded-owner identity (see Prerequisites).
+
+# Demo merchant (stdlib only; needs the guarded-owner identity for buys):
+python3 merchant/server.py                 # http://127.0.0.1:8000/ (PORT env to change)
+curl http://127.0.0.1:8000/status
+curl -X POST http://127.0.0.1:8000/buy
+python3 scripts/merchant-buy.py            # buy with Horizon verification
+# Merchant tests (stdlib unittest, 21 tests, no chain calls):
+python3 -m unittest discover -s merchant -v
 
 # Audit log (JSON Lines, one object per line, append-only):
 /tmp/stellar-venv/bin/python scripts/audit-log.py list
@@ -141,11 +209,6 @@ python3 dashboard/serve.py --port 8123     # default port is 8123
 # Tests (stdlib unittest, 23 tests):
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
 ```
-
-Note: if the VM restarts, `/tmp/stellar-venv` may be gone — recreate it first
-(`python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`).
-The dashboard server itself is stdlib-only, but its live-data fetch runs
-`scripts/guard_data.py` through the venv python.
 
 Phase 4 replay receipts (17 Dec 2026 ~02:46 WIB, Vault #5):
 good pay `00774f178f02e5f7b17fb6373c01115bffdafafd5617302ef17243501c973a6b`

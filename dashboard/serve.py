@@ -34,9 +34,17 @@ CAVEAT = ("RedStone testnet USDC ticks arrive roughly every ~80 min, so the "
 
 
 def fetch_live_data() -> dict:
-    py = str(VENV_PY) if VENV_PY.exists() else sys.executable
+    # Do NOT fall back to sys.executable: the system python lacks
+    # stellar-sdk, so a silent fallback would crash inside guard_data.py
+    # with an ImportError. Fail loudly with the fix instead.
+    if not VENV_PY.exists():
+        raise SystemExit(
+            "stellar venv python not found at /tmp/stellar-venv/bin/python "
+            "(e.g. after a VM restart). Recreate it first:\n"
+            "  python3 -m venv /tmp/stellar-venv && "
+            "/tmp/stellar-venv/bin/pip install stellar-sdk")
     out = subprocess.run(
-        [py, str(ROOT / "scripts" / "guard_data.py"), "--json"],
+        [str(VENV_PY), str(ROOT / "scripts" / "guard_data.py"), "--json"],
         capture_output=True, text=True, timeout=120, check=True)
     return json.loads(out.stdout)
 

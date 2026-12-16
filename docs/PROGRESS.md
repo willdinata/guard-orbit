@@ -175,3 +175,33 @@ Full results in `docs/PRICE_GUARD.md`. Headlines (probe time unix ~1797449600):
 /tmp/stellar-venv/bin/python scripts/testnet-invoke.py CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO set_guard_params 7200 0   # force a deviation block, then set back to 7200 200
 ```
 
+
+## 17 Dec 2026, ~02:46 WIB — Phase 4b DONE: dashboard + audit log + one-command demo replay (Vault #5 reused)
+
+No new vault deployed. All work is in `dashboard/`, `scripts/demo-replay.py`, `scripts/audit-log.py`, `scripts/guard_data.py` (shared live-data + audit helpers), `scripts/test_dashboard.py`, `data/audit.json`.
+
+### Files
+
+- `scripts/guard_data.py` — shared module: live vault state (config/caps/spent_today/balance/allowlist/guard via Soroban simulation), live Reflector + RedStone probe, Horizon USDC balances + tx-ledger lookup, pure guard math (`deviation_bps`, `guard_would_block`), JSON-Lines audit append/read. `--json` mode feeds the dashboard.
+- `dashboard/serve.py` — stdlib only. Regenerates `dashboard/index.html` from live data (calls `guard_data.py --json` through `/tmp/stellar-venv/bin/python`), then serves it on `http://127.0.0.1:8123/index.html`. `--once` regenerates without serving. Shows vault balance, spent-today vs daily cap (with bar), per-tx cap, allowlist, live Reflector + RedStone prices with ages in seconds, deviation in bps, max_staleness / max_deviation_bps, guard verdict, and the audit log. The RedStone staleness caveat is shown in a highlighted box.
+- `scripts/demo-replay.py` — one command, reuses Vault #5: preflight (spent_today headroom, vault balance, live oracle ages — aborts cleanly instead of silently loosening guard params if a feed is stale) → good pay → forced block (`set_guard_params 7200 0`, revert #12 + `blocked:price`/`deviation` event, no tx hash) → restore (7200, 200) → recovery pay → Horizon balance verification → appends all three attempts to the audit log. Safe to re-run the next day: aborts if headroom < 0.02 USDC.
+- `scripts/audit-log.py` — CLI (`list`, `seed`, `summary`, `append`). Format: JSON Lines, one object per line, append-only, at `data/audit.json`. Reverts record `tx_hash: null` — never invented.
+- `scripts/test_dashboard.py` — stdlib unittest, **23/23 pass**: deviation math (incl. the live Phase 3 feed pair), stale-feed (incl. the RedStone 8000 s case) and divergent-feed verdicts, the `max_deviation_bps = 0` forced-block case, vault-config / allowlist / oracle-price SCVal decoding with realistic inputs, audit append/read round-trip, Phase 3 seed idempotency, dashboard rendering (live values, caveat, blocked verdict, revert row with no tx link).
+
+### Live replay receipts (Vault #5, 17 Dec 2026 ~02:46 WIB)
+
+Preflight: spent_today 300,000 (headroom 700,000), vault 0.97 USDC, Reflector $0.99989318 age 98 s, RedStone $0.99984383 age 5,598 s, deviation 0 bps, guard (7200, 200) — both feeds fresh, no staleness loosening needed.
+
+- **GOOD pay 0.01 USDC: `00774f178f02e5f7b17fb6373c01115bffdafafd5617302ef17243501c973a6b`, ledger 6285351.**
+- **BLOCKED pay:** `set_guard_params(7200, 0)` tx `d25228c6ef80f6c14ad6978f3d028fb7265dae4e9db48cfc58d93192e7c0ec93`, ledger 6285353; simulation reverts `HostError: Error(Contract, #12)` with diagnostic event words `price`, `blocked`, `deviation`. No tx hash — the revert was never submitted.
+- Restore `set_guard_params(7200, 200)`: `d0a13c4d21f93078b2d216efa431c44445bca648e04e9013b98e7b34921fad30`, ledger 6285354.
+- **RECOVERY pay 0.01 USDC: `0bf371e77a49b2e62c78f63d18b8bbf645c339618198256a5eb48283b16b4592`, ledger 6285357.**
+
+Balances verified on Horizon after: owner USDC 2.0000000, merchant USDC 0.0700000, vault USDC 0.9500000, spent_today 500,000 (0.05 / 0.10 USDC). Dashboard regenerated after the replay and verified to show the 0.95 USDC balance, 0.05/0.10 spend, and both new tx hashes; served once and fetched with HTTP 200.
+
+Audit log seeded with the three Phase 3 receipts (marked `phase: "phase-3", seeded: true`) and now holds 6 entries (3 Phase 3 + 3 Phase 4).
+
+### Two things the coordinator should know
+
+1. **An unexplained 0.01 USDC pay happened between the pre-replay check and the replay.** At ~02:30 WIB the vault showed spent_today 200,000 / balance 0.98 USDC; at replay preflight (~02:46 WIB) it showed 300,000 / 0.97 USDC. That pay was not made by this worker. Merchant math is consistent (0.04 Phase 3 + 0.01 unexplained + 0.02 replay = 0.07). Possibly the parallel merchant worker; the replay still fit comfortably in the daily cap (final spent_today 500,000 of 1,000,000). Worth confirming with the other worker before the next demo — only 5 more 0.01 pays fit today.
+2. **`/tmp` was wiped by a service restart mid-task** (the stellar venv vanished; `dashboard/serve.py --once` then failed until the venv was recreated with `python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`, which took ~19 s). If the demo machine restarts, recreate the venv before running the dashboard or replay. The dashboard itself is stdlib-only, but its live-data fetch needs the venv python.

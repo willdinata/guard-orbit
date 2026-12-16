@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Guarded Agent Wallet — testnet dashboard</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:960px;margin:2em auto;padding:0 1em;color:#111}
+h1{font-size:1.5em} h2{margin-top:1.5em;border-top:1px solid #ccc;padding-top:.5em}
+table{border-collapse:collapse;width:100%} td,th{border:1px solid #ccc;padding:.35em .5em;text-align:left;font-size:.9em;vertical-align:top}
+.ok{color:#0a7d2c;font-weight:bold} .bad{color:#b00020;font-weight:bold}
+.caveat{background:#fff3cd;border:1px solid #e6c200;padding:.7em 1em;border-radius:6px}
+code{font-size:.9em} .muted{color:#666;font-size:.85em}
+.bar{background:#eee;height:14px;border-radius:7px;overflow:hidden}
+.bar>div{background:#0a7d2c;height:100%}
+</style></head><body>
+<h1>Guarded Agent Wallet — Stellar testnet dashboard</h1>
+<p class="muted">Vault <code>CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO</code> · generated 2026-12-16T19:51:18.508871Z (live data, not hardcoded) · <a href="https://stellar.expert/explorer/testnet/contract/CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO">StellarExpert</a></p>
+
+<h2>Vault</h2>
+<table>
+<tr><th>Owner</th><td><code>GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3</code></td></tr>
+<tr><th>Token (USDC)</th><td><code>CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA</code></td></tr>
+<tr><th>Vault balance</th><td><strong>0.9500000 USDC</strong> (9500000 units)</td></tr>
+<tr><th>Spent today</th><td>0.0500000 / 0.1000000 USDC (50.0% of daily cap)</td></tr>
+<tr><td colspan="2"><div class="bar"><div style="width:50.0%"></div></div></td></tr>
+<tr><th>Per-tx cap</th><td>0.0500000 USDC (500000 units)</td></tr>
+<tr><th>Daily cap</th><td>0.1000000 USDC (1000000 units)</td></tr>
+<tr><th>Expiry</th><td>1828986027 (unix)</td></tr>
+<tr><th>Revoked</th><td>False</td></tr>
+<tr><th>Allowlist</th><td><ul><li><code>GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX</code></li></ul></td></tr>
+</table>
+<p>Owner USDC (Horizon): <strong>2.0000000</strong> · Merchant USDC (Horizon): <strong>0.0700000</strong></p>
+
+<h2>Price guard</h2>
+<table>
+<tr><th>Feed A — Reflector External</th><td><code>CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63</code><br>price $0.99985678910433 · ts 1797450600 · age <strong>75 s</strong></td></tr>
+<tr><th>Feed B — RedStone adapter</th><td><code>CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3</code><br>price $0.99984383 · ts 1797444800 · age <strong>5875 s</strong></td></tr>
+<tr><th>Deviation</th><td><strong>0 bps</strong> (max 200 bps)</td></tr>
+<tr><th>max_staleness</th><td>7200 s</td></tr>
+<tr><th>Guard verdict now</th><td class="ok">PASS — a pay would clear the guard</td></tr>
+</table>
+<p class="caveat"><strong>Staleness caveat:</strong> RedStone testnet USDC ticks arrive roughly every ~80 min, so the RedStone price shown here can be over an hour old and still be inside the guard&#x27;s max_staleness of 7200 s (2 h). If it ever ages past 7200 s, the vault correctly fail-closes: pay blocks until a fresh tick arrives (or the owner loosens max_staleness explicitly via set_guard_params and records it). A stale feed never pays.</p>
+
+<h2>Audit log <span class="muted">(data/audit.json — JSON Lines, append-only; reverts have no tx hash)</span></h2>
+<table><tr><th>Time (UTC)</th><th>Phase</th><th>Kind</th><th>Amount</th><th>Outcome</th><th>Reason</th><th>Tx</th><th>Ledger</th><th>Dev (bps)</th><th>Note</th></tr>
+<tr><td>2026-12-16T19:45:54Z</td><td>phase-4</td><td>good</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c'>ced7ddd3f6c1…</a></td><td>6285340</td><td>—</td><td>Phase 4 merchant live buy via merchant/server.py POST /buy (guard prices not recorded by merchant worker at buy time; guard was 7200s/200bps, pay succeeded so both feeds were inside bounds).</td></tr>
+<tr><td>2026-12-16T19:47:36.748449Z</td><td>phase-4</td><td>recovery</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/0bf371e77a49b2e62c78f63d18b8bbf645c339618198256a5eb48283b16b4592'>0bf371e77a49…</a></td><td>6285357</td><td>0</td><td>Phase 4 demo replay, recovery pay after the guard restore.</td></tr>
+<tr><td>2026-12-16T19:47:01.852838Z</td><td>phase-4</td><td>blocked</td><td>0.0100000</td><td>blocked</td><td>deviation</td><td><em>no tx hash — revert, never submitted</em></td><td>—</td><td>0</td><td>Forced deviation block via set_guard_params(7200, 0); simulation error: HostError: Error(Contract, #12); diagnostic event words: [&#x27;price&#x27;, &#x27;blocked&#x27;, &#x27;deviation&#x27;].</td></tr>
+<tr><td>2026-12-16T19:46:55.295528Z</td><td>phase-4</td><td>good</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/00774f178f02e5f7b17fb6373c01115bffdafafd5617302ef17243501c973a6b'>00774f178f02…</a></td><td>6285351</td><td>0</td><td>Phase 4 demo replay, good pay with a fresh live price.</td></tr>
+<tr><td>2026-12-16T19:46:30.849270Z</td><td>phase-3</td><td>recovery</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/c35d337803905b045c091ac7a50a32ca7c5abd8f249ee3cb9ff40d212fe67362'>c35d33780390…</a></td><td>6285283</td><td>—</td><td>Phase 3 recovery pay #2 after restoring set_guard_params(7200, 200). Guard prices at the time were not recorded in the Phase 3 log, hence null here.</td></tr>
+<tr><td>2026-12-16T19:46:30.849130Z</td><td>phase-3</td><td>blocked</td><td>0.0100000</td><td>blocked</td><td>deviation</td><td><em>no tx hash — revert, never submitted</em></td><td>—</td><td>—</td><td>Phase 3 forced deviation block: set_guard_params(7200, 0), simulation reverted HostError: Error(Contract, #12) with blocked:price / deviation event. No tx hash exists for a revert — it was never submitted.</td></tr>
+<tr><td>2026-12-16T19:46:30.848863Z</td><td>phase-3</td><td>good</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2'>f38c3945f966…</a></td><td>6285280</td><td>0</td><td>Phase 3 proof pay #1, good live price (docs/PROGRESS.md).</td></tr>
+</table>
+<p class="muted">Regenerate: <code>python3 dashboard/serve.py --once</code> · Replay: <code>/tmp/stellar-venv/bin/python scripts/demo-replay.py</code></p>
+</body></html>

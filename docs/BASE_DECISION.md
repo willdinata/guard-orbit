@@ -29,6 +29,31 @@ No licence to verify. Several hundred lines of unaudited Rust (`__check_auth`, a
 - **Days 19–21:** the vault's policy is re-expressed on top of OZ `stellar-accounts` v0.8.0 (pinned): the OZ account becomes the agent's signing identity (owner rule + capped agent rule with spending-limit + recipient-guard policies), and the fail-closed price guard becomes a custom policy / guard contract call. The hand-rolled vault remains as the treasury contract the OZ account controls, or is replaced by the OZ account directly if that proves cleaner — decision recorded here when made.
 - The price guard itself (Reflector + RedStone SEP-40) is custom code either way; neither library provides it.
 
+## Phase 2 decision (17 Dec 2026, ~02:30 WIB) — OZ attempt made, hand-rolled vault extended
+
+**Genuine attempt, then decision on evidence.** `stellar-accounts =0.8.0` was
+fetched from crates.io and its source read (crate extracted to `/tmp`, since
+removed):
+
+- Licence confirmed **MIT** in the published crate metadata.
+- **SDK mismatch:** the crate pins `soroban-sdk = "28.0.0"`; this repo is on
+  SDK 30 / Stellar CLI 30.1.0. Adopting OZ would force a workspace downgrade
+  to SDK 28 and re-verification of the whole toolchain.
+- **Wrong shape for this phase:** it is a full smart-account framework (its
+  own `__check_auth`, context rules, signer registry), not an embeddable
+  vault-policy library. The 0.8.0 crate ships only three policies
+  (`simple_threshold`, `weighted_threshold`, `spending_limit`) — **no
+  recipient-allowlist policy** (grep for recipient/allowlist: nothing) and
+  **no cap-raise-delay policy**. Expiry exists only as a rule `valid_until`
+  ledger sequence. So OZ would not have provided either Phase 2 policy;
+  both would still be custom code, plus a hand-rolled client signer
+  (the TS `smart-account-kit` still does not support v0.8.0).
+- **Decision:** extend the hand-rolled vault for Phase 2 (expiry +
+  24h cap-raise delay, ~150 lines, 13/13 unit tests, proven on testnet as
+  vault #4). OZ stays the documented base for the signing-identity layer
+  (owner rule + capped agent rule) when the demo needs a real smart
+  account — that is a separate, larger step, not a Phase 2 shortcut.
+
 ## Verified testnet addresses (17 Dec 2026)
 
 | Item | Address |

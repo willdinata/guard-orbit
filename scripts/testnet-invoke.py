@@ -5,7 +5,12 @@ Usage:
     /tmp/stellar-venv/bin/python scripts/testnet-invoke.py <contract-id> <fn> [args...]
 
 Functions: init, add_recipient, remove_recipient, revoke, pay, get_config,
-get_allowlist, get_spent_today, get_balance, version.
+get_allowlist, get_spent_today, get_balance, version, set_caps, set_expiry,
+get_pending_caps.
+
+init sets expiry to now + 365 days (unix seconds). set_expiry takes a unix
+timestamp (0 = never expires). set_caps takes per-tx and daily caps in
+smallest units; raises take effect after a 24h delay, lowers are immediate.
 
 Amounts are in the token's smallest units (USDC/XLM: 7 decimals).
 The owner secret is derived in-memory from the CLI identity seed phrase;
@@ -42,8 +47,12 @@ def main() -> int:
     client = ContractClient(contract_id, RPC_URL, Network.TESTNET_NETWORK_PASSPHRASE)
 
     if fn == "init":
+        import time
+        expiry = int(time.time()) + 365 * 86400
+        print(f"expiry (now + 365d): {expiry}")
         params = [scval.to_address(OWNER), scval.to_address(USDC),
-                  scval.to_int128(500_000), scval.to_int128(1_000_000)]
+                  scval.to_int128(500_000), scval.to_int128(1_000_000),
+                  scval.to_uint64(expiry)]
     elif fn == "init_xlm":
         from stellar_sdk import Asset
         xlm_sac = Asset.native().contract_id(Network.TESTNET_NETWORK_PASSPHRASE)
@@ -54,14 +63,18 @@ def main() -> int:
         params = [scval.to_address(sys.argv[3] if len(sys.argv) > 3 else MERCHANT)]
     elif fn == "pay":
         params = [scval.to_address(sys.argv[3]), scval.to_int128(int(sys.argv[4]))]
+    elif fn == "set_caps":
+        params = [scval.to_int128(int(sys.argv[3])), scval.to_int128(int(sys.argv[4]))]
+    elif fn == "set_expiry":
+        params = [scval.to_uint64(int(sys.argv[3]))]
     elif fn in ("revoke", "get_config", "get_allowlist", "get_spent_today",
-                "get_balance", "version"):
+                "get_balance", "version", "get_pending_caps"):
         params = []
     else:
         print(f"unknown function: {fn}", file=sys.stderr)
         return 2
 
-    READ_ONLY = {"get_config", "get_allowlist", "get_spent_today", "get_balance", "version"}
+    READ_ONLY = {"get_config", "get_allowlist", "get_spent_today", "get_balance", "version", "get_pending_caps"}
     assembled = client.invoke(fn, params, source=OWNER, signer=signer)
     if fn in READ_ONLY:
         assembled.simulate()

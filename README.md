@@ -19,7 +19,9 @@ This guard is the exact failure mode behind Exponent's S38: a missing price entr
 
 ## Status
 
-Day 1–2 (17 Dec): **done, except real-USDC funding.** Bare vault deployed on Stellar testnet, initialised, allowlisted; full pay path proven end-to-end with a self-issued TEST asset (0.01 TEST, tx `1558ae47…`). The real USDC vault holds 0 USDC — testnet USDC needs the Circle faucet (web + reCAPTCHA, a manual step). See `docs/PROGRESS.md` for all contract IDs and transaction hashes.
+Day 1–2 (17 Dec): **done, real-USDC funding proven.** Bare vault deployed on Stellar testnet, initialised, allowlisted; real 0.01 USDC payment proven (tx `211c4635…`, ledger 6285001). Vault #1 holds 0.99 USDC, owner holds 4.0 USDC (3.0 after Phase 2 funding — see below).
+
+**Phase 2 (17 Dec, ~02:30 WIB): done.** Policy enforcement landed in `guarded-wallet 0.2.0`: vault expiry + 24h cap-raise delay (lowering is immediate). 13/13 unit tests pass. New vault #4 `CCDM7LRL2HOSNPBXEHIMJRBRJUSLZPGDALDEJPGE7RSWMFLITAFFIHJY` deployed on testnet, funded with 1.0 USDC, successful 0.01 USDC pay proven (tx `19f6729a…`, ledger 6285133), plus revert proofs for over-cap, wrong-recipient, raise-not-yet-effective and expired. See `docs/PROGRESS.md` for all contract IDs and transaction hashes.
 
 ## How to run
 

@@ -23,6 +23,8 @@ Day 1–2 (17 Dec): **done, real-USDC funding proven.** Bare vault deployed on S
 
 **Phase 2 (17 Dec, ~02:30 WIB): done.** Policy enforcement landed in `guarded-wallet 0.2.0`: vault expiry + 24h cap-raise delay (lowering is immediate). 13/13 unit tests pass. New vault #4 `CCDM7LRL2HOSNPBXEHIMJRBRJUSLZPGDALDEJPGE7RSWMFLITAFFIHJY` deployed on testnet, funded with 1.0 USDC, successful 0.01 USDC pay proven (tx `19f6729a…`, ledger 6285133), plus revert proofs for over-cap, wrong-recipient, raise-not-yet-effective and expired. See `docs/PROGRESS.md` for all contract IDs and transaction hashes.
 
+**Phase 3 (17 Dec, ~02:55 WIB): done.** Fail-closed price guard landed in `guarded-wallet 0.3.0`: `pay` reads USDC/USD from two live oracles — Reflector External (SEP-40) and the RedStone multi-feed adapter — and blocks (revert + `blocked:price` event) if either feed is missing, stale, non-positive, or the two disagree beyond 200 bps. 21/21 unit tests pass. New vault #5 `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` deployed on testnet, funded with 1.0 USDC; good-price pay proven (tx `f38c3945…`, ledger 6285280), deviation block proven by simulation (`Error(Contract, #12)` + `blocked:price`/`deviation` event, forced deterministically with `max_deviation_bps = 0`), recovery pay proven (tx `c35d3378…`, ledger 6285283). Design + live probe results: `docs/PRICE_GUARD.md`.
+
 ## How to run
 
 Prerequisites: Rust 1.91+ (tested with 1.100.0), Stellar CLI 30+.
@@ -42,8 +44,7 @@ Full run instructions: `docs/RUN.md` (to be completed as the build lands).
 
 ## Layout
 
-- `contracts/guarded_wallet/` — the vault: policy (caps, allowlist, expiry, revoke) + payment entry point.
-- `contracts/price_guard/` — the fail-closed SEP-40 guard (Reflector + RedStone).
+- `contracts/guarded_wallet/` — the vault: policy (caps, allowlist, expiry, revoke) + payment entry point + fail-closed price guard (check 0 of `pay`). The guard lives inside the vault, not a separate contract — see `docs/PRICE_GUARD.md` for why.
 - `merchant/` — demo merchant charging 0.01 USDC per request.
 - `scripts/` — testnet deploy / fund / demo scripts.
 - `docs/` — progress log with contract IDs and tx hashes.

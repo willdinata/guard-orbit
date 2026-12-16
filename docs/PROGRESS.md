@@ -116,7 +116,7 @@ Circle faucet re-request failed with "Limit exceeded — We'll have more test to
 - Merchant USDC: 0.0200000 (0.01 from vault #1 + 0.01 from vault #4)
 - Vault #1 untouched by Phase 2 (still holds 0.99 USDC); no DEX swap needed — owner balance covered the funding.
 
-### How to replay
+### How to replay (Phase 2)
 
 ```sh
 /tmp/stellar-venv/bin/python scripts/phase2-testnet-proof.py  # deploys a fresh vault, runs the whole proof
@@ -124,3 +124,54 @@ Circle faucet re-request failed with "Limit exceeded — We'll have more test to
 /tmp/stellar-venv/bin/python scripts/testnet-invoke.py CCDM7LRL2HOSNPBXEHIMJRBRJUSLZPGDALDEJPGE7RSWMFLITAFFIHJY set_caps 800000 1000000
 /tmp/stellar-venv/bin/python scripts/testnet-invoke.py CCDM7LRL2HOSNPBXEHIMJRBRJUSLZPGDALDEJPGE7RSWMFLITAFFIHJY get_pending_caps
 ```
+
+## 17 Dec 2026, ~02:55 WIB — Phase 3 DONE: fail-closed price guard (Reflector + RedStone)
+
+### Oracle probe (live, before any guard code was written)
+
+Full results in `docs/PRICE_GUARD.md`. Headlines (probe time unix ~1797449600):
+
+- **Reflector External feed `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` — WORKS.** SEP-40, decimals 14, resolution 300 (5-min ticks), base USD. USDC is listed as `Other("USDC")` (NOT `Stellar(contract)` — that returns `None`). `lastprice(Other("USDC"))` = $0.99986418585297, ts 1797449400, 195 s old.
+- **RedStone multi-feed adapter `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` — WORKS, but is NOT SEP-40.** Spec fetched on-chain: no `lastprice`/`decimals`/`assets`; the read path is `read_price_data_for_feed(feed_id: String)` returning `{package_timestamp: u64 (ms), price: U256, write_timestamp: u64 (ms)}`. `read_price_data_for_feed("USDC")` = $0.99984383 (8 dec), package ts 1797444800 s — **~81 min old at probe**. Cross-checks live: ETH $1,342.48, BTC $43,575.79, XLM $0.11297, PYUSD $0.99992. `SolvBTC` errors (`InvalidAction`): not every listed feed has data.
+- **Do NOT price USDC (verified, not assumed):** Reflector Fiat feed `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` (fiat only — EUR/GBP/…/XAU, no USDC; `lastprice` = `None`); Reflector DEX feed `CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP` (9 Stellar assets, none is USDC); RedStone per-asset feeds (BTC/ETH only, no USDC); RedStone mainnet SEP-40 `CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF` (wrong network).
+- Consequence for the default: RedStone testnet USDC ticks ~80 min apart, so the first-suggested 3600 s staleness bound would false-block a healthy live feed. Default is **7200 s (2 h)** — 24 missed Reflector ticks, survivable for RedStone cadence, still catches a dead feed within hours. `max_deviation_bps` default **200 (2 %)**; the live feeds agreed to ~2 bps at probe.
+
+### Design (see `docs/PRICE_GUARD.md`)
+
+- **Guard logic lives inside the vault contract**, not a separate `contracts/price_guard/` contract: one deploy, one auth/storage/events surface; the guard's only external calls are vault → oracle reads either way. A separate guard contract would add a vault → guard hop for zero reuse benefit.
+- `pay` runs `check_price_guard` as check 0, before revoked/expiry/policy. Any failure reverts with new `Error::PriceGuardBlocked` (12) and emits `blocked:price` with a reason symbol (`unconfigured`, `missing`, `call_failed`, `stale`, `nonpositive`, `deviation`). A missing price entry **blocks — never skips** (the Exponent S38 mode). Both oracle calls go through `try_invoke_contract`, so a trapping callee becomes a block, not a host-error abort.
+- Normalisation: Reflector 14-decimal price ÷ 10⁶ → 8 decimals; RedStone U256 8-decimal price via `to_u128` (overflow → block); RedStone ms timestamps ÷ 1,000 → seconds. Deviation is checked against the mean price in integer math.
+- Owner-settable: `set_guard(feed_a, feed_b)` installs the feeds with defaults; `set_guard_params(max_staleness, max_deviation_bps)` tunes them (`max_deviation_bps > 10000` rejected). An unconfigured vault cannot pay at all — there is no "guard off" state that pays. `get_guard` view added.
+- **Unit tests: 21/21 pass** (`cargo test`) — the 13 Phase 1–2 tests (their `setup()` now wires fresh mock oracles, since the guard is fail-closed; assertions unchanged) plus 8 new guard tests with mock oracles (`MockReflector` SEP-40, `MockRedStone` adapter, ledger-time-relative timestamps, no live calls): good price passes, stale blocks (+ restore unblocks), missing Reflector price (`None`) blocks, missing RedStone feed (contract without the function) blocks, divergent prices block (+ restore unblocks), unconfigured guard blocks, `max_deviation_bps = 0` blocks then restoring 200 passes, guard + policy together (good price but over-cap still blocks; stale price but otherwise-valid pay still blocks).
+- Two test bugs found and fixed en route: mock timestamps are ledger-time-relative, so stale tests must set the ledger clock ahead of the mocked age (default ledger ts is 0 and `saturating_sub` made every tick "fresh").
+
+### Testnet receipts — Vault #5 (Phase 3, NEW instance)
+
+- Contract ID: `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO`
+- Wasm id: `ed4029cc55ec1e834a37deec75f25bcf3d06da8a3cb1d388bb3873645653c9f1`
+- Version: `guarded-wallet 0.3.0 phase-3-guard` (verified on-chain via `version`).
+- Init (owner, USDC, per-tx 500,000, daily 1,000,000, expiry 1828986027 = now+365d): `6a077487a751bd1091ef5f2b49acae6247095e31b7f62eb1c78f2428bb68aaa3`
+- Set guard (Reflector EXT + RedStone adapter, defaults 7200s / 200bps): `32eb38db01d168382cd0937c3b8840afd611a240c182599bda051129188ea1dd`
+- Add recipient (merchant): `af96ed480d6c29da248b03ab358fea55319ca03aea114c9ac32c352db10b18f0`
+- Fund (SAC transfer 1.0 USDC owner → vault #5): `1d26dce1b8cd7ce75695143ba78e2065683ce5a6c2f7aba7a8302766f9bb2e11`, ledger 6285279
+- **SUCCESSFUL pay #1, 0.01 USDC (100,000) vault → merchant, good live price: `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280, successful (Horizon-verified).** Live prices at the time: Reflector $0.99984806 (age 311 s), RedStone $0.99984383 (age 5,211 s) — both inside 7200 s, deviation ~0.4 bps.
+- **BLOCKED pay proof — method stated plainly:** `set_guard_params(7200, 0)` (tx `100acbfb9fe6499f599d716ba3ab06438961946da715744cbe72645329395e87`) forces a deviation block, because the two live feeds differ by ~2 bps > 0. The live feeds cannot be made stale/divergent on demand, so the parameter-forced block is the deterministic proof. Simulation reverts with `HostError: Error(Contract, #12)` (= PriceGuardBlocked); the diagnostic event contains topics `blocked` + `price` and data `deviation` (re-verified in a second run after the restore: `set_guard_params(7200,0)` tx `dd4565b0a67d743fb7f2a480265232615f8adecb58f79f5e6236dc2b90fa4844`, same error + event). No tx hash exists for a revert — same as Phase 2.
+- Restore `set_guard_params(7200, 200)`: `420dfd1496f356da4692ca79119f435285187ec73fe71c995e4d1e92218b1c21` (second restore `baaa3430f5c95abbd11dcdc50f53b405994a12b095a79abaf1c8b1a9361974e6`).
+- **RECOVERY pay #2, 0.01 USDC vault → merchant after the restore: `c35d337803905b045c091ac7a50a32ca7c5abd8f249ee3cb9ff40d212fe67362`, ledger 6285283, successful (Horizon-verified).** The vault is usable again after a guard block.
+- Note: RedStone's USDC tick was 5,211 s old at pay time — inside the 7200 s bound but with only ~33 min of margin. If a demo runs when the RedStone tick is older than 2 h, the pay will (correctly, fail-closed) block until the next RedStone push; wait for a fresh tick or loosen `max_staleness` via `set_guard_params` and say so.
+
+### Balances verified on Horizon after the proof run
+
+- Owner USDC: **2.0000000** (3.0 − 1.0 funding for vault #5), XLM 19,985.67
+- Vault #5 USDC: **0.9800000**, spent_today 200,000, caps 500,000/1,000,000, expiry 1828986027, revoked=false, guard (7200, 200)
+- Merchant USDC: **0.0400000** (0.01 vault #1 + 0.01 vault #4 + 0.02 vault #5)
+- Vault #4 untouched by Phase 3 (still holds 0.99 USDC); vault #1 untouched (0.99 USDC). No DEX swap needed — owner balance covered the funding.
+
+### How to replay (Phase 3)
+
+```sh
+/tmp/stellar-venv/bin/python scripts/phase3-testnet-proof.py  # deploys a fresh vault, runs the whole proof
+/tmp/stellar-venv/bin/python scripts/testnet-invoke.py CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO get_guard
+/tmp/stellar-venv/bin/python scripts/testnet-invoke.py CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO set_guard_params 7200 0   # force a deviation block, then set back to 7200 200
+```
+

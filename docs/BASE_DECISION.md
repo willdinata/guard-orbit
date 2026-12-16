@@ -68,3 +68,10 @@ removed):
 | RedStone testnet ETH/USD | `CBCT7A5D5SBYUNXYD223N7ODZGENYJPEK32XNVWM3DJ4YFIWQGZUHWIM` |
 
 Note: there is **no single RedStone testnet SEP-40 contract**; mainnet SEP-40 is `CBMGLKUQZVSAIL5CPDDAWSUY7MAKXISHMOZEVLMBUWBMFGHRJSR4WYRF`. On testnet use the multi-feed adapter / per-asset feeds, or Reflector for SEP-40.
+
+## Phase 3 probe notes (17 Dec 2026, ~02:40 WIB — see `docs/PRICE_GUARD.md`)
+
+- Reflector External prices USDC as `Other("USDC")`, 14 decimals, 5-min ticks; `lastprice(Stellar(USDC))` returns `None` on it.
+- RedStone adapter is **not SEP-40**: read path is `read_price_data_for_feed("USDC")`, price U256 8 decimals, timestamps in **milliseconds**. USDC tick was ~81 min old at probe — hence the guard's default `max_staleness` of 7200 s (not 3600 s).
+- Reflector Fiat feed has **no USDC** (fiat only); Reflector DEX feed's 9 Stellar assets include **neither USDC nor XLM**; RedStone per-asset feeds are BTC/ETH only. The guard's two live sources are Reflector External + RedStone adapter.
+- Guard implemented **inside the vault contract**, not as a separate `contracts/price_guard/` contract (one deploy, one auth/storage/events surface; the guard's only external calls are vault → oracle reads either way).

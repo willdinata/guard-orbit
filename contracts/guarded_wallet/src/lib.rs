@@ -1,10 +1,11 @@
-//! Guarded Agent Wallet — vault with Phase 2 policy enforcement.
+//! Guarded Agent Wallet — vault with Phase 2 policy enforcement and the
+//! Phase 3 fail-closed price guard.
 //!
 //! A Soroban vault holding testnet USDC. The owner funds it with a plain
 //! asset transfer; `pay` moves USDC from the vault to an allowlisted
 //! recipient, but only if the payment is within the per-transaction cap
 //! and the daily cap, the vault has not been revoked, and the vault has
-//! not expired.
+//! not expired — and only if the on-chain price guard passes (check 0).
 //!
 //! Phase 2 policy (this version):
 //! * Expiry — the vault has an expiry timestamp; `pay` after expiry
@@ -16,16 +17,26 @@
 //!   pending one. See `docs/BASE_DECISION.md` for why this is hand-rolled
 //!   rather than OpenZeppelin `stellar-accounts` v0.8.0.
 //!
-//! The fail-closed price guard (Reflector + RedStone, SEP-40) is NOT in
-//! this contract yet — it lands 22–24 Dec as `contracts/price_guard` and
-//! is wired into `pay` then as check 0 (before any policy check). Until
-//! then, `pay` enforces policy only.
+//! Phase 3 price guard (this version) — see `docs/PRICE_GUARD.md` for the
+//! full design and the live oracle probe results. In short: `pay` first
+//! reads the USDC price from TWO independent live sources — Reflector's
+//! External CEX/DEX feed (SEP-40, `lastprice(Other("USDC"))`, 14 decimals)
+//! and RedStone's multi-feed adapter (`read_price_data_for_feed("USDC")`,
+//! U256, 8 decimals, millisecond timestamps) — and blocks the payment
+//! (revert + `blocked:price` event) if either feed is unconfigured,
+//! missing, unreadable, stale, non-positive, or the two disagree beyond
+//! `max_deviation_bps`. A missing price entry BLOCKS; it never skips the
+//! check — that skip is the Exponent S38 failure mode this guard exists
+//! to prevent. The guard lives inside this contract (not a separate
+//! `price_guard` contract): one deploy, one auth/storage/events surface,
+//! and the guard's only external calls are vault -> oracle reads either
+//! way (see `docs/PRICE_GUARD.md` for the justification).
 
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token, Address, Env, String, Symbol,
-    Vec,
+    contract, contracterror, contractimpl, contracttype, token, Address, Env, IntoVal, String,
+    Symbol, U256, Vec,
 };
 
 #[contracttype]
@@ -58,6 +69,62 @@ pub struct PendingCaps {
 /// Seconds a cap raise waits before taking effect (24h).
 pub const CAP_CHANGE_DELAY: u64 = 86400;
 
+// --- Phase 3: fail-closed price guard (see docs/PRICE_GUARD.md) ---
+
+/// SEP-40 price data as returned by Reflector's `lastprice`.
+#[contracttype]
+#[derive(Clone)]
+pub struct Sep40PriceData {
+    pub price: i128,
+    pub timestamp: u64,
+}
+
+/// SEP-40 asset argument. Reflector's External feed lists USDC as
+/// `Other("USDC")` — NOT as `Stellar(USDC contract)` (that returns None).
+#[contracttype]
+#[derive(Clone)]
+pub enum Sep40Asset {
+    Stellar(Address),
+    Other(Symbol),
+}
+
+/// RedStone adapter price data as returned by
+/// `read_price_data_for_feed`. Timestamps are MILLISECONDS and the price
+/// is a U256 — both differ from Reflector and are normalised in
+/// `check_price_guard`.
+#[contracttype]
+#[derive(Clone)]
+pub struct RedStonePriceData {
+    pub package_timestamp: u64,
+    pub price: U256,
+    pub write_timestamp: u64,
+}
+
+/// The guard's live configuration. Both feeds price the vault's token
+/// (USDC) in USD; feed A is a SEP-40 feed (Reflector External), feed B
+/// is a RedStone-style adapter.
+#[contracttype]
+#[derive(Clone)]
+pub struct GuardConfig {
+    pub feed_a: Address,
+    pub feed_b: Address,
+    /// Max age of a price tick, in seconds, before it counts as stale.
+    pub max_staleness: u64,
+    /// Max disagreement between the two feeds, in basis points.
+    pub max_deviation_bps: u32,
+}
+
+/// Default max staleness (2h). Reflector ticks every 5 min, so 2h is 24
+/// missed ticks; the live RedStone testnet USDC tick was ~81 min old at
+/// probe time, so 1h would false-block a healthy feed. See
+/// `docs/PRICE_GUARD.md`.
+pub const DEFAULT_MAX_STALENESS: u64 = 7200;
+/// Default max deviation between the two feeds (200 bps = 2%).
+pub const DEFAULT_MAX_DEVIATION_BPS: u32 = 200;
+/// Reflector quotes 14 decimals; the guard normalises to 8 (RedStone's
+/// scale) by dividing by 10^6.
+const REFLECTOR_TO_8_DECIMALS: i128 = 1_000_000;
+
 #[contracttype]
 #[derive(Clone)]
 pub struct DaySpend {
@@ -82,12 +149,17 @@ pub enum Error {
     /// Vault expiry timestamp has passed.
     Expired = 10,
     BadCap = 11,
+    /// Fail-closed price guard blocked the payment (missing / stale /
+    /// divergent price, or the guard is not configured). The reason is in
+    /// the `blocked:price` event.
+    PriceGuardBlocked = 12,
 }
 
 const CONFIG: Symbol = Symbol::short("config");
 const ALLOW: Symbol = Symbol::short("allow");
 const SPEND: Symbol = Symbol::short("spend");
 const PEND: Symbol = Symbol::short("pend");
+const GUARD: Symbol = Symbol::short("guard");
 
 fn config(env: &Env) -> Config {
     env.storage()
@@ -132,6 +204,122 @@ fn promote_pending(env: &Env, cfg: &Config) -> Config {
         env.storage().instance().remove(&PEND);
     }
     eff
+}
+
+// --- Phase 3 price guard internals ---
+
+fn guard_config(env: &Env) -> Option<GuardConfig> {
+    env.storage().instance().get(&GUARD)
+}
+
+fn emit_blocked_price(env: &Env, reason: &str) {
+    env.events().publish(
+        (
+            Symbol::new(env, "blocked"),
+            Symbol::new(env, "price"),
+        ),
+        Symbol::new(env, reason),
+    );
+}
+
+/// Check 0 of `pay`: the fail-closed price guard. Reads the USDC price
+/// from both configured feeds and blocks unless both are fresh, positive,
+/// and agree within `max_deviation_bps`. Any failure mode — unconfigured
+/// guard, missing price, unreadable feed, stale tick, non-positive price,
+/// divergent prices — emits `blocked:price` with the reason and returns
+/// `Err(PriceGuardBlocked)`. A missing price NEVER skips the check.
+fn check_price_guard(env: &Env) -> Result<(), Error> {
+    let guard = match guard_config(env) {
+        Some(g) => g,
+        None => {
+            emit_blocked_price(env, "unconfigured");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+    let now = env.ledger().timestamp();
+
+    // Feed A — Reflector SEP-40: lastprice(Other("USDC")) -> Option<PriceData>.
+    // try_invoke_contract so a trap / contract error becomes a block, not
+    // a host-error abort of the whole payment.
+    let asset = Sep40Asset::Other(Symbol::new(env, "USDC"));
+    let args_a = Vec::from_array(env, [asset.into_val(env)]);
+    let res_a: Result<
+        Result<Option<Sep40PriceData>, soroban_sdk::ConversionError>,
+        Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
+    > = env.try_invoke_contract(
+        &guard.feed_a,
+        &Symbol::new(env, "lastprice"),
+        args_a,
+    );
+    let price_a = match res_a {
+        Ok(Ok(Some(pd))) => pd,
+        Ok(Ok(None)) => {
+            emit_blocked_price(env, "missing");
+            return Err(Error::PriceGuardBlocked);
+        }
+        _ => {
+            emit_blocked_price(env, "call_failed");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+
+    // Feed B — RedStone adapter: read_price_data_for_feed("USDC") -> PriceData.
+    let feed_id = String::from_str(env, "USDC");
+    let args_b = Vec::from_array(env, [feed_id.into_val(env)]);
+    let res_b: Result<
+        Result<RedStonePriceData, soroban_sdk::ConversionError>,
+        Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
+    > = env.try_invoke_contract(
+        &guard.feed_b,
+        &Symbol::new(env, "read_price_data_for_feed"),
+        args_b,
+    );
+    let price_b = match res_b {
+        Ok(Ok(pd)) => pd,
+        _ => {
+            emit_blocked_price(env, "call_failed");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+
+    // Normalise both prices to 8 decimals. Reflector: 14 -> 8 (divide by
+    // 10^6). RedStone: already 8 decimals, U256 -> u128 (reject overflow).
+    let a8: i128 = price_a.price / REFLECTOR_TO_8_DECIMALS;
+    let b_raw: u128 = match price_b.price.to_u128() {
+        Some(v) => v,
+        None => {
+            emit_blocked_price(env, "call_failed");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+    if b_raw > i128::MAX as u128 {
+        emit_blocked_price(env, "call_failed");
+        return Err(Error::PriceGuardBlocked);
+    }
+    let b8: i128 = b_raw as i128;
+    if a8 <= 0 || b8 <= 0 {
+        emit_blocked_price(env, "nonpositive");
+        return Err(Error::PriceGuardBlocked);
+    }
+
+    // Staleness. Reflector timestamps are seconds; RedStone's are
+    // milliseconds. A future timestamp counts as fresh.
+    let ts_b_secs = price_b.package_timestamp / 1000;
+    if now.saturating_sub(price_a.timestamp) > guard.max_staleness
+        || now.saturating_sub(ts_b_secs) > guard.max_staleness
+    {
+        emit_blocked_price(env, "stale");
+        return Err(Error::PriceGuardBlocked);
+    }
+
+    // Deviation against the mean price, in integer math.
+    let diff = if a8 >= b8 { a8 - b8 } else { b8 - a8 };
+    let mean = (a8 + b8) / 2;
+    if diff * 10_000 > guard.max_deviation_bps as i128 * mean {
+        emit_blocked_price(env, "deviation");
+        return Err(Error::PriceGuardBlocked);
+    }
+    Ok(())
 }
 
 #[contract]
@@ -304,12 +492,83 @@ impl GuardedWallet {
         Ok(())
     }
 
+    /// Owner-only: install (or replace) the price-guard feeds.
+    /// `feed_a` is a SEP-40 feed (Reflector External) queried with
+    /// `lastprice(Other("USDC"))`; `feed_b` is a RedStone-style adapter
+    /// queried with `read_price_data_for_feed("USDC")`. Installs the
+    /// default parameters (`max_staleness` 7200s, `max_deviation_bps` 200);
+    /// tune them with `set_guard_params`. Until the guard is configured,
+    /// `pay` is blocked (fail-closed). A payment made while the guard is
+    /// unconfigured can never happen — there is no "guard off" state that
+    /// pays.
+    pub fn set_guard(env: Env, feed_a: Address, feed_b: Address) -> Result<(), Error> {
+        let cfg = config(&env);
+        cfg.owner.require_auth();
+        if cfg.revoked {
+            return Err(Error::Revoked);
+        }
+        env.storage().instance().set(
+            &GUARD,
+            &GuardConfig {
+                feed_a: feed_a.clone(),
+                feed_b: feed_b.clone(),
+                max_staleness: DEFAULT_MAX_STALENESS,
+                max_deviation_bps: DEFAULT_MAX_DEVIATION_BPS,
+            },
+        );
+        env.events().publish(
+            (Symbol::new(&env, "guard_set"),),
+            (feed_a, feed_b),
+        );
+        Ok(())
+    }
+
+    /// Owner-only: tune the guard parameters. `max_deviation_bps` above
+    /// 10000 (100%) is rejected. Setting `max_deviation_bps` to 0 blocks
+    /// any payment where the two feeds differ at all; setting
+    /// `max_staleness` to 0 blocks any tick older than the current second.
+    pub fn set_guard_params(
+        env: Env,
+        max_staleness: u64,
+        max_deviation_bps: u32,
+    ) -> Result<(), Error> {
+        let cfg = config(&env);
+        cfg.owner.require_auth();
+        if cfg.revoked {
+            return Err(Error::Revoked);
+        }
+        if max_deviation_bps > 10_000 {
+            return Err(Error::BadCap);
+        }
+        let mut guard = match guard_config(&env) {
+            Some(g) => g,
+            None => {
+                return Err(Error::PriceGuardBlocked);
+            }
+        };
+        guard.max_staleness = max_staleness;
+        guard.max_deviation_bps = max_deviation_bps;
+        env.storage().instance().set(&GUARD, &guard);
+        env.events().publish(
+            (Symbol::new(&env, "guard_params"),),
+            (max_staleness, max_deviation_bps),
+        );
+        Ok(())
+    }
+
+    /// The guard configuration (feeds + parameters). Panics if the guard
+    /// has not been configured yet.
+    pub fn get_guard(env: Env) -> GuardConfig {
+        guard_config(&env).unwrap_or_else(|| panic!("guard not configured"))
+    }
+
     /// Pay `amount` of the vault's token to an allowlisted recipient.
     ///
     /// Checks, in order (fail-closed: any failure reverts, no payment):
-    /// 0. (Phase 3 seam) price guard — NOT wired yet; when it lands it
-    ///    runs here, before any of the below settles: stale / missing /
-    ///    divergent price blocks the payment.
+    /// 0. price guard — both oracle feeds fresh, positive, and agreeing
+    ///    within `max_deviation_bps` (emits `blocked:price` with the
+    ///    reason, reverts with `PriceGuardBlocked`); a missing price
+    ///    blocks, it never skips the check.
     /// 1. vault initialised and not revoked (emits `blocked:revoked`)
     /// 2. vault not expired (emits `blocked:expired`)
     /// 3. caller is the owner (the agent acts with the owner's key)
@@ -319,6 +578,8 @@ impl GuardedWallet {
     /// 6. today's spend + amount <= daily cap
     /// 7. vault balance covers the payment
     pub fn pay(env: Env, recipient: Address, amount: i128) -> Result<(), Error> {
+        // Check 0 — fail-closed price guard, before any policy check.
+        check_price_guard(&env)?;
         let cfg = config(&env);
         if cfg.revoked {
             env.events().publish(
@@ -422,7 +683,7 @@ impl GuardedWallet {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "guarded-wallet 0.2.0 phase-2-policy")
+        String::from_str(&env, "guarded-wallet 0.3.0 phase-3-guard")
     }
 }
 

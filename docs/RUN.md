@@ -12,11 +12,47 @@
 ## Build and test (no network needed after first fetch)
 
 ```sh
-cargo test          # 13 unit tests: happy path, over-cap, wrong recipient,
+cargo test          # 21 unit tests: happy path, over-cap, wrong recipient,
                     # over-daily-cap, revoke, day reset, double-init,
-                    # expiry (3), cap-raise delay (3)
+                    # expiry (3), cap-raise delay (3), price guard (8)
 stellar contract build
 ```
+
+## Phase 3 price guard (Reflector + RedStone, fail-closed)
+
+`pay` reads the USDC price from two live oracles before any policy check and
+blocks (revert + `blocked:price` event) if either feed is missing, stale,
+non-positive, or the two disagree beyond the deviation limit. A missing price
+blocks — it never skips the check. Full design + live probe results:
+`docs/PRICE_GUARD.md`.
+
+```sh
+PY=/tmp/stellar-venv/bin/python
+$PY scripts/testnet-invoke.py <CONTRACT_ID> set_guard
+    # installs Reflector External (SEP-40) + RedStone adapter with defaults:
+    # max_staleness 7200s, max_deviation_bps 200. Until set_guard is called,
+    # pay is blocked (fail-closed) — there is no "guard off" state that pays.
+$PY scripts/testnet-invoke.py <CONTRACT_ID> set_guard_params <MAX_STALENESS_S> <MAX_DEVIATION_BPS>
+    # e.g. 7200 0 forces a deviation block (the live feeds differ by ~2 bps);
+    # 7200 200 restores the default
+$PY scripts/testnet-invoke.py <CONTRACT_ID> get_guard   # feeds + parameters (read-only)
+```
+
+Replay the whole Phase 3 testnet proof (deploys a fresh vault, probes the live
+feeds, proves one successful pay + a forced deviation block + a recovery pay):
+
+```sh
+/tmp/stellar-venv/bin/python scripts/phase3-testnet-proof.py
+# Vault #5: CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO
+# Successful pay tx: f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2, ledger 6285280
+# Recovery pay tx: c35d337803905b045c091ac7a50a32ca7c5abd8f249ee3cb9ff40d212fe67362, ledger 6285283
+# Blocked pay: simulation error HostError: Error(Contract, #12) + blocked:price / deviation event
+```
+
+Note: the RedStone testnet USDC tick runs ~80 min old at times. If a demo runs
+when it is older than `max_staleness` (7200 s), the pay will (correctly,
+fail-closed) block until the next RedStone push — wait for a fresh tick or
+loosen `max_staleness` via `set_guard_params` and say so.
 
 ## Phase 2 policy (expiry + cap-change delay)
 

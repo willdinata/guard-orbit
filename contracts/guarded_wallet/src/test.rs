@@ -3,11 +3,107 @@
 //! so 0.01 USDC = 100_000).
 
 use soroban_sdk::{
+    contract, contractimpl, contracttype,
     testutils::{Address as _, Ledger},
-    token, Address, Env,
+    token, Address, Env, String, Symbol, U256,
 };
 
-use crate::{GuardedWallet, GuardedWalletClient};
+use crate::{
+    GuardedWallet, GuardedWalletClient, RedStonePriceData, Sep40Asset, Sep40PriceData,
+};
+
+// --- Phase 3 mock oracles (implement the two live interfaces) ---
+
+/// Mock Reflector SEP-40 feed. Prices are ledger-time-relative: the
+/// returned timestamp is `ledger_timestamp - age_secs`, so the mock stays
+/// fresh across tests that move the ledger clock. Defaults (no `set` call):
+/// price 99_986_418_585_297 (= $0.99986 at 14 decimals), age 0, present.
+#[contract]
+pub struct MockReflector;
+
+#[contracttype]
+#[derive(Clone)]
+pub struct MockReflectorState {
+    pub price: i128,
+    pub age_secs: u64,
+    pub present: bool,
+}
+
+#[contractimpl]
+impl MockReflector {
+    pub fn set(env: Env, price: i128, age_secs: u64, present: bool) {
+        env.storage().instance().set(
+            &Symbol::short("state"),
+            &MockReflectorState {
+                price,
+                age_secs,
+                present,
+            },
+        );
+    }
+
+    pub fn lastprice(env: Env, _asset: Sep40Asset) -> Option<Sep40PriceData> {
+        let st: MockReflectorState =
+            env.storage()
+                .instance()
+                .get(&Symbol::short("state"))
+                .unwrap_or(MockReflectorState {
+                    price: 99_986_418_585_297,
+                    age_secs: 0,
+                    present: true,
+                });
+        if !st.present {
+            return None;
+        }
+        Some(Sep40PriceData {
+            price: st.price,
+            timestamp: env.ledger().timestamp().saturating_sub(st.age_secs),
+        })
+    }
+}
+
+/// Mock RedStone adapter. Defaults: price 99_984_383 (= $0.99984 at
+/// 8 decimals), age 0.
+#[contract]
+pub struct MockRedStone;
+
+#[contracttype]
+#[derive(Clone)]
+pub struct MockRedStoneState {
+    pub price: u128,
+    pub age_secs: u64,
+}
+
+#[contractimpl]
+impl MockRedStone {
+    pub fn set(env: Env, price: u128, age_secs: u64) {
+        env.storage().instance().set(
+            &Symbol::short("state"),
+            &MockRedStoneState { price, age_secs },
+        );
+    }
+
+    pub fn read_price_data_for_feed(env: Env, _feed_id: String) -> RedStonePriceData {
+        let st: MockRedStoneState =
+            env.storage()
+                .instance()
+                .get(&Symbol::short("state"))
+                .unwrap_or(MockRedStoneState {
+                    price: 99_984_383,
+                    age_secs: 0,
+                });
+        let ts_ms = env
+            .ledger()
+            .timestamp()
+            .saturating_sub(st.age_secs)
+            .saturating_mul(1000);
+        RedStonePriceData {
+            package_timestamp: ts_ms,
+            price: U256::from_u128(&env, st.price),
+            write_timestamp: ts_ms,
+        }
+    }
+}
 
 fn setup(env: &Env) -> (GuardedWalletClient, Address, Address, Address, Address) {
     let owner = Address::generate(env);
@@ -18,7 +114,32 @@ fn setup(env: &Env) -> (GuardedWalletClient, Address, Address, Address, Address)
     let client = GuardedWalletClient::new(env, &contract_id);
     // per-tx cap 0.05 USDC (500_000), daily cap 0.10 USDC (1_000_000)
     client.init(&owner, &token_id, &500_000, &1_000_000, &0); // expiry 0 = never
+    // Phase 3: the guard is fail-closed — a vault with no guard configured
+    // cannot pay at all, so every test vault gets fresh mock oracles.
+    let reflector = env.register(MockReflector, ());
+    let redstone = env.register(MockRedStone, ());
+    client.set_guard(&reflector, &redstone);
     (client, owner, merchant, contract_id, token_id)
+}
+
+/// A vault with NO guard configured (fail-closed: pay must block).
+fn setup_unguarded(env: &Env) -> (GuardedWalletClient, Address, Address, Address) {
+    let owner = Address::generate(env);
+    let merchant = Address::generate(env);
+    let token_admin = Address::generate(env);
+    let token_id = env.register_stellar_asset_contract_v2(token_admin).address();
+    let contract_id = env.register(GuardedWallet, ());
+    let client = GuardedWalletClient::new(env, &contract_id);
+    client.init(&owner, &token_id, &500_000, &1_000_000, &0);
+    (client, merchant, contract_id, token_id)
+}
+
+fn mock_reflector<'a>(env: &'a Env, client: &'a GuardedWalletClient<'a>) -> MockReflectorClient<'a> {
+    MockReflectorClient::new(env, &client.get_guard().feed_a)
+}
+
+fn mock_redstone<'a>(env: &'a Env, client: &'a GuardedWalletClient<'a>) -> MockRedStoneClient<'a> {
+    MockRedStoneClient::new(env, &client.get_guard().feed_b)
 }
 
 fn mint_to(env: &Env, token_id: &Address, to: &Address, amount: i128) {
@@ -162,6 +283,10 @@ fn init_with_past_expiry_blocks_pay() {
     env.ledger().set_timestamp(2_000_000);
     // Expiry already in the past at init time: vault is born expired.
     client.init(&owner, &token_id, &500_000, &1_000_000, &1_000_000);
+    // Guard must be configured so the pay fails on expiry, not on the guard.
+    let reflector = env.register(MockReflector, ());
+    let redstone = env.register(MockRedStone, ());
+    client.set_guard(&reflector, &redstone);
     client.add_recipient(&merchant);
     mint_to(&env, &token_id, &contract_id, 100_000_000);
     let res = client.try_pay(&merchant, &100_000);
@@ -252,4 +377,141 @@ fn lower_cancels_pending_raise_and_raise_daily_waits() {
     client.set_caps(&100_000, &500_000);
     assert_eq!(client.get_pending_caps().daily_cap, None);
     assert_eq!(client.get_config().daily_cap, 500_000);
+}
+
+// --- Phase 3: fail-closed price guard ---
+
+#[test]
+fn guard_good_price_passes() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // Both mocks are fresh and agree (~$0.99986 vs ~$0.99984, ~2 bps).
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_stale_feed_blocks() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // Ledger clock must be ahead of the mocked age, or the mock's
+    // saturating timestamp math cannot express "old" (default ts is 0).
+    env.ledger().set_timestamp(2_000_000);
+    // Reflector tick 100_000 s old — far past the 7200 s default.
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &100_000, &true);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    // Restoring a fresh tick unblocks the same payment.
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &0, &true);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_missing_reflector_price_blocks() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // lastprice returns None: the S38 case — must block, never skip.
+    mock_reflector(&env, &client).set(&0, &0, &false);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_missing_redstone_feed_blocks() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // Point feed B at a contract with no read_price_data_for_feed function:
+    // the cross-contract call fails, and the payment must block.
+    let no_such_fn = env.register(MockReflector, ());
+    client.set_guard(&client.get_guard().feed_a, &no_such_fn);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_divergent_prices_block() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // RedStone at $0.90 while Reflector says ~$1.00: ~10% apart, past 2%.
+    mock_redstone(&env, &client).set(&90_000_000, &0);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    // Back to agreement: the same payment goes through.
+    mock_redstone(&env, &client).set(&99_984_383, &0);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_unconfigured_blocks() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, merchant, vault, token_id) = setup_unguarded(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // No set_guard call: fail-closed, pay must block.
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_zero_deviation_blocks_then_restoring_passes() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // The two live mocks differ by ~2 bps; 0 bps tolerance blocks that.
+    client.set_guard_params(&7200, &0);
+    assert!(client.try_pay(&merchant, &100_000).is_err());
+    // Restoring the 200 bps default unblocks the same payment.
+    client.set_guard_params(&7200, &200);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_and_policy_together() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    let token = token::Client::new(&env, &token_id);
+    // (a) Good price, but over the per-tx cap: policy still blocks.
+    let res = client.try_pay(&merchant, &600_000);
+    assert!(res.is_err());
+    assert_eq!(token.balance(&merchant), 0);
+    // (b) Stale price, but otherwise-valid pay: guard still blocks.
+    // (Ledger clock ahead of the mocked age — see guard_stale_feed_blocks.)
+    env.ledger().set_timestamp(2_000_000);
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &100_000, &true);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token.balance(&merchant), 0);
+    // (c) Fresh price + within cap: pays.
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &0, &true);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token.balance(&merchant), 100_000);
 }

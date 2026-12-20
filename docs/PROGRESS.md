@@ -637,3 +637,52 @@ with the Phase 7 proof once Vault #7 lands.
   deploy). Vercel is NOT connected on this machine (`vercel status`:
   not_connected) — deploy is Will's step: import the repo in Vercel,
   Root Directory `website`, Framework Other, no build command.
+
+## 21 Dec 2026, ~03:35 WIB — Product built: agent connector (MCP) + Freighter web pay
+
+Will: "hold the submission, let's build the product first." The gap was
+honest: the vault had no agent connection and no user-facing way to pay.
+
+### Phase 1 — Agent connector (MCP), PROVEN live
+- `agent_connector/vault.py` — core ops reusing `scripts/guard_data.py`
+  + the signing pattern from `scripts/testnet-invoke.py` / `demo-replay.py`.
+  `agent_connector/server.py` — MCP server (stdio, `mcp` SDK 2.4.0,
+  `MCPServer`), 4 tools: `get_balance`, `get_guard_status`, `get_limits`,
+  `pay`. `agent_connector/demo_agent.py` — scripted agent driving the
+  server over MCP stdio (ClientSession). 14 unit tests, no live calls.
+- Real bug found and fixed while building: `StdioServerParameters(env=None)`
+  spawns the server with an EMPTY environment, so it loses HTTPS_PROXY and
+  cannot reach Soroban RPC from this VM (SSL wrong-version error). Fixed by
+  passing `env=dict(os.environ)`; documented in the code.
+- Live proof (21 Dec 2026, via MCP tools only): guard Reflector
+  $0.99980460 (57 s), RedStone $0.99983475 (12,317 s), deviation 0 bps,
+  verdict null; limits 5/20 USDC, spent 10.03/20 USDC. **Pay 0.01 USDC
+  vault → merchant: tx `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
+  ledger 6355064**, verified successful on Horizon. Vault 89.96 USDC,
+  merchant 10.13 USDC, spent 10.04/20 USDC after. Receipt in
+  `data/audit.json` (phase `agent-connector`, 17 entries now).
+- Docs: `agent_connector/README.md` (Claude Desktop config) +
+  `docs/AGENT_CONNECTOR.md` (no API key — the agent runs the MCP server,
+  which signs with the owner's local key).
+
+### Phase 2 — Freighter web pay (owner only), implemented, handshake untested
+- `website/soroban.js` (ESM, pinned `@stellar/stellar-sdk@17.5.0` +
+  `@stellar/freighter-api@6.0.2` via esm.sh) + a Pay section in the
+  wallet card. Connect Freighter → if the address is the vault owner,
+  Pay 0.01 USDC builds a real Soroban `pay` invocation, simulates it,
+  asks Freighter to sign, submits it, and shows the real tx hash or the
+  real revert/auth error.
+- Owner-only is a contract fact, not a UI choice: `pay` calls
+  `owner.require_auth()`, so a visitor's Freighter address cannot pay
+  from this vault — the page says so plainly instead of showing a fake
+  pay button. Without Freighter, the page says so too.
+- Verified: the JS tx-construction + simulation path was proven in Node
+  with the same SDK calls (tx builds, 288-char XDR, simulate returns no
+  error, ledger 6355093); the Freighter extension handshake itself was
+  NOT testable in this VM (no extension exists there) — try it in a real
+  browser with Freighter installed. Absence path verified in Node:
+  `isConnected()` returns `{isConnected: false}` cleanly.
+- Note: `@stellar/freighter-api` is deprecated upstream in favour of
+  `@stellar/varial-sdk` (bug fixes continue); pinned 6.0.2, revisit later.
+- Website still wallet-style (single centered card); nothing reverted to
+  a landing page. Vercel auto-deploys on push.

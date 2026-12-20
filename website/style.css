@@ -116,5 +116,22 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .oracle-name { font-weight: 600; }
 .oracle-bound { color: var(--muted); font-size: .85rem; white-space: nowrap; }
 
+/* Pay (Freighter, testnet, owner only) */
+.pay-status { font-size: .9rem; margin: 0 0 12px; }
+.pay-status.ok { color: var(--green); }
+.pay-status.error { color: var(--red); }
+.pay-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-pay {
+  background: var(--card-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px;
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.btn-pay:hover:not(:disabled) { border-color: var(--accent); }
+.btn-pay.primary { background: var(--accent); color: #08222f; border-color: var(--accent); }
+.btn-pay.primary:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-pay:disabled { opacity: .45; cursor: not-allowed; }
+.pay-result { font-size: .85rem; margin: 12px 0 0; word-break: break-all; }
+.pay-result:empty { display: none; }
+
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8px 0 0; }
 footer p { margin: 4px 0; }

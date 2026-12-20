@@ -2,8 +2,26 @@
 
 Static wallet-style page for the project: one centered wallet card with the
 live Vault #7 balance, limits, allowlist, activity, and the price guard.
-Plain HTML + CSS + JS, no build step, no backend, no secrets, no keys, no
-signing flow.
+Plain HTML + CSS + JS, no build step, no backend, no secrets, no keys.
+
+## Pay (Freighter, testnet, owner only) — `soroban.js`
+
+The page has a real Pay flow: connect Freighter, and if the connected
+address is the vault owner, pay 0.01 USDC to the merchant through the
+vault's guarded `pay` — built with `@stellar/stellar-sdk` (ESM via
+esm.sh, pinned 17.5.0), simulated first, signed in Freighter
+(`@stellar/freighter-api` 6.0.2, ESM via esm.sh), submitted to Soroban
+testnet RPC, with the real tx hash or the real revert/auth error shown.
+
+Owner-only is not a UI choice — the contract requires the owner's
+signature (`owner.require_auth()`), so a visitor's Freighter address
+cannot pay from this vault; the page says so plainly instead of showing
+a fake pay button. Without Freighter installed, the page says so too.
+Verified: the JS tx-construction + simulation path was proven in Node
+with the same SDK calls (tx builds, simulate returns no error, ledger
+6355093). The Freighter extension handshake itself was NOT testable in
+this VM (no extension exists there) — try it in a real browser with
+Freighter installed.
 
 ## Deploy on Vercel (free tier)
 

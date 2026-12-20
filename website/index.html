@@ -65,6 +65,19 @@
       </div>
     </section>
 
+    <!-- PAY (testnet, Freighter, owner only) -->
+    <section class="card" aria-label="Pay">
+      <h2>Pay</h2>
+      <p class="muted">Pay 0.01 USDC to the merchant through the vault's guarded pay — the price guard and caps are checked before anything is signed.</p>
+      <p class="pay-status" id="pay-status">Connect Freighter to try a live testnet pay.</p>
+      <div class="pay-actions">
+        <button class="btn-pay" id="connect-btn" type="button">Connect Freighter</button>
+        <button class="btn-pay primary" id="pay-btn" type="button" disabled>Pay 0.01 USDC</button>
+      </div>
+      <p class="pay-result" id="pay-result"></p>
+      <p class="muted">Only the vault owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. No Freighter? <a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> and switch it to Stellar Testnet.</p>
+    </section>
+
     <!-- ACTIVITY -->
     <section class="card" aria-label="Activity">
       <h2>Activity</h2>
@@ -145,5 +158,19 @@
 </div>
 
 <script src="app.js"></script>
+<script type="module" src="soroban.js"></script>
+<script>
+  // If the signing module (soroban.js, incl. its CDN imports) fails to load,
+  // say so plainly instead of leaving a dead Connect button.
+  setTimeout(function () {
+    if (!window.__guardedPayReady) {
+      var el = document.getElementById("pay-status");
+      if (el) {
+        el.textContent = "Could not load the signing module — check your connection and refresh. The rest of this page (live balances, activity) still works.";
+        el.className = "pay-status error";
+      }
+    }
+  }, 10000);
+</script>
 </body>
 </html>

@@ -53,6 +53,18 @@ What is proven live on Stellar testnet (all verified on Horizon):
   ages, deviation, guard verdict, and an append-only audit log (16 entries).
 - 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
 
+**Product surface (added 21 Dec 2026, after Will put the submission on
+hold to build the product first):** an MCP server (`agent_connector/`)
+exposes the vault as four real tools — `get_balance`, `get_guard_status`,
+`get_limits`, `pay` — so an agent connects with no API key (it runs the
+server, which signs with the owner's local key). Proven live via MCP:
+pay 0.01 USDC vault → merchant, tx
+`afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
+ledger 6355064. The website
+(https://guarded-agent-wallet-website.vercel.app) also has a real Pay
+flow — Freighter, testnet, owner only (the contract requires the owner's
+signature). Full detail: `docs/AGENT_CONNECTOR.md`.
+
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
 `POST /buy` trigger, not a spec x402/MPP flow — those protocols settle by
 direct SAC transfer, which would bypass the vault's guard and caps, so they
@@ -83,6 +95,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Good pay, 0.01 USDC (Vault #7 demo replay) | `4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6`, ledger 6353541 |
 | Recovery pay, 0.01 USDC (Vault #7 demo replay) | `32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08`, ledger 6353546 |
 | Merchant live buy, 0.01 USDC (Vault #7) | `dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9`, ledger 6353553 |
+| Demo agent pay via MCP, 0.01 USDC (Vault #7) | `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`, ledger 6355064 |
 | Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
 | Good pay (Phase 3) | `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280 |
 | Recovery pay (Phase 3) | `c35d337803905b045c091ac7a50a32ca7c5abd8f249ee3cb9ff40d212fe67362`, ledger 6285283 |

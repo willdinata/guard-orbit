@@ -9,6 +9,31 @@ An agent wallet that holds testnet USDC in a Soroban vault and pays a demo
 merchant 0.01 USDC per purchase — but only after two independent on-chain
 checks pass:
 
+## The product — how an agent actually uses it
+
+The vault is a smart contract, so there is no API key — an agent connects
+by running the MCP server in [`agent_connector/`](agent_connector/),
+which signs with the owner's **local** Stellar key and calls the vault's
+guarded `pay`. Four tools: `get_balance`, `get_guard_status`,
+`get_limits`, `pay`. Full detail: [`docs/AGENT_CONNECTOR.md`](docs/AGENT_CONNECTOR.md).
+
+```sh
+~/workspace/.stellar-venv/bin/python agent_connector/demo_agent.py
+# guard check -> limits check -> pay 0.01 USDC -> Horizon verification
+```
+
+Live proof (21 Dec 2026, via MCP tools only): pay 0.01 USDC vault →
+merchant, tx `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
+ledger 6355064, verified on Horizon.
+
+The website also has a real Pay flow (Freighter, testnet, **owner only**):
+the contract requires the owner's signature, so a visitor's Freighter
+address cannot pay from this vault — the page says so plainly. The owner
+connects Freighter, the page builds a real Soroban `pay`, simulates it,
+asks Freighter to sign, and submits it. The Freighter handshake itself
+was not testable in this VM (no extension exists there); the
+transaction-construction + simulation path was proven in Node.
+
 ## Website
 
 A simple wallet-style page lives in [`website/`](website/) — one centered
@@ -17,12 +42,11 @@ and the price guard. Plain HTML/CSS/JS, no build step, no backend.
 
 **Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
 
-- **Live URL:** _to be filled after deploying on Vercel (free tier)_
 - **Deploy:** import the repo in Vercel, set **Root Directory** to `website`,
   Framework Preset **Other**, no build command — see
   [`website/README.md`](website/README.md).
 
-1. **Policy** — per-transaction cap (0.05 USDC), daily cap (0.10 USDC),
+1. **Policy** — per-transaction cap (5 USDC), daily cap (20 USDC),
    recipient allowlist, expiry. The owner can revoke instantly; raising a
    limit takes effect only after a 24-hour delay (lowering is immediate).
 2. **Fail-closed price guard** — before any payment, the vault reads the

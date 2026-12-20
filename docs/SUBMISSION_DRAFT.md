@@ -63,10 +63,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 
 ## Repository
 
-**GitHub URL: _PENDING — repo is local only, not yet on GitHub._**
-
-Do not fabricate a URL. The push to a public GitHub/GitLab/Bitbucket repo is
-Will's step; fill the link in here once it exists, then submit.
+**GitHub URL: https://github.com/willdinata/guarded-agent-wallet** (public, pushed 21 Dec 2026, commit `b50e9b7`).
 
 ## Contract IDs and transaction hashes (Stellar testnet)
 

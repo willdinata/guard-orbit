@@ -111,7 +111,16 @@ feeds, proves one successful pay + a forced deviation block + a recovery pay):
 Note: the RedStone testnet USDC tick runs ~80 min old at times. If a demo runs
 when it is older than `max_staleness` (7200 s), the pay will (correctly,
 fail-closed) block until the next RedStone push — wait for a fresh tick or
-loosen `max_staleness` via `set_guard_params` and say so.
+loosen `max_staleness` via `set_guard_params` and say so. Check first, before
+any demo or recording:
+
+```sh
+/tmp/stellar-venv/bin/python scripts/guard-health.py
+# Exit 0 = PASS (a pay would clear the guard); exit 1 = WOULD BLOCK + reason.
+# Shows each feed's price, age, and seconds of freshness left.
+# Full guidance: README.md "If the guard blocks"; the dashboard shows the
+# same verdict with per-feed status at http://127.0.0.1:8123/index.html.
+```
 
 ## Phase 2 policy (expiry + cap-change delay)
 

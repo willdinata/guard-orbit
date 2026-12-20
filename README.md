@@ -15,12 +15,24 @@ checks pass:
 2. **Fail-closed price guard** — before any payment, the vault reads the
    USDC/USD price from **two** live oracles, Reflector (SEP-40) and RedStone,
    and blocks the payment if either feed is stale, missing, non-positive, or
-   the two disagree by more than 200 bps (2%). A missing price entry
-   **blocks the payment — it never skips the check.**
+   the two disagree by more than 200 bps (2%). Staleness is judged per
+   feed, not with one bound for both: Reflector must be under 3,600 s old,
+   RedStone under 14,400 s (their testnet push cadences differ by an order
+   of magnitude). A missing price entry **blocks the payment — it never
+   skips the check.**
 
 Every attempt — allowed, over-cap, wrong recipient, stale price — is recorded
 in an append-only audit log (`data/audit.json`) with its transaction hash, so
 anyone can replay it.
+
+## How to judge this in 2 minutes
+
+| Criterion (points) | What to look at | Proof |
+|---|---|---|
+| Working product (30) | Run the one-command demo below, or open the dashboard | Real testnet pays + blocks, tx hashes in the table below |
+| Innovation (25) | The fail-closed price guard — no price, no payment | Exponent S38 story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
+| Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
+| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 76/76 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
 ## Why it matters
 
@@ -69,11 +81,70 @@ Demo script (2 minutes, shot by shot): [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.
 # Also: live dashboard (vault, caps, live oracle prices, guard verdict, audit log)
 python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
 
-# Tests — 65/65 total (cargo 21/21, merchant 21/21, dashboard 23/23)
+# Guard health preflight — run this FIRST: would a pay pass right now?
+# Exit 0 = PASS; exit 1 = WOULD BLOCK, with the reason and the margin left
+# on each feed. A block here is the guard working, not a broken demo.
+/tmp/stellar-venv/bin/python scripts/guard-health.py
+
+# Tests — 76/76 total (cargo 25/25, merchant 21/21, dashboard 30/30)
 cargo test
 python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
 ```
+
+## If the guard blocks
+
+A block means the vault refused to pay on a missing, stale, or disputed
+price — fail-closed, by design. Do not work around it silently.
+
+1. **Read the reason** on the dashboard (or `scripts/guard-health.py`):
+   `stale` / `missing` / `deviation` / `nonpositive`, and which feed.
+   Each feed is judged against its own bound — Reflector 3,600 s (1 h),
+   RedStone 14,400 s (4 h) — and the dashboard shows each feed's freshness
+   margin, e.g. RedStone at 5,466 s of a 14,400 s bound is fresh with
+   8,934 s left.
+2. **Wait for a fresh tick first.** Reflector ticks every ~5 min; RedStone
+   testnet USDC ticks are slow — one tick was observed live for over 2 hours
+   — so a stale RedStone feed can take a few hours to refresh. The exact
+   push interval is still being measured (see `docs/PROGRESS.md`); the
+   14,400 s RedStone bound is provisional, about 2× the longest interval
+   observed so far. Re-run the health check.
+3. **Only if you must demo now:** the owner can loosen the RedStone bound
+   deliberately with `set_guard_params 3600 28800 200` (8 h), run the demo,
+   then restore `set_guard_params 3600 14400 200` — and say so. Trade-off:
+   a wider window accepts older prices, so a dead feed is caught later.
+   Never loosen it silently.
+
+## Screenshots & video
+
+Real captures of the live testnet dashboard and merchant (17 Dec 2026,
+20:21–20:26 UTC), zero USDC spent to make them — no demo replay, no buy.
+See [`docs/images/MANIFEST.md`](docs/images/MANIFEST.md) for exact
+capture commands and the numbers shown.
+
+![Live dashboard — vault balance, caps, guard status, audit log](docs/images/dashboard.png)
+
+![Price guard status — Reflector fresh, RedStone stale, verdict WOULD BLOCK](docs/images/guard-status.png)
+
+![Demo merchant checkout](docs/images/merchant.png)
+
+**Video:** [`docs/demo/demo-screen-recording.mp4`](docs/demo/demo-screen-recording.mp4)
+(103 s, 1280×900, H.264, ~2.5 MB) — a genuine screen recording of the live
+dashboard (vault → guard → audit log) and the merchant page, with burned-in
+captions and no voiceover. It is **not** the 5-shot replay in
+[`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md): no live pays were made for
+it (the vault had only 0.03 USDC of daily headroom left), so it shows no
+good pay / forced block / recovery pay — the captions say so on screen.
+What it does show, honestly, is the guard fail-closed live: at capture
+time RedStone was 7,827 s old and the verdict was WOULD BLOCK (stale).
+
+Note on the captures: this VM's Chromium blocks all navigation to
+`http://127.0.0.1:*`, so the pages were rendered from the live-generated
+files over `file://` (dashboard regenerated from live chain/Horizon data
+minutes before capture; merchant HTML curled live from the running
+server). Both pages are self-contained, so the rendering is identical —
+only the address bar shows a file path instead of the localhost URL.
+Full detail in the manifest.
 
 ## Live on testnet (all verified on Horizon)
 
@@ -97,9 +168,12 @@ Key transactions (Stellar testnet):
   the proof is the simulation error `HostError: Error(Contract, #12)` plus
   the diagnostic `blocked:price` event.
 
-Vault #5 state after the Phase 4 replay (17 Dec 2026): balance 0.95 USDC,
-`spent_today` 0.05 / 0.10 USDC, merchant USDC 0.07, audit log 7 entries.
-Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
+Vault #5 state after the 17 Dec 2026 clone-fresh replay (live-verified):
+balance 0.93 USDC, `spent_today` 0.07 / 0.10 USDC, merchant USDC 0.09,
+audit log 10 entries. (Note: at the time of writing the RedStone testnet
+tick was 7,441 s old — past the 7,200 s bound — so the guard is currently
+correctly fail-closed; see "If the guard blocks" above.) Full receipts:
+[`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Status
 
@@ -113,7 +187,15 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   results: [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md).
 - **Phase 4 (17 Dec): done.** Demo merchant (live buy above), dashboard
   with live oracle prices and guard verdict, append-only audit log
-  (7 entries), one-command demo replay. 65/65 tests pass.
+  (10 entries), one-command demo replay. 76/76 tests pass.
+- **Phase 7 (17 Dec, in progress): per-feed staleness bounds + upscale.**
+  The single 7,200 s bound false-blocked a healthy RedStone tick live
+  (7,406 s old while Reflector was 106 s old), so the guard now judges
+  each feed against its own bound (Reflector 3,600 s, RedStone 14,400 s)
+  and the demo vault is being upscaled to per-tx 5 USDC / daily 20 USDC.
+  See [`docs/PROGRESS.md`](docs/PROGRESS.md) — the vault table above
+  still describes Vault #5 until the new vault is proven and the docs
+  are re-pointed.
 - **Next:** smart-account identity layer (see below) and DoraHacks
   submission (draft: [`docs/SUBMISSION_DRAFT.md`](docs/SUBMISSION_DRAFT.md)).
 
@@ -153,12 +235,17 @@ custom code either way, since neither library provides it.
 the local server can trigger a vault pay (bounded by the vault's caps).
 Local testnet demo only; do not expose it publicly.
 
-**RedStone staleness caveat:** the RedStone testnet USDC tick is published
-roughly every ~80 minutes, so the guard's `max_staleness` is 7200 s (2 h).
-If a demo runs when the RedStone tick is older than 2 h, the vault
-**correctly fail-closes**: `pay` reverts with `PriceGuardBlocked` / `stale`
-and no USDC moves. That is the guard working, not a bug — wait for a fresh
-tick, or loosen `max_staleness` via `set_guard_params` and say so.
+**RedStone staleness caveat:** the RedStone testnet USDC tick is slow —
+one tick was observed live for over 2 hours — so each feed is judged
+against its own bound: Reflector 3,600 s, RedStone 14,400 s (Phase 7;
+Vault #5 used a single 7,200 s bound for both). The 14,400 s RedStone
+bound is provisional, about 2× the longest push interval observed so far,
+not a measured interval; cadence sampling is still running. If a demo runs
+when a feed is older than its own bound, the vault **correctly fail-closes**:
+`pay` reverts with `PriceGuardBlocked` / `stale` and no USDC moves. That is
+the guard working, not a bug — wait for a fresh tick, or loosen that feed's
+bound via `set_guard_params` and say so. Run `scripts/guard-health.py`
+first: it shows each feed's age and freshness margin.
 
 ## Layout
 

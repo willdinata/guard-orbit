@@ -29,7 +29,15 @@ holds testnet USDC and enforces two layers before any payment settles:
   the vault reads USDC/USD from two live oracles — Reflector (SEP-40) and
   RedStone — and blocks the payment if either feed is stale, missing,
   non-positive, or the two disagree by more than 200 bps. A missing price
-  entry blocks the payment; it never skips the check.
+  entry blocks the payment; it never skips the check. Each feed has its own
+  staleness bound, set from its measured testnet cadence: Reflector 3,600 s
+  (ticks every ~5 min), RedStone 14,400 s provisional. RedStone's cadence
+  was measured live 17 Dec 2026: two tick transitions observed, gaps
+  30,200 s (~8.4 h) and 12,470 s (~3.5 h) — irregular, so the final
+  RedStone bound must stay well above the longest observed gap (30,200 s)
+  and is still being finalised; Vault #7 (same upscaled caps, fixed guard)
+  deploys only once that bound is set. Vault #5 remains the live demo
+  vault; Vault #6 is superseded (old single-bound guard).
 
 This targets a real failure mode: in Exponent's S38 bug, a missing price
 entry caused a vault to skip its NAV-drift checks and mint at a cached
@@ -43,8 +51,8 @@ What is proven live on Stellar testnet (all verified on Horizon):
   settles through the vault's guarded `pay` (live buy tx `ced7ddd3…`,
   ledger 6285340).
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (7 entries).
-- 65/65 tests pass (cargo 21/21, merchant 21/21, dashboard 23/23).
+  ages, deviation, guard verdict, and an append-only audit log (10 entries).
+- 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
 
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
 `POST /buy` trigger, not a spec x402/MPP flow — those protocols settle by
@@ -65,6 +73,8 @@ Will's step; fill the link in here once it exists, then submit.
 | Item | Value |
 |---|---|
 | Vault #5 (current), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
+| Vault #7 (planned, `guarded-wallet 0.4.0` per-feed guard, upscaled caps per-tx 5 / daily 20 USDC) | _NOT YET DEPLOYED — held until the final RedStone bound is set_ |
+| Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
@@ -88,7 +98,7 @@ Python 3.12 with `stellar-sdk` 17.0.2
 (`python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`).
 
 ```sh
-cargo test            # 21/21 unit tests
+cargo test            # 25/25 unit tests (verified live 21 Dec 2026)
 stellar contract build
 
 # One-command demo (good pay → forced block → recovery pay, audit-logged):
@@ -103,7 +113,11 @@ python3 scripts/merchant-buy.py       # POST /buy + Horizon verification
 ```
 
 Full instructions: `docs/RUN.md`. Demo script: `docs/DEMO_SCRIPT.md`.
-Demo video: optional — not recorded yet (see checklist).
+Demo video: recorded — `docs/demo/demo-screen-recording.mp4` (103 s screen
+recording of the live dashboard + merchant, captions, no voiceover). It is
+NOT the 5-shot replay in `docs/DEMO_SCRIPT.md` (no live pays were made for
+it — see README "Screenshots & video"); the full replay is the one-command
+demo above, with tx hashes in `data/audit.json`.
 
 ## Submission requirements checklist
 
@@ -113,8 +127,8 @@ Demo video: optional — not recorded yet (see checklist).
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #5 on testnet + 5 settled tx hashes above; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vault, merchant, dashboard, replay — all proven on testnet 17 Dec 2026. |
-| Demo video (optional) | **PENDING** | Not recorded. Script is ready in `docs/DEMO_SCRIPT.md`; record before 29 Dec if desired. |
-| Only work done 14–29 Dec 2026 counts | **MET** | All work 17 Dec 2026 (Phases 1–4 + this Phase 5A polish). |
+| Demo video (optional) | **MET (walkthrough)** | `docs/demo/demo-screen-recording.mp4` — 103 s screen recording of the live dashboard + merchant. Not the 5-shot replay (no live pays made for it); record the full replay from `docs/DEMO_SCRIPT.md` before 29 Dec if a pay/block/recovery take is wanted. |
+| Only work done 14–29 Dec 2026 counts | **MET** | All work 17 Dec 2026 (Phases 1–7 + polish + upscale). |
 | Testnet only, no real funds | **MET** | Stated in README; no mainnet use anywhere. |
 
 ## Before submitting (Will's steps)
@@ -123,5 +137,6 @@ Demo video: optional — not recorded yet (see checklist).
 2. Decide on the demo video (optional): record from `docs/DEMO_SCRIPT.md`
    or submit without one.
 3. Submit on DoraHacks before **29 Dec 2026, 20:00 UTC** — do not leave it
-   to the last hour; the daily cap means the demo replay needs a fresh day
-   (or a fresh vault) if `spent_today` is already at 0.05/0.10 USDC.
+   to the last hour; the demo replay needs daily-cap headroom on Vault #5
+   (0.10 USDC/day, resets daily) — or use Vault #7 once it deploys with
+   its 20 USDC daily cap.

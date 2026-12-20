@@ -53,46 +53,70 @@ class TestGuardVerdict(unittest.TestCase):
                 "redstone_age_s": b_age}
 
     def test_fresh_agreeing_feeds_pass(self):
-        self.assertIsNone(guard_data.guard_would_block(self._feed(), 7200, 200))
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(), 3600, 14400, 200))
 
-    def test_stale_redstone_blocks(self):
-        # The RedStone ~80-min-tick caveat: 8000 s old > 7200 s bound.
+    def test_slow_redstone_tick_passes(self):
+        # Phase 7: an 8,000 s old RedStone tick blocked under the old single
+        # 7200 s bound; under the per-feed bounds (RedStone 14400 s) it passes.
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(b_age=8000), 3600, 14400, 200))
+
+    def test_redstone_beyond_new_bound_blocks(self):
+        # A genuinely dead RedStone feed is still caught: 15,000 s > 14400 s.
         self.assertEqual(guard_data.guard_would_block(
-            self._feed(b_age=8000), 7200, 200), "stale")
+            self._feed(b_age=15000), 3600, 14400, 200), "stale")
 
     def test_stale_reflector_blocks(self):
+        # The loose RedStone bound does not leak to Reflector: 3601 s > 3600 s.
         self.assertEqual(guard_data.guard_would_block(
-            self._feed(a_age=7201), 7200, 200), "stale")
+            self._feed(a_age=3601), 3600, 14400, 200), "stale")
 
     def test_exactly_at_bound_is_fresh(self):
         self.assertIsNone(guard_data.guard_would_block(
-            self._feed(b_age=7200), 7200, 200))
+            self._feed(b_age=14400), 3600, 14400, 200))
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(a_age=3600), 3600, 14400, 200))
 
     def test_divergent_feeds_block(self):
         self.assertEqual(guard_data.guard_would_block(
-            self._feed(a=110_000_000), 7200, 200), "deviation")
+            self._feed(a=110_000_000), 3600, 14400, 200), "deviation")
 
     def test_zero_deviation_limit_blocks_any_difference(self):
         # The forced-block trick used in the replay: max_deviation_bps = 0.
-        self.assertEqual(guard_data.guard_would_block(self._feed(), 7200, 0),
-                         "deviation")
+        self.assertEqual(guard_data.guard_would_block(
+            self._feed(), 3600, 14400, 0), "deviation")
 
     def test_missing_feed_blocks(self):
         feed = self._feed()
         feed["redstone_price"] = None
-        self.assertEqual(guard_data.guard_would_block(feed, 7200, 200), "missing")
+        self.assertEqual(guard_data.guard_would_block(
+            feed, 3600, 14400, 200), "missing")
 
     def test_nonpositive_blocks(self):
         self.assertEqual(guard_data.guard_would_block(
-            self._feed(a=0), 7200, 200), "nonpositive")
+            self._feed(a=0), 3600, 14400, 200), "nonpositive")
+
+    def test_per_feed_status(self):
+        # Reflector fresh with margin, RedStone slow but inside its bound.
+        st = guard_data.per_feed_status(self._feed(a_age=300, b_age=8000),
+                                        3600, 14400)
+        self.assertEqual(st["reflector"], {"status": "fresh", "bound_s": 3600,
+                                           "margin_s": 3300})
+        self.assertEqual(st["redstone"], {"status": "fresh", "bound_s": 14400,
+                                          "margin_s": 6400})
+        st = guard_data.per_feed_status(self._feed(a_age=4000, b_age=15000),
+                                        3600, 14400)
+        self.assertEqual(st["reflector"]["status"], "stale")
+        self.assertEqual(st["redstone"]["status"], "stale")
 
 
 class TestScvalDecoding(unittest.TestCase):
     def test_vault_config_map(self):
         from stellar_sdk import scval
         raw = scval.to_map({
-            scval.to_symbol("per_tx_cap"): scval.to_int128(500_000),
-            scval.to_symbol("daily_cap"): scval.to_int128(1_000_000),
+            scval.to_symbol("per_tx_cap"): scval.to_int128(50_000_000),
+            scval.to_symbol("daily_cap"): scval.to_int128(200_000_000),
             scval.to_symbol("expiry"): scval.to_uint64(1828986027),
             scval.to_symbol("revoked"): scval.to_bool(False),
             scval.to_symbol("owner"): scval.to_address(
@@ -101,8 +125,8 @@ class TestScvalDecoding(unittest.TestCase):
                 "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"),
         })
         cfg = guard_data.decode_scval(raw)
-        self.assertEqual(cfg["per_tx_cap"], 500_000)
-        self.assertEqual(cfg["daily_cap"], 1_000_000)
+        self.assertEqual(cfg["per_tx_cap"], 50_000_000)
+        self.assertEqual(cfg["daily_cap"], 200_000_000)
         self.assertEqual(cfg["expiry"], 1828986027)
         self.assertIs(cfg["revoked"], False)
         self.assertEqual(cfg["owner"],
@@ -183,18 +207,24 @@ class TestDashboardRender(unittest.TestCase):
                 "vault": "CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO",
                 "owner": "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3",
                 "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
-                "per_tx_cap": 500000, "daily_cap": 1000000,
-                "expiry": 1828986027, "revoked": False, "spent_today": 200000,
-                "balance": 9800000,
+                "per_tx_cap": 50000000, "daily_cap": 200000000,
+                "expiry": 1828986027, "revoked": False, "spent_today": 100000000,
+                "balance": 90000000,
                 "allowlist": ["GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX"],
                 "guard": {"feed_a": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
                           "feed_b": "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3",
-                          "max_staleness": 7200, "max_deviation_bps": 200}},
+                          "max_staleness_a": 3600, "max_staleness_b": 14400,
+                          "max_deviation_bps": 200}},
             "feeds": {"reflector_price_usd": 0.99986841, "reflector_ts": 1797450000,
                       "reflector_age_s": 266, "redstone_price_usd": 0.99984383,
                       "redstone_ts": 1797444800, "redstone_age_s": 5466,
                       "deviation_bps": 0},
-            "guard_params": {"max_staleness": 7200, "max_deviation_bps": 200},
+            "guard_params": {"max_staleness_a": 3600, "max_staleness_b": 14400,
+                             "max_deviation_bps": 200},
+            "feed_status": {"reflector": {"status": "fresh", "bound_s": 3600,
+                                          "margin_s": 3334},
+                            "redstone": {"status": "fresh", "bound_s": 14400,
+                                         "margin_s": 8934}},
             "guard_verdict": None,
             "balances": {"owner_usdc": "2.0000000", "merchant_usdc": "0.0400000"},
             "audit": [{"timestamp": "2026-12-17T01:00:00Z", "phase": "phase-3",
@@ -207,9 +237,9 @@ class TestDashboardRender(unittest.TestCase):
 
     def test_render_shows_live_values(self):
         out = serve.render(self._data())
-        self.assertIn("0.9800000 USDC", out)
-        self.assertIn("0.0200000", out)  # spent today 200,000 units
-        self.assertIn("0.0500000 USDC", out)  # per-tx cap
+        self.assertIn("9.0000000 USDC", out)
+        self.assertIn("10.0000000", out)  # spent today 100,000,000 units
+        self.assertIn("5.0000000 USDC", out)  # per-tx cap
         self.assertIn("5466", out)  # RedStone age
         self.assertIn("f38c3945f966", out)
         self.assertIn("6285280", out)
@@ -234,6 +264,35 @@ class TestDashboardRender(unittest.TestCase):
                        "guard": {"deviation_bps": 0}, "note": "forced block"}]
         out = serve.render(d)
         self.assertIn("no tx hash — revert, never submitted", out)
+
+    def test_render_shows_feed_margin_and_block_guidance(self):
+        out = serve.render(self._data())
+        # Fixture RedStone age 5466 of 14400 -> 8934 s of freshness left.
+        self.assertIn("FRESH", out)
+        self.assertIn("8934 s of freshness left", out)
+        self.assertIn("If the guard blocks", out)
+        self.assertIn("set_guard_params 3600 14400 200", out)
+        self.assertIn("Never loosen it silently", out)
+
+    def test_render_shows_stale_feed(self):
+        d = self._data()
+        d["feeds"]["redstone_age_s"] = 15000
+        d["guard_verdict"] = "stale"
+        out = serve.render(d)
+        self.assertIn("STALE", out)
+        self.assertIn("600 s past its 14400 s limit", out)
+
+
+class TestFeedStatus(unittest.TestCase):
+    def test_fresh_with_margin(self):
+        # Live clone-fresh case: RedStone 6,635 s of a 7,200 s bound.
+        self.assertEqual(guard_data.feed_status(6635, 7200), ("fresh", 565))
+
+    def test_stale_by_margin(self):
+        self.assertEqual(guard_data.feed_status(7369, 7200), ("stale", -169))
+
+    def test_missing(self):
+        self.assertEqual(guard_data.feed_status(None, 7200), ("missing", None))
 
 
 if __name__ == "__main__":

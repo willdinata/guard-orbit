@@ -25,11 +25,15 @@ DASH_DIR = Path(__file__).resolve().parent
 INDEX = DASH_DIR / "index.html"
 VENV_PY = Path("/tmp/stellar-venv/bin/python")
 
-CAVEAT = ("RedStone testnet USDC ticks arrive roughly every ~80 min, so the "
-          "RedStone price shown here can be over an hour old and still be "
-          "inside the guard's max_staleness of 7200 s (2 h). If it ever ages "
-          "past 7200 s, the vault correctly fail-closes: pay blocks until a "
-          "fresh tick arrives (or the owner loosens max_staleness explicitly "
+CAVEAT = ("Each feed is judged against its own staleness bound (Phase 7): "
+          "Reflector ticks every ~5 min and must be under 3600 s (1 h) old; "
+          "RedStone testnet USDC ticks are at least ~2 h apart (one tick was "
+          "observed live for 7,406 s; full cadence measurement in progress) "
+          "and must be under 14400 s (4 h) old — the 4 h bound is provisional "
+          "until that measurement lands. A RedStone price over an hour old is "
+          "therefore normal and still fresh. If a feed ever ages past its own "
+          "bound, the vault correctly fail-closes: pay blocks until a fresh "
+          "tick arrives (or the owner loosens that feed's bound explicitly "
           "via set_guard_params and records it). A stale feed never pays.")
 
 
@@ -69,6 +73,22 @@ def render(data: dict) -> str:
     verdict_txt = ("PASS — a pay would clear the guard"
                    if verdict is None else f"WOULD BLOCK ({esc(verdict)})")
     verdict_cls = "ok" if verdict is None else "bad"
+
+    def feed_cell(price, age, bound):
+        # Per-feed health: fresh/stale/missing + seconds of freshness left.
+        # Each feed is judged against ITS OWN bound (Phase 7: Reflector
+        # 3600 s, RedStone 14400 s) — a slow RedStone tick is not judged by
+        # Reflector's tight bound. A feed with only minutes of margin left
+        # is exactly what a judge needs to see, not just PASS.
+        if price is None or age is None or bound is None:
+            return "<strong class=\"bad\">MISSING — no price</strong>"
+        margin = bound - age
+        if margin < 0:
+            return f"<strong class=\"bad\">STALE — {esc(-margin)} s past its {esc(bound)} s limit</strong>"
+        return f"<strong class=\"ok\">FRESH — {esc(margin)} s of freshness left (bound {esc(bound)} s)</strong>"
+
+    bound_a = gp.get("max_staleness_a") or gp.get("max_staleness")
+    bound_b = gp.get("max_staleness_b") or gp.get("max_staleness")
     allow = "".join(f"<li><code>{esc(a)}</code></li>" for a in (v["allowlist"] or []))
     rows = ""
     for e in reversed(data.get("audit", [])):
@@ -118,13 +138,36 @@ code{{font-size:.9em}} .muted{{color:#666;font-size:.85em}}
 
 <h2>Price guard</h2>
 <table>
-<tr><th>Feed A — Reflector External</th><td><code>{esc(v["guard"].get("feed_a"))}</code><br>price ${esc(f["reflector_price_usd"])} · ts {esc(f["reflector_ts"])} · age <strong>{esc(f["reflector_age_s"])} s</strong></td></tr>
-<tr><th>Feed B — RedStone adapter</th><td><code>{esc(v["guard"].get("feed_b"))}</code><br>price ${esc(f["redstone_price_usd"])} · ts {esc(f["redstone_ts"])} · age <strong>{esc(f["redstone_age_s"])} s</strong></td></tr>
+<tr><th>Feed A — Reflector External</th><td><code>{esc(v["guard"].get("feed_a"))}</code><br>price ${esc(f["reflector_price_usd"])} · ts {esc(f["reflector_ts"])} · age <strong>{esc(f["reflector_age_s"])} s</strong><br>{feed_cell(f["reflector_price_usd"], f["reflector_age_s"], bound_a)}</td></tr>
+<tr><th>Feed B — RedStone adapter</th><td><code>{esc(v["guard"].get("feed_b"))}</code><br>price ${esc(f["redstone_price_usd"])} · ts {esc(f["redstone_ts"])} · age <strong>{esc(f["redstone_age_s"])} s</strong><br>{feed_cell(f["redstone_price_usd"], f["redstone_age_s"], bound_b)}</td></tr>
 <tr><th>Deviation</th><td><strong>{esc(f["deviation_bps"])} bps</strong> (max {esc(gp["max_deviation_bps"])} bps)</td></tr>
-<tr><th>max_staleness</th><td>{esc(gp["max_staleness"])} s</td></tr>
+<tr><th>max_staleness (per feed)</th><td>Reflector {esc(bound_a)} s · RedStone {esc(bound_b)} s</td></tr>
 <tr><th>Guard verdict now</th><td class="{verdict_cls}">{verdict_txt}</td></tr>
 </table>
 <p class="caveat"><strong>Staleness caveat:</strong> {esc(CAVEAT)}</p>
+
+<h3>If the guard blocks — what it means and what to do</h3>
+<p>A block is the guard working (fail-closed), not a broken demo: the vault
+refuses to pay on a missing, stale, or disputed price — the exact failure
+behind Exponent's S38 bug. Do <strong>not</strong> work around it silently.</p>
+<ol>
+<li><strong>Read the reason above</strong> (<code>stale</code> / <code>missing</code> /
+<code>deviation</code> / <code>nonpositive</code>) and which feed is stale or missing.</li>
+<li><strong>Wait for a fresh tick first.</strong> Reflector ticks every ~5 min;
+RedStone testnet USDC ticks are slow — one tick was observed live for over
+2 hours — so a stale RedStone feed can take a few hours to refresh (the
+exact push interval is still being measured; the 14,400 s RedStone bound
+is provisional). Re-run <code>python3 dashboard/serve.py --once</code>
+(or <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>) and check again.</li>
+<li><strong>Only if you must demo now:</strong> the owner can loosen the bound
+deliberately with <code>set_guard_params 3600 28800 200</code> (RedStone bound
+8 h instead of 4 h), run the demo, then restore
+<code>set_guard_params 3600 14400 200</code> — and say so on the record.
+Trade-off: a wider window accepts older prices, so the guard catches a dead
+feed later. Never loosen it silently.</li>
+<li><strong>Check the preflight, not the pay:</strong> <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>
+prints PASS / WOULD BLOCK with the margin left on each feed, exit code 0 / 1.</li>
+</ol>
 
 <h2>Audit log <span class="muted">(data/audit.json — JSON Lines, append-only; reverts have no tx hash)</span></h2>
 <table><tr><th>Time (UTC)</th><th>Phase</th><th>Kind</th><th>Amount</th><th>Outcome</th><th>Reason</th><th>Tx</th><th>Ledger</th><th>Dev (bps)</th><th>Note</th></tr>

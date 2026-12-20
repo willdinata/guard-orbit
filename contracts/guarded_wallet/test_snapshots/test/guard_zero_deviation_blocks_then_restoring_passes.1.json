@@ -132,7 +132,10 @@
               "function_name": "set_guard_params",
               "args": [
                 {
-                  "u64": "7200"
+                  "u64": "3600"
+                },
+                {
+                  "u64": "14400"
                 },
                 {
                   "u32": 0
@@ -155,7 +158,10 @@
               "function_name": "set_guard_params",
               "args": [
                 {
-                  "u64": "7200"
+                  "u64": "3600"
+                },
+                {
+                  "u64": "14400"
                 },
                 {
                   "u32": 200
@@ -498,10 +504,18 @@
                           },
                           {
                             "key": {
-                              "symbol": "max_staleness"
+                              "symbol": "max_staleness_a"
                             },
                             "val": {
-                              "u64": "7200"
+                              "u64": "3600"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "max_staleness_b"
+                            },
+                            "val": {
+                              "u64": "14400"
                             }
                           }
                         ]

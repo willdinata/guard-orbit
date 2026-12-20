@@ -403,7 +403,7 @@ fn guard_stale_feed_blocks() {
     // Ledger clock must be ahead of the mocked age, or the mock's
     // saturating timestamp math cannot express "old" (default ts is 0).
     env.ledger().set_timestamp(2_000_000);
-    // Reflector tick 100_000 s old — far past the 7200 s default.
+    // Reflector tick 100_000 s old — far past the 3600 s feed-A bound.
     mock_reflector(&env, &client).set(&99_986_418_585_297, &100_000, &true);
     let res = client.try_pay(&merchant, &100_000);
     assert!(res.is_err());
@@ -483,10 +483,10 @@ fn guard_zero_deviation_blocks_then_restoring_passes() {
     client.add_recipient(&merchant);
     mint_to(&env, &token_id, &vault, 100_000_000);
     // The two live mocks differ by ~2 bps; 0 bps tolerance blocks that.
-    client.set_guard_params(&7200, &0);
+    client.set_guard_params(&3600, &14400, &0);
     assert!(client.try_pay(&merchant, &100_000).is_err());
     // Restoring the 200 bps default unblocks the same payment.
-    client.set_guard_params(&7200, &200);
+    client.set_guard_params(&3600, &14400, &200);
     client.pay(&merchant, &100_000);
     assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
 }
@@ -514,4 +514,87 @@ fn guard_and_policy_together() {
     mock_reflector(&env, &client).set(&99_986_418_585_297, &0, &true);
     client.pay(&merchant, &100_000);
     assert_eq!(token.balance(&merchant), 100_000);
+}
+
+// --- Phase 7: per-feed staleness bounds (RedStone is slow, Reflector fast) ---
+
+#[test]
+fn guard_slow_redstone_tick_passes() {
+    // The live failure: RedStone USDC at 7,406 s old blocked under the old
+    // single 7200 s bound even though Reflector was 106 s old. Under the
+    // per-feed bounds (Reflector 3600 s, RedStone 14400 s) an 8,000 s old
+    // RedStone tick with a fresh Reflector tick must PASS.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    env.ledger().set_timestamp(2_000_000);
+    mock_redstone(&env, &client).set(&99_984_383, &8_000);
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &60, &true);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_reflector_stale_blocks_despite_fresh_redstone() {
+    // The loose RedStone bound must NOT leak to Reflector: a 4,000 s old
+    // Reflector tick (past its 3600 s bound) blocks even with RedStone fresh.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    env.ledger().set_timestamp(2_000_000);
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &4_000, &true);
+    mock_redstone(&env, &client).set(&99_984_383, &0);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    // Fresh Reflector tick unblocks.
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &0, &true);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_redstone_beyond_new_bound_still_blocks() {
+    // A genuinely dead RedStone feed is still caught: 15,000 s old is past
+    // even the looser 14400 s bound, so the pay must block (fail-closed).
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    env.ledger().set_timestamp(2_000_000);
+    mock_redstone(&env, &client).set(&99_984_383, &15_000);
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &60, &true);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_per_feed_bounds_are_tunable_independently() {
+    // set_guard_params takes (a, b, deviation): tightening Reflector's
+    // bound must not change RedStone's, and vice versa.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    env.ledger().set_timestamp(2_000_000);
+    // Defaults are (3600, 14400, 200).
+    assert_eq!(client.get_guard().max_staleness_a, 3600);
+    assert_eq!(client.get_guard().max_staleness_b, 14400);
+    // Tighten only Reflector to 60 s: a 120 s old Reflector tick now blocks.
+    client.set_guard_params(&60, &14400, &200);
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &120, &true);
+    assert!(client.try_pay(&merchant, &100_000).is_err());
+    // Loosen only Reflector back: the same pay goes through, RedStone's
+    // bound untouched (an 8,000 s old RedStone tick still passes).
+    mock_redstone(&env, &client).set(&99_984_383, &8_000);
+    client.set_guard_params(&3600, &14400, &200);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
 }

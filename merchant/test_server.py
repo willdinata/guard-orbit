@@ -147,7 +147,7 @@ class TestDoBuy(unittest.TestCase):
 
     def test_over_cap_refused_before_any_chain_call(self):
         calls = []
-        status, resp = do_buy(600_000, invoke=fake_invoke_factory(calls),
+        status, resp = do_buy(60_000_000, invoke=fake_invoke_factory(calls),
                               horizon_tx=fake_horizon_ok)
         self.assertEqual(status, 400)
         self.assertEqual(resp["outcome"], "blocked")
@@ -155,8 +155,8 @@ class TestDoBuy(unittest.TestCase):
         self.assertEqual(calls, [])
 
     def test_daily_cap_breach_refused_before_pay(self):
-        # spent_today 950,000 + 100,000 > daily cap 1,000,000.
-        spent = SPENT_TODAY_OUTPUT.replace("200000", "950000")
+        # spent_today 199,950,000 + 100,000 > daily cap 200,000,000.
+        spent = SPENT_TODAY_OUTPUT.replace("200000", "199950000")
         calls = []
         status, resp = do_buy(
             PRICE_UNITS,

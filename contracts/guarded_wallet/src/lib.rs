@@ -103,22 +103,43 @@ pub struct RedStonePriceData {
 /// The guard's live configuration. Both feeds price the vault's token
 /// (USDC) in USD; feed A is a SEP-40 feed (Reflector External), feed B
 /// is a RedStone-style adapter.
+///
+/// Staleness is PER FEED, not one bound for both (Phase 7, 17 Dec 2026):
+/// the two feeds have very different push cadences on testnet — Reflector
+/// ticks every 5 min, while the RedStone USDC tick live at the Phase 3
+/// probe (ts 1797444800) was still the live tick 7,406 s later, so its
+/// push interval is at least ~2 h (full measurement in progress, see
+/// docs/PRICE_GUARD.md) — so a single bound is either far too loose for
+/// Reflector or false-blocks on a healthy RedStone tick. Each feed is
+/// judged against its own bound; a missing/stale/non-positive/divergent
+/// price still BLOCKS — the bound is looser, the check is never skipped
+/// (the Exponent S38 mode).
 #[contracttype]
 #[derive(Clone)]
 pub struct GuardConfig {
     pub feed_a: Address,
     pub feed_b: Address,
-    /// Max age of a price tick, in seconds, before it counts as stale.
-    pub max_staleness: u64,
+    /// Max age of a Reflector (feed A) tick, in seconds.
+    pub max_staleness_a: u64,
+    /// Max age of a RedStone (feed B) tick, in seconds.
+    pub max_staleness_b: u64,
     /// Max disagreement between the two feeds, in basis points.
     pub max_deviation_bps: u32,
 }
 
-/// Default max staleness (2h). Reflector ticks every 5 min, so 2h is 24
-/// missed ticks; the live RedStone testnet USDC tick was ~81 min old at
-/// probe time, so 1h would false-block a healthy feed. See
-/// `docs/PRICE_GUARD.md`.
-pub const DEFAULT_MAX_STALENESS: u64 = 7200;
+/// Default max staleness for Reflector (1 h = 12 missed 5-min ticks).
+/// A dead Reflector feed is still caught within the hour.
+pub const DEFAULT_MAX_STALENESS_A: u64 = 3600;
+/// Default max staleness for RedStone (4 h). Evidence so far (17 Dec
+/// 2026): the RedStone USDC tick live at the Phase 3 probe (ts
+/// 1797444800) was still the live tick 7,406 s later, and a 7200 s bound
+/// false-blocked a healthy feed — so the push interval is at least ~2 h.
+/// 4 h is PROVISIONAL (a ~2x margin over the observed minimum interval)
+/// pending the full cadence measurement (samples every 5 min, see
+/// docs/PRICE_GUARD.md): if the measured interval is longer, the bound
+/// must be revisited before the demo. A feed that has genuinely stopped
+/// updating is still caught within hours. See `docs/PRICE_GUARD.md`.
+pub const DEFAULT_MAX_STALENESS_B: u64 = 14400;
 /// Default max deviation between the two feeds (200 bps = 2%).
 pub const DEFAULT_MAX_DEVIATION_BPS: u32 = 200;
 /// Reflector quotes 14 decimals; the guard normalises to 8 (RedStone's
@@ -302,11 +323,14 @@ fn check_price_guard(env: &Env) -> Result<(), Error> {
         return Err(Error::PriceGuardBlocked);
     }
 
-    // Staleness. Reflector timestamps are seconds; RedStone's are
-    // milliseconds. A future timestamp counts as fresh.
+    // Staleness, per feed. Reflector timestamps are seconds; RedStone's
+    // are milliseconds. A future timestamp counts as fresh. Each feed is
+    // judged against ITS OWN bound — a slow RedStone tick does not get
+    // Reflector's tight bound, and a dead Reflector feed does not get
+    // RedStone's loose one. Either feed stale still blocks (fail-closed).
     let ts_b_secs = price_b.package_timestamp / 1000;
-    if now.saturating_sub(price_a.timestamp) > guard.max_staleness
-        || now.saturating_sub(ts_b_secs) > guard.max_staleness
+    if now.saturating_sub(price_a.timestamp) > guard.max_staleness_a
+        || now.saturating_sub(ts_b_secs) > guard.max_staleness_b
     {
         emit_blocked_price(env, "stale");
         return Err(Error::PriceGuardBlocked);
@@ -496,7 +520,8 @@ impl GuardedWallet {
     /// `feed_a` is a SEP-40 feed (Reflector External) queried with
     /// `lastprice(Other("USDC"))`; `feed_b` is a RedStone-style adapter
     /// queried with `read_price_data_for_feed("USDC")`. Installs the
-    /// default parameters (`max_staleness` 7200s, `max_deviation_bps` 200);
+    /// default parameters (per-feed `max_staleness_a` 3600 s,
+    /// `max_staleness_b` 14400 s, `max_deviation_bps` 200);
     /// tune them with `set_guard_params`. Until the guard is configured,
     /// `pay` is blocked (fail-closed). A payment made while the guard is
     /// unconfigured can never happen — there is no "guard off" state that
@@ -512,7 +537,8 @@ impl GuardedWallet {
             &GuardConfig {
                 feed_a: feed_a.clone(),
                 feed_b: feed_b.clone(),
-                max_staleness: DEFAULT_MAX_STALENESS,
+                max_staleness_a: DEFAULT_MAX_STALENESS_A,
+                max_staleness_b: DEFAULT_MAX_STALENESS_B,
                 max_deviation_bps: DEFAULT_MAX_DEVIATION_BPS,
             },
         );
@@ -525,11 +551,14 @@ impl GuardedWallet {
 
     /// Owner-only: tune the guard parameters. `max_deviation_bps` above
     /// 10000 (100%) is rejected. Setting `max_deviation_bps` to 0 blocks
-    /// any payment where the two feeds differ at all; setting
-    /// `max_staleness` to 0 blocks any tick older than the current second.
+    /// any payment where the two feeds differ at all; setting a
+    /// `max_staleness_*` to 0 blocks any tick older than the current
+    /// second on that feed. The two staleness bounds are independent:
+    /// tighten Reflector's without touching RedStone's, and vice versa.
     pub fn set_guard_params(
         env: Env,
-        max_staleness: u64,
+        max_staleness_a: u64,
+        max_staleness_b: u64,
         max_deviation_bps: u32,
     ) -> Result<(), Error> {
         let cfg = config(&env);
@@ -546,12 +575,13 @@ impl GuardedWallet {
                 return Err(Error::PriceGuardBlocked);
             }
         };
-        guard.max_staleness = max_staleness;
+        guard.max_staleness_a = max_staleness_a;
+        guard.max_staleness_b = max_staleness_b;
         guard.max_deviation_bps = max_deviation_bps;
         env.storage().instance().set(&GUARD, &guard);
         env.events().publish(
             (Symbol::new(&env, "guard_params"),),
-            (max_staleness, max_deviation_bps),
+            (max_staleness_a, max_staleness_b, max_deviation_bps),
         );
         Ok(())
     }
@@ -683,7 +713,7 @@ impl GuardedWallet {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "guarded-wallet 0.3.0 phase-3-guard")
+        String::from_str(&env, "guarded-wallet 0.4.0 phase-3b-per-feed-guard")
     }
 }
 

@@ -59,15 +59,37 @@ def is_stale(age_s: int, max_staleness_s: int) -> bool:
     return age_s > max_staleness_s
 
 
-def guard_would_block(feed: dict, max_staleness: int, max_deviation_bps: int):
-    """Pure guard verdict from a probe dict. Returns None (pass) or a reason."""
+def feed_status(age_s, max_staleness_s: int):
+    """Per-feed health for the dashboard / health check.
+
+    Returns (status, margin_s): status is "missing" (no price at all),
+    "stale" (age past max_staleness) or "fresh". margin_s is how many
+    seconds of freshness are left (negative when stale) — None when missing.
+    A feed at 6,635 s of a 7,200 s bound is "fresh" with only 565 s left:
+    that thin margin is exactly why a judge needs to see it, not just PASS.
+    """
+    if age_s is None:
+        return "missing", None
+    return ("stale" if age_s > max_staleness_s else "fresh",
+            max_staleness_s - age_s)
+
+
+def guard_would_block(feed: dict, max_staleness_a: int, max_staleness_b: int,
+                      max_deviation_bps: int):
+    """Pure guard verdict from a probe dict. Returns None (pass) or a reason.
+
+    Per-feed bounds (Phase 7): Reflector (feed A) is judged against
+    ``max_staleness_a`` (3600 s default), RedStone (feed B) against
+    ``max_staleness_b`` (14400 s default). A stale feed still blocks —
+    the bounds differ, the check never disappears.
+    """
     if feed.get("reflector_price") is None or feed.get("redstone_price") is None:
         return "missing"
     if feed["reflector_price"] <= 0 or feed["redstone_price"] <= 0:
         return "nonpositive"
-    if is_stale(feed["reflector_age_s"], max_staleness):
+    if is_stale(feed["reflector_age_s"], max_staleness_a):
         return "stale"
-    if is_stale(feed["redstone_age_s"], max_staleness):
+    if is_stale(feed["redstone_age_s"], max_staleness_b):
         return "stale"
     # Contract's exact check (integer math, no truncation):
     # |a - b| * 10_000 > max_deviation_bps * mean. Note deviation_bps()
@@ -78,6 +100,23 @@ def guard_would_block(feed: dict, max_staleness: int, max_deviation_bps: int):
     if abs(a - b) * 10_000 > max_deviation_bps * mean:
         return "deviation"
     return None
+
+
+def per_feed_status(feed: dict, max_staleness_a: int, max_staleness_b: int) -> dict:
+    """Per-feed health for the dashboard, built on feed_status().
+
+    Returns {"reflector": {"status", "bound_s", "margin_s"}, "redstone": ...}.
+    """
+    out = {}
+    for key, age_key, bound in (("reflector", "reflector_age_s", max_staleness_a),
+                                ("redstone", "redstone_age_s", max_staleness_b)):
+        status, margin = feed_status(feed.get(age_key), bound)
+        # feed_status returns "missing" only when age is None; a present
+        # price with a None age is also missing.
+        if feed.get("reflector_price" if key == "reflector" else "redstone_price") is None:
+            status, margin = "missing", None
+        out[key] = {"status": status, "bound_s": bound, "margin_s": margin}
+    return out
 
 
 def now_iso() -> str:
@@ -260,20 +299,32 @@ def fetch_dashboard_data() -> dict:
     state = fetch_vault_state()
     feed = probe_feeds()
     guard = state["guard"] or {}
-    max_staleness = guard.get("max_staleness")
+    # New vaults (Phase 7) store per-feed bounds; old vaults (<= Phase 5)
+    # store a single max_staleness — treat it as both bounds.
+    max_a = guard.get("max_staleness_a", guard.get("max_staleness"))
+    max_b = guard.get("max_staleness_b", guard.get("max_staleness"))
     max_dev = guard.get("max_deviation_bps")
     verdict = None
-    if max_staleness is not None and max_dev is not None:
-        verdict = guard_would_block(feed, max_staleness, max_dev)
+    status_per_feed = None
+    if max_a is not None and max_b is not None and max_dev is not None:
+        verdict = guard_would_block(feed, max_a, max_b, max_dev)
+        status_per_feed = per_feed_status(feed, max_a, max_b)
+    else:
+        # No usable bounds on-chain (guard not installed yet): an
+        # unconfigured vault blocks every pay, so never report PASS.
+        verdict = "unconfigured"
     data = {
         "generated_at": now_iso(),
         "generated_unix": int(time.time()),
         "network": "testnet",
         "vault": state,
         "feeds": feed,
-        "guard_params": {"max_staleness": max_staleness,
+        "guard_params": {"max_staleness_a": max_a,
+                         "max_staleness_b": max_b,
+                         "max_staleness": max_a if max_a == max_b else None,
                          "max_deviation_bps": max_dev},
         "guard_verdict": verdict,  # None = would pass, else reason symbol
+        "feed_status": status_per_feed,  # per-feed fresh/stale + margin
         "balances": {
             "owner_usdc": horizon_usdc_balance(OWNER),
             "merchant_usdc": horizon_usdc_balance(MERCHANT),

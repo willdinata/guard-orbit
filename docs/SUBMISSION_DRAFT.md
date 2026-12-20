@@ -22,22 +22,18 @@ AI agents that spend money need a wallet that cannot be tricked into paying
 on bad data. Guarded Agent Wallet is a Soroban vault on Stellar testnet that
 holds testnet USDC and enforces two layers before any payment settles:
 
-- **Policy:** per-transaction cap (0.05 USDC), daily cap (0.10 USDC),
+- **Policy:** per-transaction cap (5 USDC), daily cap (20 USDC),
   recipient allowlist, expiry. The owner can revoke instantly; raising a
-  limit takes effect only after a 24-hour delay.
+  limit takes effect only after a 24-hour delay. (Vault #5, kept as
+  history, used 0.05 / 0.10 USDC caps.)
 - **Fail-closed price guard (the core contribution):** before any payment,
   the vault reads USDC/USD from two live oracles — Reflector (SEP-40) and
   RedStone — and blocks the payment if either feed is stale, missing,
   non-positive, or the two disagree by more than 200 bps. A missing price
   entry blocks the payment; it never skips the check. Each feed has its own
   staleness bound, set from its measured testnet cadence: Reflector 3,600 s
-  (ticks every ~5 min), RedStone 14,400 s provisional. RedStone's cadence
-  was measured live 17 Dec 2026: two tick transitions observed, gaps
-  30,200 s (~8.4 h) and 12,470 s (~3.5 h) — irregular, so the final
-  RedStone bound must stay well above the longest observed gap (30,200 s)
-  and is still being finalised; Vault #7 (same upscaled caps, fixed guard)
-  deploys only once that bound is set. Vault #5 remains the live demo
-  vault; Vault #6 is superseded (old single-bound guard).
+  (ticks every ~5 min), RedStone 43,200 s (12 h, final — two transitions
+  measured 17 Dec 2026, gaps 30,200 s and 12,470 s).
 
 This targets a real failure mode: in Exponent's S38 bug, a missing price
 entry caused a vault to skip its NAV-drift checks and mint at a cached
@@ -45,13 +41,16 @@ price. This wallet refuses to do that — no price, no payment.
 
 What is proven live on Stellar testnet (all verified on Horizon):
 
-- Good pays, a forced price-guard block (`Error(Contract, #12)` +
-  `blocked:price` event), and recovery pays — via the one-command demo
-  replay (`scripts/demo-replay.py`) and a demo merchant whose `POST /buy`
-  settles through the vault's guarded `pay` (live buy tx `ced7ddd3…`,
-  ledger 6285340).
+- Good pays at scale (5.00 USDC each), a forced price-guard block
+  (`Error(Contract, #12)` + `blocked:price` event), and recovery pays —
+  via the Phase 7 proof on Vault #7 and the one-command demo replay
+  (`scripts/demo-replay.py`), plus a demo merchant whose `POST /buy`
+  settles through the vault's guarded `pay` (live buy tx `dca4224d…`,
+  ledger 6353553). The 5.00 USDC good pay settled with a RedStone tick
+  4,576 s old — past the old 7,200 s single bound, inside the new
+  43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (10 entries).
+  ages, deviation, guard verdict, and an append-only audit log (16 entries).
 - 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
 
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
@@ -69,15 +68,22 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 
 | Item | Value |
 |---|---|
-| Vault #5 (current), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
-| Vault #7 (planned, `guarded-wallet 0.4.0` per-feed guard, upscaled caps per-tx 5 / daily 20 USDC) | _NOT YET DEPLOYED — held until the final RedStone bound is set_ |
+| Vault #7 (current), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
-| Merchant live buy, 0.01 USDC | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
+| Vault #7 init | `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509 |
+| Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
+| Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |
+| Recovery pay, 5.00 USDC (Vault #7) | `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516 |
+| Good pay, 0.01 USDC (Vault #7 demo replay) | `4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6`, ledger 6353541 |
+| Recovery pay, 0.01 USDC (Vault #7 demo replay) | `32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08`, ledger 6353546 |
+| Merchant live buy, 0.01 USDC (Vault #7) | `dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9`, ledger 6353553 |
+| Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
 | Good pay (Phase 3) | `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280 |
 | Recovery pay (Phase 3) | `c35d337803905b045c091ac7a50a32ca7c5abd8f249ee3cb9ff40d212fe67362`, ledger 6285283 |
 | Good pay (Phase 4 replay) | `00774f178f02e5f7b17fb6373c01115bffdafafd5617302ef17243501c973a6b`, ledger 6285351 |
@@ -121,7 +127,7 @@ demo above, with tx hashes in `data/audit.json`.
 | Requirement | Status | Evidence / note |
 |---|---|---|
 | Public GitHub/GitLab/Bitbucket repo | **PENDING** | Repo is local only. GitHub push is Will's step; fill the URL in above once pushed. |
-| Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #5 on testnet + 5 settled tx hashes above; `docs/PROGRESS.md`. |
+| Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vault, merchant, dashboard, replay — all proven on testnet 17 Dec 2026. |
 | Demo video (optional) | **MET (walkthrough)** | `docs/demo/demo-screen-recording.mp4` — 103 s screen recording of the live dashboard + merchant. Not the 5-shot replay (no live pays made for it); record the full replay from `docs/DEMO_SCRIPT.md` before 29 Dec if a pay/block/recovery take is wanted. |
@@ -134,6 +140,5 @@ demo above, with tx hashes in `data/audit.json`.
 2. Decide on the demo video (optional): record from `docs/DEMO_SCRIPT.md`
    or submit without one.
 3. Submit on DoraHacks before **29 Dec 2026, 20:00 UTC** — do not leave it
-   to the last hour; the demo replay needs daily-cap headroom on Vault #5
-   (0.10 USDC/day, resets daily) — or use Vault #7 once it deploys with
-   its 20 USDC daily cap.
+   to the last hour; the demo replay needs daily-cap headroom on Vault #7
+   (20 USDC/day, resets daily; spent 10.03 / 20 USDC on 21 Dec 2026).

@@ -73,7 +73,7 @@ class TestValidateAmount(unittest.TestCase):
         self.assertFalse(validate_amount(-100_000)[0])
 
     def test_over_per_tx_cap_refused(self):
-        ok, reason = validate_amount(600_000)
+        ok, reason = validate_amount(PER_TX_CAP + 1)
         self.assertFalse(ok)
         self.assertEqual(reason, "amount_over_per_tx_cap")
 
@@ -130,7 +130,8 @@ class TestDoBuy(unittest.TestCase):
         self.assertEqual(resp["amount_usdc"], "0.01")
         self.assertEqual(resp["recipient"], MERCHANT)
         self.assertEqual(resp["vault"], VAULT)
-        self.assertEqual(resp["guard"]["max_staleness_s"], 7200)
+        self.assertEqual(resp["guard"]["max_staleness_a"], 3600)
+        self.assertEqual(resp["guard"]["max_staleness_b"], 43200)
         self.assertEqual(resp["guard"]["max_deviation_bps"], 200)
         # Pre-flight read + one pay: exactly two vault calls, pay last.
         self.assertEqual(calls[0][0], "get_spent_today")
@@ -203,7 +204,7 @@ class TestHttpEndpoints(unittest.TestCase):
             "outcome": "settled", "tx_hash": "a" * 64, "ledger": 1,
             "reason": None, "amount": amount, "amount_usdc": "0.01",
             "recipient": MERCHANT, "vault": VAULT,
-            "guard": {"max_staleness_s": 7200, "max_deviation_bps": 200}})
+            "guard": {"max_staleness_a": 3600, "max_staleness_b": 43200, "max_deviation_bps": 200}})
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), MerchantHandler)
         cls.port = cls.httpd.server_address[1]
         cls.thread = threading.Thread(target=cls.httpd.serve_forever,

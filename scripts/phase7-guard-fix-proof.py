@@ -5,15 +5,16 @@ Deploys a NEW vault (Vault #7) from the Phase 7 contract (guarded-wallet
 0.4.0, per-feed staleness bounds) with the upscaled caps — per-tx 5 USDC
 (50,000,000 units), daily 20 USDC (200,000,000 units) — installs the live
 guard (Reflector External SEP-40 + RedStone adapter, defaults
-max_staleness_a 3600 s / max_staleness_b 14400 s / max_deviation_bps 200),
+max_staleness_a 3600 s / max_staleness_b 43200 s / max_deviation_bps 200),
 allowlists the merchant, funds it with 100 testnet USDC from the owner,
 then proves:
 
   1. live oracle reads: Reflector fresh (< 3600 s), RedStone OLD
-     (> 7200 s — past the OLD single bound) but inside the new 14400 s
-     RedStone bound. This is the exact case that false-blocked before.
+     (> 7200 s — past the OLD single bound) but inside the new 43200 s
+     RedStone bound (final, measured: longest observed gap 30,200 s).
+     This is the exact case that false-blocked before.
   2. successful pay 5.00 USDC vault -> merchant with that RedStone tick
-  3. BLOCKED pay: forced deviation block via set_guard_params(3600, 14400, 0)
+  3. BLOCKED pay: forced deviation block via set_guard_params(3600, 43200, 0)
      — failed simulation + diagnostic `blocked` / `price` / `deviation`
      event (error #12 PriceGuardBlocked; no tx hash exists for a revert)
   4. recovery: a second successful 5.00 USDC pay after the restore
@@ -54,7 +55,7 @@ DAILY_CAP = 200_000_000    # 20 USDC
 FUND_AMOUNT = 1_000_000_000  # 100 USDC
 PAY_AMOUNT = 50_000_000    # 5 USDC
 MAX_A = 3600               # Reflector bound (s)
-MAX_B = 14400              # RedStone bound (s)
+MAX_B = 43200              # RedStone bound (s) — FINAL, measured 21 Dec 2026
 MAX_DEV = 200              # 2%
 
 
@@ -159,13 +160,13 @@ def main() -> int:
     server = SorobanServer(RPC_URL)
     print(f"rpc health: {server.get_health().status}")
 
-    print("0. live oracle probe (per-feed bounds: Reflector < 3600s, RedStone < 14400s)")
+    print("0. live oracle probe (per-feed bounds: Reflector < 3600s, RedStone < 43200s)")
     age_a, age_b = probe_live_feeds()
     assert age_a < MAX_A, f"Reflector stale ({age_a}s >= {MAX_A}s); wait for a fresh tick"
     assert age_b < MAX_B, f"RedStone stale ({age_b}s >= {MAX_B}s); wait for a fresh tick"
     print(f"  NOTE: RedStone age {age_b}s is past the OLD 7200s bound — "
           "under the old guard this pay would have blocked. Under the new "
-          "per-feed bound (14400s) it must pass.")
+          "per-feed bound (43200s) it must pass.")
 
     print("1. deploy new Phase 7 vault (guarded-wallet 0.4.0)")
     wasm = WASM_PATH.read_bytes()
@@ -193,7 +194,7 @@ def main() -> int:
                            scval.to_int128(PER_TX_CAP), scval.to_int128(DAILY_CAP),
                            scval.to_uint64(expiry)], signer)
     print(f"  expiry: {expiry}")
-    print("4. set_guard (Reflector EXT + RedStone adapter, per-feed defaults 3600/14400/200)")
+    print("4. set_guard (Reflector EXT + RedStone adapter, per-feed defaults 3600/43200/200)")
     invoke(vault, "set_guard", [scval.to_address(REFLECTOR_EXT),
                                 scval.to_address(REDSTONE_ADAPTER)], signer)
     print(f"  guard config: {invoke(vault, 'get_guard', [], signer, read_only=True)}")
@@ -211,13 +212,13 @@ def main() -> int:
     invoke(vault, "pay", [scval.to_address(MERCHANT), scval.to_int128(PAY_AMOUNT)], signer)
     print(f"  vault spent today: {invoke(vault, 'get_spent_today', [], signer, read_only=True)}")
 
-    print("8. BLOCKED pay proof: set_guard_params(3600, 14400, 0) forces a deviation block")
+    print("8. BLOCKED pay proof: set_guard_params(3600, 43200, 0) forces a deviation block")
     invoke(vault, "set_guard_params", [scval.to_uint64(MAX_A), scval.to_uint64(MAX_B),
                                        scval.to_uint32(0)], signer)
     simulate_revert(server, signer, vault_id, "pay",
                     [scval.to_address(MERCHANT), scval.to_int128(PAY_AMOUNT)],
                     "forced-deviation-block")
-    print("   restore set_guard_params(3600, 14400, 200)")
+    print("   restore set_guard_params(3600, 43200, 200)")
     invoke(vault, "set_guard_params", [scval.to_uint64(MAX_A), scval.to_uint64(MAX_B),
                                        scval.to_uint32(MAX_DEV)], signer)
 

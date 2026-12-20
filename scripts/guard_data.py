@@ -30,7 +30,7 @@ AUDIT_PATH = ROOT / "data" / "audit.json"
 
 RPC_URL = "https://soroban-testnet.stellar.org"
 HORIZON_URL = "https://horizon-testnet.stellar.org"
-VAULT = "CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO"
+VAULT = "CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP"
 OWNER = "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3"
 MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX"
 USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
@@ -80,7 +80,7 @@ def guard_would_block(feed: dict, max_staleness_a: int, max_staleness_b: int,
 
     Per-feed bounds (Phase 7): Reflector (feed A) is judged against
     ``max_staleness_a`` (3600 s default), RedStone (feed B) against
-    ``max_staleness_b`` (14400 s default). A stale feed still blocks —
+    ``max_staleness_b`` (43200 s default, final — measured). A stale feed still blocks —
     the bounds differ, the check never disappears.
     """
     if feed.get("reflector_price") is None or feed.get("redstone_price") is None:

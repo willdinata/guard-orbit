@@ -1,7 +1,7 @@
 # Demo merchant — Guarded Agent Wallet (Phase 4a)
 
 A demo HTTP merchant that sells one item for **0.01 testnet USDC** and settles
-each sale through vault #5's guarded `pay` on Stellar testnet. Python stdlib
+each sale through vault #7's guarded `pay` on Stellar testnet. Python stdlib
 only (`http.server`); no new dependencies.
 
 ## How to run
@@ -50,9 +50,9 @@ Response shape (`POST /buy`):
 {"outcome": "settled", "tx_hash": "<64-hex>", "ledger": 6285340,
  "reason": null, "amount": 100000, "amount_usdc": "0.01",
  "recipient": "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX",
- "vault": "CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO",
- "guard": {"max_staleness_s": 7200, "max_deviation_bps": 200},
- "policy": "per_tx_cap=500000 daily_cap=1000000 spent_today_before=200000"}
+ "vault": "CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP",
+ "guard": {"max_staleness_a": 3600, "max_staleness_b": 43200, "max_deviation_bps": 200},
+ "policy": "per_tx_cap=50000000 daily_cap=200000000 spent_today_before=100000000"}
 ```
 
 Blocked: same shape with `outcome: "blocked"`, `tx_hash: null`,
@@ -119,10 +119,11 @@ do not expose it publicly.
 
 ## RedStone staleness caveat
 
-The guard's `max_staleness` is 7200 s (2 h) because the RedStone testnet
-USDC tick is published roughly every ~80 min. At the live buy above, the
-pay succeeded — both feeds were inside the bound. But if a demo runs when
-the RedStone tick is older than 2 h, the vault **correctly fail-closes**:
+The guard's per-feed staleness bounds are Reflector 3,600 s (1 h) and
+RedStone 43,200 s (12 h, final — measured 17 Dec 2026: two tick
+transitions, gaps 30,200 s and 12,470 s). At the live buy above, the
+pay succeeded — both feeds were inside their bounds. But if a demo runs when
+a feed is older than its bound, the vault **correctly fail-closes**:
 `pay` reverts with `PriceGuardBlocked` / `stale`, the merchant returns
 HTTP 402 with that reason and no tx hash, and no USDC moves. That is the
 guard working, not a bug. Wait for a fresh RedStone tick, or loosen

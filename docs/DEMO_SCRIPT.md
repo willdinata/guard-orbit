@@ -12,11 +12,12 @@
 /tmp/stellar-venv/bin/python --version || \
   (python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk)
 
-# 2. Check the vault has headroom for the day (5 more 0.01 USDC pays fit
-#    after the 17 Dec replay, which ended at spent_today 0.05/0.10 USDC —
-#    but spent_today resets each day, so re-check live):
+# 2. Check the vault has headroom for the day (Vault #7: spent_today
+#    10.03 / 20 USDC after the 21 Dec proof + replay + merchant buy —
+#    ~10 USDC of headroom, far more than the 0.02 USDC the replay needs;
+#    spent_today resets each day, so re-check live):
 /tmp/stellar-venv/bin/python scripts/testnet-invoke.py \
-  CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO get_spent_today
+  CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP get_spent_today
 # If headroom is under 0.02 USDC, do NOT record the replay — the script
 # aborts anyway. Wait for the next day's reset or use a fresh vault.
 
@@ -27,18 +28,20 @@
 
 ## RedStone staleness caveat — read before recording
 
-The RedStone testnet USDC tick is published roughly every ~80 minutes, and
-the guard's `max_staleness` is 7200 s (2 h). If you record when the
-RedStone tick is older than 2 h, the good pay will **correctly fail-closed**
-— `pay` reverts with `PriceGuardBlocked` / `stale`, no USDC moves, and the
-replay preflight aborts. **That is the guard working, not a bug — but it
-ruins a take.** If the preflight shows a stale feed:
+The RedStone testnet USDC tick is published irregularly — measured gaps
+up to 30,200 s (~8.4 h) — and the guard judges each feed against its own
+bound: Reflector 3,600 s (1 h), RedStone 43,200 s (12 h, final). If you
+record when a feed is older than its own bound, the good pay will
+**correctly fail-closed** — `pay` reverts with `PriceGuardBlocked` /
+`stale`, no USDC moves, and the replay preflight aborts. **That is the
+guard working, not a bug — but it ruins a take.** If the preflight shows
+a stale feed:
 
-- **Best option:** wait for the next RedStone tick (usually within the hour)
+- **Best option:** wait for the next RedStone tick (can take most of a day)
   and re-check.
 - **Fallback (say it on camera if you use it):** loosen the bound with
-  `set_guard_params 14400 200` (4 h), run the demo, then restore
-  `set_guard_params 7200 200` — and say out loud that you loosened it and
+  `set_guard_params 3600 86400 200` (24 h), run the demo, then restore
+  `set_guard_params 3600 43200 200` — and say out loud that you loosened it and
   why. Never loosen it silently.
 
 ## Shots (in order)
@@ -48,8 +51,8 @@ ruins a take.** If the preflight shows a stale feed:
 Show the dashboard at `http://127.0.0.1:8123/index.html` (start it first:
 `python3 dashboard/serve.py`). Point at: the vault balance, spent-today
 vs the daily cap, the two live oracle prices with their ages, deviation in
-bps, and the guard verdict. (At the 17 Dec replay the vault showed 0.95
-USDC and spent-today 0.05 / 0.10 USDC — read the live numbers on screen,
+bps, and the guard verdict. (At the 21 Dec proof the vault showed 89.97
+USDC and spent-today 10.03 / 20 USDC — read the live numbers on screen,
 don't quote them from memory.)
 
 Say: *"This is an agent wallet that pays only when the price check passes.
@@ -84,7 +87,7 @@ fail-closed."*
 
 ### Shot 4 — Recovery pay (1:20–1:40, same terminal, same run)
 
-The replay restores `set_guard_params 7200 200` and pays again. The judge
+The replay restores `set_guard_params 3600 43200 200` and pays again. The judge
 should see a second real tx hash and the balance verification. Say:
 *"Restore the guard, and the wallet pays again. A block is not a brick —
 the vault is usable the moment the price is good."*

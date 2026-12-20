@@ -271,7 +271,7 @@ class TestDashboardRender(unittest.TestCase):
         self.assertIn("FRESH", out)
         self.assertIn("8934 s of freshness left", out)
         self.assertIn("If the guard blocks", out)
-        self.assertIn("set_guard_params 3600 14400 200", out)
+        self.assertIn("set_guard_params 3600 43200 200", out)
         self.assertIn("Never loosen it silently", out)
 
     def test_render_shows_stale_feed(self):

@@ -12,32 +12,32 @@ code{font-size:.9em} .muted{color:#666;font-size:.85em}
 .bar>div{background:#0a7d2c;height:100%}
 </style></head><body>
 <h1>Guarded Agent Wallet — Stellar testnet dashboard</h1>
-<p class="muted">Vault <code>CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO</code> · generated 2026-12-16T20:30:11.559759Z (live data, not hardcoded) · <a href="https://stellar.expert/explorer/testnet/contract/CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO">StellarExpert</a></p>
+<p class="muted">Vault <code>CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP</code> · generated 2026-12-20T18:30:36.582435Z (live data, not hardcoded) · <a href="https://stellar.expert/explorer/testnet/contract/CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP">StellarExpert</a></p>
 
 <h2>Vault</h2>
 <table>
 <tr><th>Owner</th><td><code>GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3</code></td></tr>
 <tr><th>Token (USDC)</th><td><code>CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA</code></td></tr>
-<tr><th>Vault balance</th><td><strong>0.9300000 USDC</strong> (9300000 units)</td></tr>
-<tr><th>Spent today</th><td>0.0700000 / 0.1000000 USDC (70.0% of daily cap)</td></tr>
-<tr><td colspan="2"><div class="bar"><div style="width:70.0%"></div></div></td></tr>
-<tr><th>Per-tx cap</th><td>0.0500000 USDC (500000 units)</td></tr>
-<tr><th>Daily cap</th><td>0.1000000 USDC (1000000 units)</td></tr>
-<tr><th>Expiry</th><td>1828986027 (unix)</td></tr>
+<tr><th>Vault balance</th><td><strong>89.9700000 USDC</strong> (899700000 units)</td></tr>
+<tr><th>Spent today</th><td>10.0300000 / 20.0000000 USDC (50.1% of daily cap)</td></tr>
+<tr><td colspan="2"><div class="bar"><div style="width:50.1%"></div></div></td></tr>
+<tr><th>Per-tx cap</th><td>5.0000000 USDC (50000000 units)</td></tr>
+<tr><th>Daily cap</th><td>20.0000000 USDC (200000000 units)</td></tr>
+<tr><th>Expiry</th><td>1829327195 (unix)</td></tr>
 <tr><th>Revoked</th><td>False</td></tr>
 <tr><th>Allowlist</th><td><ul><li><code>GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX</code></li></ul></td></tr>
 </table>
-<p>Owner USDC (Horizon): <strong>202.0000000</strong> · Merchant USDC (Horizon): <strong>0.0900000</strong></p>
+<p>Owner USDC (Horizon): <strong>2.0000000</strong> · Merchant USDC (Horizon): <strong>10.1200000</strong></p>
 
 <h2>Price guard</h2>
 <table>
-<tr><th>Feed A — Reflector External</th><td><code>CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63</code><br>price $0.9997260795723 · ts 1797452700 · age <strong>308 s</strong><br><strong class="ok">FRESH — 6892 s of freshness left (bound 7200 s)</strong></td></tr>
-<tr><th>Feed B — RedStone adapter</th><td><code>CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3</code><br>price $0.99984383 · ts 1797444800 · age <strong>8208 s</strong><br><strong class="bad">STALE — 1008 s past its 7200 s limit</strong></td></tr>
-<tr><th>Deviation</th><td><strong>1 bps</strong> (max 200 bps)</td></tr>
-<tr><th>max_staleness (per feed)</th><td>Reflector 7200 s · RedStone 7200 s</td></tr>
-<tr><th>Guard verdict now</th><td class="bad">WOULD BLOCK (stale)</td></tr>
+<tr><th>Feed A — Reflector External</th><td><code>CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63</code><br>price $0.99985260644759 · ts 1797791400 · age <strong>33 s</strong><br><strong class="ok">FRESH — 3567 s of freshness left (bound 3600 s)</strong></td></tr>
+<tr><th>Feed B — RedStone adapter</th><td><code>CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3</code><br>price $0.99983475 · ts 1797786640 · age <strong>4793 s</strong><br><strong class="ok">FRESH — 38407 s of freshness left (bound 43200 s)</strong></td></tr>
+<tr><th>Deviation</th><td><strong>0 bps</strong> (max 200 bps)</td></tr>
+<tr><th>max_staleness (per feed)</th><td>Reflector 3600 s · RedStone 43200 s</td></tr>
+<tr><th>Guard verdict now</th><td class="ok">PASS — a pay would clear the guard</td></tr>
 </table>
-<p class="caveat"><strong>Staleness caveat:</strong> Each feed is judged against its own staleness bound (Phase 7): Reflector ticks every ~5 min and must be under 3600 s (1 h) old; RedStone testnet USDC ticks are at least ~2 h apart (one tick was observed live for 7,406 s; full cadence measurement in progress) and must be under 14400 s (4 h) old — the 4 h bound is provisional until that measurement lands. A RedStone price over an hour old is therefore normal and still fresh. If a feed ever ages past its own bound, the vault correctly fail-closes: pay blocks until a fresh tick arrives (or the owner loosens that feed&#x27;s bound explicitly via set_guard_params and records it). A stale feed never pays.</p>
+<p class="caveat"><strong>Staleness caveat:</strong> Each feed is judged against its own staleness bound (Phase 7): Reflector ticks every ~5 min and must be under 3600 s (1 h) old; RedStone testnet USDC ticks are hours apart — cadence measured 17 Dec 2026 (data/redstone-cadence-2026-12-17.log): two tick transitions, gaps 30,200 s (~8.4 h) and 12,470 s (~3.5 h) — and must be under 43200 s (12 h) old. The 12 h bound is FINAL (~43% margin over the longest observed gap). A RedStone price several hours old is therefore normal and still fresh. If a feed ever ages past its own bound, the vault correctly fail-closes: pay blocks until a fresh tick arrives (or the owner loosens that feed&#x27;s bound explicitly via set_guard_params and records it). A stale feed never pays.</p>
 
 <h3>If the guard blocks — what it means and what to do</h3>
 <p>A block is the guard working (fail-closed), not a broken demo: the vault
@@ -47,15 +47,15 @@ behind Exponent's S38 bug. Do <strong>not</strong> work around it silently.</p>
 <li><strong>Read the reason above</strong> (<code>stale</code> / <code>missing</code> /
 <code>deviation</code> / <code>nonpositive</code>) and which feed is stale or missing.</li>
 <li><strong>Wait for a fresh tick first.</strong> Reflector ticks every ~5 min;
-RedStone testnet USDC ticks are slow — one tick was observed live for over
-2 hours — so a stale RedStone feed can take a few hours to refresh (the
-exact push interval is still being measured; the 14,400 s RedStone bound
-is provisional). Re-run <code>python3 dashboard/serve.py --once</code>
+RedStone testnet USDC ticks are slow — measured gaps up to 30,200 s
+(~8.4 h) — so a stale RedStone feed can take most of a day to refresh.
+The 43,200 s (12 h) RedStone bound is final (measured 17 Dec 2026).
+Re-run <code>python3 dashboard/serve.py --once</code>
 (or <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>) and check again.</li>
 <li><strong>Only if you must demo now:</strong> the owner can loosen the bound
-deliberately with <code>set_guard_params 3600 28800 200</code> (RedStone bound
-8 h instead of 4 h), run the demo, then restore
-<code>set_guard_params 3600 14400 200</code> — and say so on the record.
+deliberately with <code>set_guard_params 3600 86400 200</code> (RedStone bound
+24 h instead of 12 h), run the demo, then restore
+<code>set_guard_params 3600 43200 200</code> — and say so on the record.
 Trade-off: a wider window accepts older prices, so the guard catches a dead
 feed later. Never loosen it silently.</li>
 <li><strong>Check the preflight, not the pay:</strong> <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>
@@ -64,6 +64,12 @@ prints PASS / WOULD BLOCK with the margin left on each feed, exit code 0 / 1.</l
 
 <h2>Audit log <span class="muted">(data/audit.json — JSON Lines, append-only; reverts have no tx hash)</span></h2>
 <table><tr><th>Time (UTC)</th><th>Phase</th><th>Kind</th><th>Amount</th><th>Outcome</th><th>Reason</th><th>Tx</th><th>Ledger</th><th>Dev (bps)</th><th>Note</th></tr>
+<tr><td>2026-12-20T18:29:49.922268Z</td><td>phase-7</td><td>recovery</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08'>32fae2385d20…</a></td><td>6353546</td><td>0</td><td>Phase 7 demo replay (Vault #7), recovery pay after the guard restore.</td></tr>
+<tr><td>2026-12-20T18:29:33.314193Z</td><td>phase-7</td><td>blocked</td><td>0.0100000</td><td>blocked</td><td>deviation</td><td><em>no tx hash — revert, never submitted</em></td><td>—</td><td>0</td><td>Forced deviation block via set_guard_params(3600, 43200, 0); simulation error: HostError: Error(Contract, #12); diagnostic event words: [&#x27;price&#x27;, &#x27;blocked&#x27;, &#x27;deviation&#x27;].</td></tr>
+<tr><td>2026-12-20T18:29:26.370468Z</td><td>phase-7</td><td>good</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6'>4f9d69f778e8…</a></td><td>6353541</td><td>0</td><td>Phase 7 demo replay (Vault #7), good pay with a fresh live price.</td></tr>
+<tr><td>2026-12-20T18:27:16Z</td><td>phase-7</td><td>recovery</td><td>5.0000000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72'>b91097b37554…</a></td><td>6353516</td><td>0</td><td>Phase 7 proof (Vault #7): recovery pay 5.00 USDC after guard restore set_guard_params(3600, 43200, 200) tx 336ef47422a870067c619a9dedebcf326da0c2845fb765bf2095ac620c89f651 ledger 6353515. Guard ages derived from ledger close time.</td></tr>
+<tr><td>2026-12-20T18:27:06Z</td><td>phase-7</td><td>blocked</td><td>5.0000000</td><td>blocked</td><td>deviation</td><td><em>no tx hash — revert, never submitted</em></td><td>—</td><td>0</td><td>Phase 7 proof (Vault #7): forced deviation block via set_guard_params(3600, 43200, 0) tx f8451d7dc625b4e3eb4697a40cca3cba6c8b360bca2878135126ab42432c2729 ledger 6353514; simulation reverts HostError: Error(Contract, #12) PriceGuardBlocked + blocked:price/deviation diagnostic events.</td></tr>
+<tr><td>2026-12-20T18:27:01Z</td><td>phase-7</td><td>good</td><td>5.0000000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b'>97a5b45430e7…</a></td><td>6353513</td><td>0</td><td>Phase 7 proof (Vault #7, guarded-wallet 0.4.0): good pay 5.00 USDC with RedStone tick 4,576s old — past the OLD 7200s single bound, inside the new 43200s RedStone bound. Reflector 116s old. Vault deployed this run; init 005f4fd6 ledger 6353509, set_guard 52455759 ledger 6353510, add_recipient 3d798f6d ledger 6353511, fund 100 USDC 117a3369 ledger 6353512.</td></tr>
 <tr><td>2026-12-16T19:58:00Z</td><td>phase-5</td><td>recovery</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/42b17967a70466dfb679cf7ac6b3f652db878baad30087e3da0bd76cdc489cf3'>42b17967a704…</a></td><td>6285563</td><td>0</td><td>Clone-fresh verification replay, recovery pay after guard restore (set_guard_params 7200 200, tx 970d8c834b615ece3693384a2a890c3aa219f78e3784390af20a1c93ed29ae06 ledger 6285561).</td></tr>
 <tr><td>2026-12-16T19:57:00Z</td><td>phase-5</td><td>blocked</td><td>0.0100000</td><td>blocked</td><td>deviation</td><td><em>no tx hash — revert, never submitted</em></td><td>—</td><td>0</td><td>Clone-fresh verification replay, forced deviation block via set_guard_params(7200, 0) tx a6835a7b5c624dae618ecc054b2af20f25f33d33c528eb84d478eb096e3b7822 ledger 6285560; simulation reverts Error(Contract, #12) + blocked:price/deviation.</td></tr>
 <tr><td>2026-12-16T19:56:00Z</td><td>phase-5</td><td>good</td><td>0.0100000</td><td>success</td><td>—</td><td><a href='https://stellar.expert/explorer/testnet/tx/86b25960606904a02da9c988090c700750aaac67ab12d568d835f8893a9b6e5f'>86b259606069…</a></td><td>6285558</td><td>0</td><td>Clone-fresh verification replay (fresh clone of dc96f1c), good pay.</td></tr>

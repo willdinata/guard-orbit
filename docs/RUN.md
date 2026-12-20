@@ -89,11 +89,12 @@ blocks — it never skips the check. Full design + live probe results:
 PY=/tmp/stellar-venv/bin/python
 $PY scripts/testnet-invoke.py <CONTRACT_ID> set_guard
     # installs Reflector External (SEP-40) + RedStone adapter with defaults:
-    # max_staleness 7200s, max_deviation_bps 200. Until set_guard is called,
+    # max_staleness_a 3600s (Reflector), max_staleness_b 43200s (RedStone),
+    # max_deviation_bps 200. Until set_guard is called,
     # pay is blocked (fail-closed) — there is no "guard off" state that pays.
-$PY scripts/testnet-invoke.py <CONTRACT_ID> set_guard_params <MAX_STALENESS_S> <MAX_DEVIATION_BPS>
-    # e.g. 7200 0 forces a deviation block (the live feeds differ by ~2 bps);
-    # 7200 200 restores the default
+$PY scripts/testnet-invoke.py <CONTRACT_ID> set_guard_params <MAX_A> <MAX_B> <MAX_DEVIATION_BPS>
+    # e.g. 3600 43200 0 forces a deviation block (the live feeds differ by ~0 bps,
+    # so a 0 bps limit blocks); 3600 43200 200 restores the default
 $PY scripts/testnet-invoke.py <CONTRACT_ID> get_guard   # feeds + parameters (read-only)
 ```
 
@@ -108,10 +109,12 @@ feeds, proves one successful pay + a forced deviation block + a recovery pay):
 # Blocked pay: simulation error HostError: Error(Contract, #12) + blocked:price / deviation event
 ```
 
-Note: the RedStone testnet USDC tick runs ~80 min old at times. If a demo runs
-when it is older than `max_staleness` (7200 s), the pay will (correctly,
-fail-closed) block until the next RedStone push — wait for a fresh tick or
-loosen `max_staleness` via `set_guard_params` and say so. Check first, before
+Note: the RedStone testnet USDC tick is published irregularly — measured
+gaps 30,200 s (~8.4 h) and 12,470 s (~3.5 h). Each feed is judged against
+its own bound (Reflector 3,600 s, RedStone 43,200 s, final). If a demo runs
+when a feed is older than its own bound, the pay will (correctly,
+fail-closed) block until the next push — wait for a fresh tick or
+loosen that feed's bound via `set_guard_params` and say so. Check first, before
 any demo or recording:
 
 ```sh
@@ -182,7 +185,7 @@ $PY scripts/testnet-invoke.py <CONTRACT_ID> pay <RECIPIENT> <AMOUNT>
 
 ## Phase 4: dashboard + audit log + one-command demo replay
 
-All live data — nothing on the dashboard is hardcoded. Vault #5 is reused;
+All live data — nothing on the dashboard is hardcoded. Vault #7 is reused;
 no new vault is deployed.
 
 ```sh

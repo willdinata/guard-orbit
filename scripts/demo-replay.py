@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""One-command demo replay for the Guarded Agent Wallet (Phase 4, testnet).
+"""One-command demo replay for the Guarded Agent Wallet (Phase 7, testnet).
 
-Reuses Vault #5 (CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO)
-— it does NOT deploy a new vault.
+Reuses Vault #7 (per-feed guard, upscaled caps per-tx 5 / daily 20 USDC)
+— it does NOT deploy a new vault. The vault ID comes from
+scripts/guard_data.py (VAULT). Vault #5 stays untouched as the fallback
+live demo vault; Vault #6 is superseded.
 
     /tmp/stellar-venv/bin/python scripts/demo-replay.py
 
 Steps:
   0. Preflight: spent_today headroom for 2 x 0.01 USDC pays, vault balance,
-     live oracle ages (both must be < max_staleness 7200s — if the RedStone
-     tick is stale the good pay would correctly fail-closed, so the replay
-     aborts with a clear message instead of changing guard params silently).
-     Fund the vault from the owner only if its balance is short (it is not
-     expected to be: 0.98 USDC on board).
+     live oracle ages — each feed judged against ITS OWN bound (Reflector
+     3600 s, RedStone 43200 s, final). If a feed is stale the good pay
+     would correctly fail-closed, so the replay aborts with a clear
+     message instead of changing guard params silently.
+     Fund the vault from the owner only if its balance is short.
   1. Good pay 0.01 USDC vault -> merchant (tx hash + ledger).
-  2. Blocked pay: set_guard_params(7200, 0), simulate the pay, show the
-     PriceGuardBlocked #12 revert + blocked:price / deviation event.
+  2. Blocked pay: set_guard_params(3600, 43200, 0), simulate the pay, show
+     the PriceGuardBlocked #12 revert + blocked:price / deviation event.
      NO tx hash — a revert is never submitted.
-  3. Restore set_guard_params(7200, 200).
+  3. Restore set_guard_params(3600, 43200, 200).
   4. Recovery pay 0.01 USDC vault -> merchant (tx hash + ledger).
   5. Verify balances on Horizon; append all three attempts to data/audit.json.
 
@@ -96,9 +98,16 @@ def simulate_revert(server, signer, fn, params, label):
     return str(resp.error), reasons
 
 
-def guard_snapshot(feed, max_staleness, max_dev):
+# Final per-feed bounds (Phase 7, measured 17 Dec 2026).
+MAX_A = 3600    # Reflector bound (s)
+MAX_B = 43200   # RedStone bound (s) — FINAL
+MAX_DEV = 200   # 2%
+
+
+def guard_snapshot(feed, max_a, max_b, max_dev):
     return {
-        "max_staleness": max_staleness,
+        "max_staleness_a": max_a,
+        "max_staleness_b": max_b,
         "max_deviation_bps": max_dev,
         "reflector_price_usd": feed.get("reflector_price_usd"),
         "reflector_age_s": feed.get("reflector_age_s"),
@@ -115,7 +124,7 @@ def main() -> int:
     vault = ContractClient(VAULT, RPC_URL, Network.TESTNET_NETWORK_PASSPHRASE)
     sac = ContractClient(USDC, RPC_URL, Network.TESTNET_NETWORK_PASSPHRASE)
     print(f"rpc health: {server.get_health().status}")
-    print(f"vault #5: {VAULT}")
+    print(f"vault #7: {VAULT}")
 
     # --- 0. Preflight -----------------------------------------------------
     print("0. preflight")
@@ -139,71 +148,80 @@ def main() -> int:
         submit(sac, "transfer", [scval.to_address(OWNER), scval.to_address(VAULT),
                                  scval.to_int128(NEEDED)], signer)
     feed = guard_data.probe_feeds()
-    max_staleness = state["guard"]["max_staleness"]
-    max_dev = state["guard"]["max_deviation_bps"]
+    guard = state["guard"]
+    # Per-feed bounds (Phase 7); fall back to the old single-bound key only
+    # for a pre-Phase-7 vault, which this replay no longer targets.
+    max_a = guard.get("max_staleness_a", guard.get("max_staleness"))
+    max_b = guard.get("max_staleness_b", guard.get("max_staleness"))
+    max_dev = guard.get("max_deviation_bps")
     print(f"  Reflector: ${feed['reflector_price_usd']:.8f} age {feed['reflector_age_s']}s")
     print(f"  RedStone:  ${feed['redstone_price_usd']:.8f} age {feed['redstone_age_s']}s")
-    print(f"  deviation: {feed['deviation_bps']} bps, guard ({max_staleness}, {max_dev})")
-    verdict = guard_data.guard_would_block(feed, max_staleness, max_dev)
+    print(f"  deviation: {feed['deviation_bps']} bps, guard ({max_a}, {max_b}, {max_dev})")
+    verdict = guard_data.guard_would_block(feed, max_a, max_b, max_dev)
     if verdict is not None:
         print(f"  ABORT: live guard would block with reason '{verdict}' "
               f"(Reflector age {feed['reflector_age_s']}s, RedStone age "
-              f"{feed['redstone_age_s']}s, max_staleness {max_staleness}s). "
+              f"{feed['redstone_age_s']}s, bounds {max_a}/{max_b}s). "
               "The pay would correctly fail-closed. Wait for a fresh "
-              "RedStone tick, or loosen max_staleness explicitly via "
+              "tick, or loosen the bound explicitly via "
               "set_guard_params and record it — this script never changes "
               "guard params silently.")
         return 1
-    if (max_staleness, max_dev) != (7200, 200):
-        print(f"  guard params are ({max_staleness}, {max_dev}), restoring (7200, 200) first")
-        submit(vault, "set_guard_params", [scval.to_uint64(7200), scval.to_uint32(200)], signer)
-        max_staleness, max_dev = 7200, 200
+    if (max_a, max_b, max_dev) != (MAX_A, MAX_B, MAX_DEV):
+        print(f"  guard params are ({max_a}, {max_b}, {max_dev}), "
+              f"restoring ({MAX_A}, {MAX_B}, {MAX_DEV}) first")
+        submit(vault, "set_guard_params", [scval.to_uint64(MAX_A), scval.to_uint64(MAX_B),
+                                           scval.to_uint32(MAX_DEV)], signer)
+        max_a, max_b, max_dev = MAX_A, MAX_B, MAX_DEV
 
     # --- 1. Good pay ------------------------------------------------------
     print("1. GOOD pay: 0.01 USDC vault -> merchant")
     tx1, ledger1, _ = submit(vault, "pay",
                              [scval.to_address(MERCHANT), scval.to_int128(PAY_AMOUNT)], signer)
-    snap = guard_snapshot(feed, max_staleness, max_dev)
+    snap = guard_snapshot(feed, max_a, max_b, max_dev)
     state = guard_data.fetch_vault_state()
     guard_data.append_entry({
-        "phase": "phase-4", "kind": "good", "amount": PAY_AMOUNT,
+        "phase": "phase-7", "kind": "good", "amount": PAY_AMOUNT,
         "amount_usdc": format_usdc(PAY_AMOUNT), "outcome": "success", "reason": None,
         "tx_hash": tx1, "ledger": ledger1, "guard": snap,
         "vault_balance_after": state["balance"],
         "spent_today_after": state["spent_today"],
-        "note": "Phase 4 demo replay, good pay with a fresh live price.",
+        "note": "Phase 7 demo replay (Vault #7), good pay with a fresh live price.",
     }, AUDIT_PATH)
 
     # --- 2. Forced block --------------------------------------------------
-    print("2. BLOCKED pay proof: set_guard_params(7200, 0)")
-    submit(vault, "set_guard_params", [scval.to_uint64(7200), scval.to_uint32(0)], signer)
+    print("2. BLOCKED pay proof: set_guard_params(3600, 43200, 0)")
+    submit(vault, "set_guard_params", [scval.to_uint64(MAX_A), scval.to_uint64(MAX_B),
+                                       scval.to_uint32(0)], signer)
     err, reasons = simulate_revert(
         server, signer, "pay",
         [scval.to_address(MERCHANT), scval.to_int128(PAY_AMOUNT)],
         "guard-deviation-block")
     print("  (no tx hash: a revert is never submitted as a transaction)")
     guard_data.append_entry({
-        "phase": "phase-4", "kind": "blocked", "amount": PAY_AMOUNT,
+        "phase": "phase-7", "kind": "blocked", "amount": PAY_AMOUNT,
         "amount_usdc": format_usdc(PAY_AMOUNT), "outcome": "blocked",
         "reason": "deviation", "tx_hash": None, "ledger": None,
-        "guard": guard_snapshot(feed, 7200, 0),
+        "guard": guard_snapshot(feed, MAX_A, MAX_B, 0),
         "vault_balance_after": state["balance"],
         "spent_today_after": state["spent_today"],
-        "note": ("Forced deviation block via set_guard_params(7200, 0); "
+        "note": ("Forced deviation block via set_guard_params(3600, 43200, 0); "
                  f"simulation error: {err}; diagnostic event words: {reasons}."),
     }, AUDIT_PATH)
 
     # --- 3. Restore -------------------------------------------------------
-    print("3. restore set_guard_params(7200, 200)")
-    submit(vault, "set_guard_params", [scval.to_uint64(7200), scval.to_uint32(200)], signer)
+    print("3. restore set_guard_params(3600, 43200, 200)")
+    submit(vault, "set_guard_params", [scval.to_uint64(MAX_A), scval.to_uint64(MAX_B),
+                                       scval.to_uint32(MAX_DEV)], signer)
 
     # --- 4. Recovery pay --------------------------------------------------
     print("4. RECOVERY pay: 0.01 USDC vault -> merchant")
     feed2 = guard_data.probe_feeds()
-    verdict2 = guard_data.guard_would_block(feed2, 7200, 200)
+    verdict2 = guard_data.guard_would_block(feed2, MAX_A, MAX_B, MAX_DEV)
     if verdict2 is not None:
         print(f"  ABORT before recovery pay: live guard would block "
-              f"('{verdict2}'). Guard params are restored to (7200, 200); "
+              f"('{verdict2}'). Guard params are restored to "
+              f"({MAX_A}, {MAX_B}, {MAX_DEV}); "
               "re-run the replay when the feeds are fresh.")
         return 1
     tx2, ledger2, _ = submit(vault, "pay",
@@ -211,13 +229,13 @@ def main() -> int:
     state = guard_data.fetch_vault_state()
 
     guard_data.append_entry({
-        "phase": "phase-4", "kind": "recovery", "amount": PAY_AMOUNT,
+        "phase": "phase-7", "kind": "recovery", "amount": PAY_AMOUNT,
         "amount_usdc": format_usdc(PAY_AMOUNT), "outcome": "success", "reason": None,
         "tx_hash": tx2, "ledger": ledger2,
-        "guard": guard_snapshot(feed2, 7200, 200),
+        "guard": guard_snapshot(feed2, MAX_A, MAX_B, MAX_DEV),
         "vault_balance_after": state["balance"],
         "spent_today_after": state["spent_today"],
-        "note": "Phase 4 demo replay, recovery pay after the guard restore.",
+        "note": "Phase 7 demo replay (Vault #7), recovery pay after the guard restore.",
     }, AUDIT_PATH)
 
     # --- 5. Verify on Horizon ---------------------------------------------

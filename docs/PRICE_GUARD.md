@@ -107,6 +107,40 @@ numbers; `max_deviation_bps > 10000` is rejected (`BadCap`). Setting
 `max_deviation_bps = 0` forces a block whenever the feeds differ at all —
 used for the deterministic blocked-pay proof on testnet.
 
+## Phase 7 addendum — per-feed bounds, final RedStone bound (21 Dec 2026)
+
+The single 7200 s bound is retired: Phase 7 judges each feed against its
+own bound — Reflector `max_staleness_a` 3600 s (5-min ticks, 12 missed
+ticks), RedStone `max_staleness_b` **43200 s (12 h), FINAL**. The live
+failure that forced the change: at unix 1797452206 the RedStone tick was
+7,406 s old while Reflector was 106 s old, so a pay would correctly
+fail-closed and look like a broken demo.
+
+The final RedStone bound rests on a measured cadence, not an assumption.
+A sampler probed both feeds every 5 min and logged every tick change to
+`data/redstone-cadence-2026-12-17.log` (the `/tmp` original was lost to a
+VM restart; the surviving copy in the goal's `hidden_files/` was preserved
+into the repo). Two transitions were observed:
+
+| Transition (UTC 17 Dec 2026) | Tick | Gap |
+|---|---|---|
+| 03:32:14 | 1797444800 → 1797475000 | **30,200 s (~8.4 h)** |
+| 06:08:37 | 1797475000 → 1797487470 | **12,470 s (~3.5 h)** |
+
+(The log's per-run `transitions_seen=1` counter resets on each sampler
+restart; the two transitions are across the whole log.)
+
+**Bound reasoning:** 43,200 s sits ~43% above the longest observed gap
+(43,200 / 30,200 = 1.43). The two gaps differ by 2.4×, so the cadence is
+irregular — a bound at 2× the *minimum* interval (the old provisional
+14,400 s) would false-block on a healthy 8.4 h gap. 12 h absorbs another
+gap as long as the longest seen while still catching a genuinely dead
+feed within half a day; Reflector's tight 1 h bound is untouched, so the
+loose RedStone bound never weakens the fast feed. Only two intervals were
+measured — if a future gap ever exceeds 12 h, the vault correctly
+fail-closes and the bound should be revisited with more data, not
+loosened silently.
+
 ## Unit tests
 
 Mock oracles in `src/test.rs` (`MockReflector`, `MockRedStone`) implement the

@@ -27,14 +27,16 @@ VENV_PY = Path("/tmp/stellar-venv/bin/python")
 
 CAVEAT = ("Each feed is judged against its own staleness bound (Phase 7): "
           "Reflector ticks every ~5 min and must be under 3600 s (1 h) old; "
-          "RedStone testnet USDC ticks are at least ~2 h apart (one tick was "
-          "observed live for 7,406 s; full cadence measurement in progress) "
-          "and must be under 14400 s (4 h) old — the 4 h bound is provisional "
-          "until that measurement lands. A RedStone price over an hour old is "
-          "therefore normal and still fresh. If a feed ever ages past its own "
-          "bound, the vault correctly fail-closes: pay blocks until a fresh "
-          "tick arrives (or the owner loosens that feed's bound explicitly "
-          "via set_guard_params and records it). A stale feed never pays.")
+          "RedStone testnet USDC ticks are hours apart — cadence measured "
+          "17 Dec 2026 (data/redstone-cadence-2026-12-17.log): two tick "
+          "transitions, gaps 30,200 s (~8.4 h) and 12,470 s (~3.5 h) — and "
+          "must be under 43200 s (12 h) old. The 12 h bound is FINAL "
+          "(~43% margin over the longest observed gap). A RedStone price "
+          "several hours old is therefore normal and still fresh. If a feed "
+          "ever ages past its own bound, the vault correctly fail-closes: "
+          "pay blocks until a fresh tick arrives (or the owner loosens that "
+          "feed's bound explicitly via set_guard_params and records it). "
+          "A stale feed never pays.")
 
 
 def fetch_live_data() -> dict:
@@ -77,7 +79,7 @@ def render(data: dict) -> str:
     def feed_cell(price, age, bound):
         # Per-feed health: fresh/stale/missing + seconds of freshness left.
         # Each feed is judged against ITS OWN bound (Phase 7: Reflector
-        # 3600 s, RedStone 14400 s) — a slow RedStone tick is not judged by
+        # 3600 s, RedStone 43200 s) — a slow RedStone tick is not judged by
         # Reflector's tight bound. A feed with only minutes of margin left
         # is exactly what a judge needs to see, not just PASS.
         if price is None or age is None or bound is None:
@@ -154,15 +156,15 @@ behind Exponent's S38 bug. Do <strong>not</strong> work around it silently.</p>
 <li><strong>Read the reason above</strong> (<code>stale</code> / <code>missing</code> /
 <code>deviation</code> / <code>nonpositive</code>) and which feed is stale or missing.</li>
 <li><strong>Wait for a fresh tick first.</strong> Reflector ticks every ~5 min;
-RedStone testnet USDC ticks are slow — one tick was observed live for over
-2 hours — so a stale RedStone feed can take a few hours to refresh (the
-exact push interval is still being measured; the 14,400 s RedStone bound
-is provisional). Re-run <code>python3 dashboard/serve.py --once</code>
+RedStone testnet USDC ticks are slow — measured gaps up to 30,200 s
+(~8.4 h) — so a stale RedStone feed can take most of a day to refresh.
+The 43,200 s (12 h) RedStone bound is final (measured 17 Dec 2026).
+Re-run <code>python3 dashboard/serve.py --once</code>
 (or <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>) and check again.</li>
 <li><strong>Only if you must demo now:</strong> the owner can loosen the bound
-deliberately with <code>set_guard_params 3600 28800 200</code> (RedStone bound
-8 h instead of 4 h), run the demo, then restore
-<code>set_guard_params 3600 14400 200</code> — and say so on the record.
+deliberately with <code>set_guard_params 3600 86400 200</code> (RedStone bound
+24 h instead of 12 h), run the demo, then restore
+<code>set_guard_params 3600 43200 200</code> — and say so on the record.
 Trade-off: a wider window accepts older prices, so the guard catches a dead
 feed later. Never loosen it silently.</li>
 <li><strong>Check the preflight, not the pay:</strong> <code>/tmp/stellar-venv/bin/python scripts/guard-health.py</code>

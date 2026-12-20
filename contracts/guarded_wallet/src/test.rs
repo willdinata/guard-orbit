@@ -522,7 +522,7 @@ fn guard_and_policy_together() {
 fn guard_slow_redstone_tick_passes() {
     // The live failure: RedStone USDC at 7,406 s old blocked under the old
     // single 7200 s bound even though Reflector was 106 s old. Under the
-    // per-feed bounds (Reflector 3600 s, RedStone 14400 s) an 8,000 s old
+    // per-feed bounds (Reflector 3600 s, RedStone 43200 s) an 8,000 s old
     // RedStone tick with a fresh Reflector tick must PASS.
     let env = Env::default();
     env.mock_all_auths();
@@ -559,15 +559,15 @@ fn guard_reflector_stale_blocks_despite_fresh_redstone() {
 
 #[test]
 fn guard_redstone_beyond_new_bound_still_blocks() {
-    // A genuinely dead RedStone feed is still caught: 15,000 s old is past
-    // even the looser 14400 s bound, so the pay must block (fail-closed).
+    // A genuinely dead RedStone feed is still caught: 45,000 s old is past
+    // even the looser 43200 s bound, so the pay must block (fail-closed).
     let env = Env::default();
     env.mock_all_auths();
     let (client, _owner, merchant, vault, token_id) = setup(&env);
     client.add_recipient(&merchant);
     mint_to(&env, &token_id, &vault, 100_000_000);
     env.ledger().set_timestamp(2_000_000);
-    mock_redstone(&env, &client).set(&99_984_383, &15_000);
+    mock_redstone(&env, &client).set(&99_984_383, &45_000);
     mock_reflector(&env, &client).set(&99_986_418_585_297, &60, &true);
     let res = client.try_pay(&merchant, &100_000);
     assert!(res.is_err());
@@ -584,9 +584,9 @@ fn guard_per_feed_bounds_are_tunable_independently() {
     client.add_recipient(&merchant);
     mint_to(&env, &token_id, &vault, 100_000_000);
     env.ledger().set_timestamp(2_000_000);
-    // Defaults are (3600, 14400, 200).
+    // Defaults are (3600, 43200, 200).
     assert_eq!(client.get_guard().max_staleness_a, 3600);
-    assert_eq!(client.get_guard().max_staleness_b, 14400);
+    assert_eq!(client.get_guard().max_staleness_b, 43200);
     // Tighten only Reflector to 60 s: a 120 s old Reflector tick now blocks.
     client.set_guard_params(&60, &14400, &200);
     mock_reflector(&env, &client).set(&99_986_418_585_297, &120, &true);

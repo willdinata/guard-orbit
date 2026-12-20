@@ -6,6 +6,9 @@ target/
 *.key
 *.pem
 *.log
+# Except the RedStone cadence evidence: the submission docs cite this log
+# by path, so a fresh clone must carry it.
+!data/redstone-cadence-2026-12-17.log
 .DS_Store
 .secrets/
 secrets/

@@ -106,14 +106,13 @@ pub struct RedStonePriceData {
 ///
 /// Staleness is PER FEED, not one bound for both (Phase 7, 17 Dec 2026):
 /// the two feeds have very different push cadences on testnet — Reflector
-/// ticks every 5 min, while the RedStone USDC tick live at the Phase 3
-/// probe (ts 1797444800) was still the live tick 7,406 s later, so its
-/// push interval is at least ~2 h (full measurement in progress, see
-/// docs/PRICE_GUARD.md) — so a single bound is either far too loose for
-/// Reflector or false-blocks on a healthy RedStone tick. Each feed is
-/// judged against its own bound; a missing/stale/non-positive/divergent
-/// price still BLOCKS — the bound is looser, the check is never skipped
-/// (the Exponent S38 mode).
+/// ticks every 5 min, while RedStone USDC ticks are hours apart: the
+/// cadence measurement (`data/redstone-cadence-2026-12-17.log`) observed
+/// gaps of 30,200 s (~8.4 h) and 12,470 s (~3.5 h), so a single bound is
+/// either far too loose for Reflector or false-blocks on a healthy
+/// RedStone tick. Each feed is judged against its own bound; a
+/// missing/stale/non-positive/divergent price still BLOCKS — the bound is
+/// looser, the check is never skipped (the Exponent S38 mode).
 #[contracttype]
 #[derive(Clone)]
 pub struct GuardConfig {
@@ -130,16 +129,17 @@ pub struct GuardConfig {
 /// Default max staleness for Reflector (1 h = 12 missed 5-min ticks).
 /// A dead Reflector feed is still caught within the hour.
 pub const DEFAULT_MAX_STALENESS_A: u64 = 3600;
-/// Default max staleness for RedStone (4 h). Evidence so far (17 Dec
-/// 2026): the RedStone USDC tick live at the Phase 3 probe (ts
-/// 1797444800) was still the live tick 7,406 s later, and a 7200 s bound
-/// false-blocked a healthy feed — so the push interval is at least ~2 h.
-/// 4 h is PROVISIONAL (a ~2x margin over the observed minimum interval)
-/// pending the full cadence measurement (samples every 5 min, see
-/// docs/PRICE_GUARD.md): if the measured interval is longer, the bound
-/// must be revisited before the demo. A feed that has genuinely stopped
-/// updating is still caught within hours. See `docs/PRICE_GUARD.md`.
-pub const DEFAULT_MAX_STALENESS_B: u64 = 14400;
+/// Default max staleness for RedStone (12 h = 43200 s). FINAL, measured
+/// (21 Dec 2026): the cadence sampler (`data/redstone-cadence-2026-12-17.log`)
+/// observed two tick transitions, gaps 30,200 s (~8.4 h) and 12,470 s
+/// (~3.5 h) — irregular, so the bound sits ~43% above the longest observed
+/// gap (43,200 / 30,200 = 1.43). A feed that has genuinely stopped updating
+/// is still caught within 12 h. Reflector's 5-min ticks are judged by their
+/// own tight bound, so the loose RedStone bound never weakens them.
+/// The earlier 14,400 s (4 h) value was PROVISIONAL (~2x the minimum
+/// observed interval) and would false-block on a healthy 8.4 h gap.
+/// See `docs/PRICE_GUARD.md` (Phase 7 addendum).
+pub const DEFAULT_MAX_STALENESS_B: u64 = 43200;
 /// Default max deviation between the two feeds (200 bps = 2%).
 pub const DEFAULT_MAX_DEVIATION_BPS: u32 = 200;
 /// Reflector quotes 14 decimals; the guard normalises to 8 (RedStone's
@@ -521,7 +521,7 @@ impl GuardedWallet {
     /// `lastprice(Other("USDC"))`; `feed_b` is a RedStone-style adapter
     /// queried with `read_price_data_for_feed("USDC")`. Installs the
     /// default parameters (per-feed `max_staleness_a` 3600 s,
-    /// `max_staleness_b` 14400 s, `max_deviation_bps` 200);
+    /// `max_staleness_b` 43200 s, `max_deviation_bps` 200);
     /// tune them with `set_guard_params`. Until the guard is configured,
     /// `pay` is blocked (fail-closed). A payment made while the guard is
     /// unconfigured can never happen — there is no "guard off" state that

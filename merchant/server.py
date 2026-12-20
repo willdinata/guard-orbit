@@ -17,8 +17,8 @@ Response JSON (POST /buy):
     {"outcome": "settled", "tx_hash": "<64-hex>", "ledger": 6285xxx,
      "reason": null, "amount": 100000, "amount_usdc": "0.01",
      "recipient": "<merchant G...>", "vault": "<vault C...>",
-     "guard": {"max_staleness_s": 7200, "max_deviation_bps": 200},
-     "policy": "per_tx_cap=500000 daily_cap=1000000 spent_today_before=200000"}
+     "guard": {"max_staleness_a": 3600, "max_staleness_b": 43200, "max_deviation_bps": 200},
+     "policy": "per_tx_cap=50000000 daily_cap=200000000 spent_today_before=100000000"}
   or, on a block:
     {"outcome": "blocked", "tx_hash": null, "ledger": null,
      "reason": "PriceGuardBlocked", "detail": "<vault revert text>",
@@ -44,7 +44,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 # --- Configuration (all testnet, all public values) ---------------------------
-VAULT = "CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO"  # vault #5
+VAULT = "CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP"  # vault #7
 OWNER = "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3"
 MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX"
 USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
@@ -52,9 +52,10 @@ USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
 
 PRICE_UNITS = 100_000          # 0.01 USDC at 7 decimals — the ONLY amount sold
 PRICE_USDC = "0.01"
-PER_TX_CAP = 500_000           # 0.05 USDC (vault #5 get_config, verified live)
-DAILY_CAP = 1_000_000          # 0.10 USDC (vault #5 get_config, verified live)
-MAX_STALENESS_S = 7200
+PER_TX_CAP = 50_000_000        # 5 USDC (vault #7 get_config, verified live)
+DAILY_CAP = 200_000_000        # 20 USDC (vault #7 get_config, verified live)
+MAX_STALENESS_A = 3600         # Reflector bound (s) — Phase 7 per-feed guard
+MAX_STALENESS_B = 43200        # RedStone bound (s) — Phase 7, final, measured
 MAX_DEVIATION_BPS = 200
 
 ITEM_NAME = "Guarded Wallet demo item"
@@ -139,7 +140,7 @@ def validate_amount(amount):
 
 # --- Chain access (injectable for tests) --------------------------------------
 def invoke_vault(*args, timeout=180):
-    """Run scripts/testnet-invoke.py against vault #5.
+    """Run scripts/testnet-invoke.py against vault #7.
 
     Returns (returncode, stdout, stderr). Read-only fns (get_*) only
     simulate; state-changing fns (pay) sign and submit with the owner's
@@ -183,7 +184,8 @@ def base_response(amount):
         "recipient": MERCHANT,
         "vault": VAULT,
         "item": ITEM_NAME,
-        "guard": {"max_staleness_s": MAX_STALENESS_S,
+        "guard": {"max_staleness_a": MAX_STALENESS_A,
+                  "max_staleness_b": MAX_STALENESS_B,
                   "max_deviation_bps": MAX_DEVIATION_BPS},
     }
 
@@ -307,7 +309,8 @@ class MerchantHandler(BaseHTTPRequestHandler):
                 "usdc_issuer": USDC_ISSUER,
                 "per_tx_cap": PER_TX_CAP,
                 "daily_cap": DAILY_CAP,
-                "guard": {"max_staleness_s": MAX_STALENESS_S,
+                "guard": {"max_staleness_a": MAX_STALENESS_A,
+                          "max_staleness_b": MAX_STALENESS_B,
                           "max_deviation_bps": MAX_DEVIATION_BPS},
                 "network": "testnet",
             })
@@ -347,7 +350,7 @@ ITEM_PAGE = f"""<!doctype html>
 <p>Vault (testnet): <code>{VAULT}</code><br>
 Merchant (testnet): <code>{MERCHANT}</code><br>
 USDC contract (testnet): <code>{USDC}</code></p>
-<p>Guard: max staleness {MAX_STALENESS_S}s, max deviation {MAX_DEVIATION_BPS} bps
+<p>Guard: max staleness Reflector {MAX_STALENESS_A}s / RedStone {MAX_STALENESS_B}s, max deviation {MAX_DEVIATION_BPS} bps
 (Reflector + RedStone, fail-closed). Caps: {PER_TX_CAP} per tx / {DAILY_CAP} per day (smallest units).</p>
 <form method="post" action="/buy"><button type="submit">Buy for {PRICE_USDC} USDC</button></form>
 <p>Or: <code>curl -X POST http://127.0.0.1:8000/buy</code></p>

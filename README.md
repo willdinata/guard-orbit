@@ -9,6 +9,18 @@ An agent wallet that holds testnet USDC in a Soroban vault and pays a demo
 merchant 0.01 USDC per purchase — but only after two independent on-chain
 checks pass:
 
+## Website
+
+A static showcase + live-status page lives in [`website/`](website/) —
+hero, how it works, a live testnet status panel (Vault #7 balance read live
+from Soroban RPC, owner/merchant balances from Horizon), proven transactions,
+and the honest limits. Plain HTML/CSS/JS, no build step, no backend.
+
+- **Live URL:** _to be filled after deploying on Vercel (free tier)_
+- **Deploy:** import the repo in Vercel, set **Root Directory** to `website`,
+  Framework Preset **Other**, no build command — see
+  [`website/README.md`](website/README.md).
+
 1. **Policy** — per-transaction cap (0.05 USDC), daily cap (0.10 USDC),
    recipient allowlist, expiry. The owner can revoke instantly; raising a
    limit takes effect only after a 24-hour delay (lowering is immediate).

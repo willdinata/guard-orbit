@@ -613,3 +613,27 @@ with the Phase 7 proof once Vault #7 lands.
 - RedStone bound: final at 43,200 s on two measured intervals; if a
   future gap ever exceeds 12 h, the vault correctly fail-closes and the
   bound should be revisited with more data, never loosened silently.
+
+## 21 Dec 2026, ~03:00 WIB — Website built (website/, Vercel-ready, not yet deployed)
+
+- Static showcase + live-status page in `website/` (`index.html`,
+  `style.css`, `app.js`, `vercel.json`, `README.md`). Plain HTML/CSS/JS, no
+  build step, no backend, no keys, no signing flow, no connect-wallet
+  button. Sections: hero, how it works (policy + guard), live status,
+  proven on testnet (7 tx hashes), why it matters (Exponent S38), how to
+  run, honest limits, footer.
+- Live panel finding (verified, not assumed): Horizon's account endpoint
+  REJECTS contract IDs (400, "Account ID must start with G"), so the
+  vault balance cannot come from Horizon. Instead the page reads Vault #7's
+  USDC balance live from Soroban RPC `getLedgerEntries` with the precomputed
+  SAC balance ledger key (CORS is open on soroban-testnet.stellar.org), and
+  owner/merchant balances live from Horizon. Decode verified against the
+  real RPC entry: 899,700,000 = 89.97 USDC at ledger 6354622. Any failed
+  fetch shows "unavailable" — never a fake number.
+- Verified locally: `python3 -m http.server` serves 200 for all three
+  files; all sections + key hashes present; `node --check` clean; HTML
+  tags balanced; GitHub raw screenshots return 200.
+- README gained a "Website" section (live URL placeholder — fill after
+  deploy). Vercel is NOT connected on this machine (`vercel status`:
+  not_connected) — deploy is Will's step: import the repo in Vercel,
+  Root Directory `website`, Framework Other, no build command.

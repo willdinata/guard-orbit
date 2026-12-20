@@ -1,7 +1,9 @@
 # Website — Guarded Agent Wallet
 
-Static showcase + live-status page for the project. Plain HTML + CSS + JS,
-no build step, no backend, no secrets, no keys, no signing flow.
+Static wallet-style page for the project: one centered wallet card with the
+live Vault #7 balance, limits, allowlist, activity, and the price guard.
+Plain HTML + CSS + JS, no build step, no backend, no secrets, no keys, no
+signing flow.
 
 ## Deploy on Vercel (free tier)
 

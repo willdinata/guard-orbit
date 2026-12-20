@@ -3,202 +3,146 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guarded Agent Wallet — a fail-closed agent wallet for Stellar</title>
-<meta name="description" content="An agent wallet that pays only when the price check passes — and refuses to pay when the price is missing, stale, or disputed. Built for Stellar Hacks: Full Orbit.">
+<title>Guarded Wallet — USDC on Stellar testnet</title>
+<meta name="description" content="Guarded Wallet: a fail-closed agent wallet on Stellar testnet. Every payment must pass a price guard — no price, no payment.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <a class="brand" href="#top">🛡️ Guarded Agent Wallet</a>
-    <nav>
-      <a href="#how">How it works</a>
-      <a href="#live">Live status</a>
-      <a href="#proof">Proof</a>
-      <a href="#run">How to run</a>
-      <a class="btn btn-small" href="https://github.com/willdinata/guarded-agent-wallet" target="_blank" rel="noopener">GitHub ↗</a>
-    </nav>
-  </div>
-</header>
+<div class="phone">
+  <header class="appbar">
+    <div class="appbar-left">
+      <span class="shield" aria-hidden="true">🛡️</span>
+      <span class="appname">Guarded Wallet</span>
+    </div>
+    <span class="pill pill-testnet">Stellar testnet</span>
+  </header>
 
-<main id="top">
-  <!-- HERO -->
-  <section class="hero">
-    <div class="wrap">
-      <p class="badge">Stellar Hacks: Full Orbit · Dec 2026 · Stellar testnet</p>
-      <h1>Guarded Agent Wallet</h1>
-      <p class="pitch">An agent wallet that pays only when the price check passes — and refuses to pay when the price is missing, stale, or disputed.</p>
-      <p class="sub">A Soroban vault on Stellar testnet. Every payment must clear two layers — a policy layer and a fail-closed price guard — before a single stroop of USDC moves.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/willdinata/guarded-agent-wallet" target="_blank" rel="noopener">View the code on GitHub</a>
-        <a class="btn" href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit ↗</a>
-        <a class="btn" href="#live">See live status ↓</a>
+  <main>
+    <!-- BALANCE CARD -->
+    <section class="balance-card" aria-label="Vault balance">
+      <div class="balance-top">
+        <span class="balance-label">Vault #7 · USDC</span>
+        <span class="pill pill-guard" id="guard-pill">Guard config</span>
       </div>
-      <ul class="stats">
-        <li><strong>76/76</strong><span>tests pass</span></li>
-        <li><strong>5.00 USDC</strong><span>largest proven pay</span></li>
-        <li><strong>2 oracles</strong><span>Reflector + RedStone</span></li>
-        <li><strong>0</strong><span>pays on a missing price</span></li>
+      <p class="balance" id="vault-balance">—</p>
+      <p class="balance-sub" id="live-state">Loading live data…</p>
+      <div class="balance-meta">
+        <span>Owner <strong id="owner-usdc">—</strong></span>
+        <span>Merchant <strong id="merchant-usdc">—</strong></span>
+        <button class="btn-refresh" id="refresh-btn" type="button">↻ Refresh</button>
+      </div>
+      <p class="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
+      <p class="vault-id">Vault <button class="copy" type="button" data-copy="CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP">CDGS…VVOP 📋</button> · guarded-wallet 0.4.0</p>
+    </section>
+
+    <!-- LIMITS -->
+    <section class="card" aria-label="Limits">
+      <h2>Limits</h2>
+      <div class="limit-row"><span>Per transaction</span><strong>5 USDC</strong></div>
+      <div class="limit-row"><span>Daily cap</span><strong>20 USDC</strong></div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Spent today</span><span>10.03 / 20 USDC</span></div>
+        <div class="progress"><div class="progress-fill" style="width:50%"></div></div>
+        <p class="muted">Last verified 21 Dec 2026 — the vault balance above is live; spent-today is not re-fetched here.</p>
+      </div>
+      <ul class="fine">
+        <li>Instant revoke · expiry supported</li>
+        <li>Raising a limit takes 24 hours to take effect</li>
       </ul>
-    </div>
-  </section>
+    </section>
 
-  <!-- HOW IT WORKS -->
-  <section id="how" class="section">
-    <div class="wrap">
-      <h2>How it works</h2>
-      <p class="lede">Two layers guard every payment. Both must pass — if either fails, the payment reverts and no money moves.</p>
-      <div class="grid-2">
-        <article class="card">
-          <h3>Layer 1 — Policy</h3>
-          <ul>
-            <li><strong>Per-transaction cap:</strong> 5 USDC</li>
-            <li><strong>Daily cap:</strong> 20 USDC (resets daily)</li>
-            <li><strong>Recipient allowlist:</strong> only approved merchants can be paid</li>
-            <li><strong>Expiry:</strong> the vault can be given an expiry date</li>
-            <li><strong>Instant revoke:</strong> the owner can revoke the vault immediately</li>
-            <li><strong>24-hour cap-raise delay:</strong> lowering a limit is instant; raising one only takes effect after 24 hours — a stolen key cannot drain the vault by raising the cap</li>
-          </ul>
-        </article>
-        <article class="card">
-          <h3>Layer 2 — Fail-closed price guard</h3>
-          <p>Before any payment, the vault reads USDC/USD from two live oracles — <strong>Reflector</strong> (SEP-40) and <strong>RedStone</strong> — and blocks the payment if:</p>
-          <ul>
-            <li>either feed is <strong>stale</strong> (Reflector older than 3,600&nbsp;s; RedStone older than 43,200&nbsp;s)</li>
-            <li>either feed is <strong>missing</strong> — a missing price blocks, it never skips the check</li>
-            <li>either price is <strong>non-positive</strong></li>
-            <li>the two feeds <strong>disagree by more than 200 bps</strong> (2%)</li>
-          </ul>
-          <p>A blocked payment reverts with <code>Error(Contract, #12)</code> (<code>PriceGuardBlocked</code>) and emits a <code>blocked:price</code> event. There is no “guard off” state that pays.</p>
-          <p class="muted">The RedStone bound (43,200&nbsp;s = 12&nbsp;h) is measured, not guessed: two real testnet tick transitions were observed on 17&nbsp;Dec&nbsp;2026, with gaps of 30,200&nbsp;s (~8.4&nbsp;h) and 12,470&nbsp;s (~3.5&nbsp;h). The bound sits ~43% above the longest observed gap.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- LIVE STATUS -->
-  <section id="live" class="section section-alt">
-    <div class="wrap">
-      <h2>Live status — Stellar testnet</h2>
-      <p class="lede">Balances below are fetched live in your browser: the vault balance straight from Soroban RPC, owner and merchant balances from Horizon testnet. Nothing here is hardcoded. If a fetch fails, the panel says so — it never shows a fake number.</p>
-      <div class="panel" id="live-panel">
-        <div class="panel-head">
-          <span class="dot" id="live-dot"></span>
-          <span id="live-state">Loading live data…</span>
-          <button class="btn btn-small" id="refresh-btn" type="button">Refresh</button>
+    <!-- ALLOWLIST -->
+    <section class="card" aria-label="Allowlist">
+      <h2>Allowlist</h2>
+      <p class="muted">Only approved recipients can be paid.</p>
+      <div class="addr-row">
+        <span class="addr-icon" aria-hidden="true">🏪</span>
+        <div class="addr-body">
+          <span class="addr-name">Merchant</span>
+          <span class="addr-short">GDUH…WNKX</span>
         </div>
-        <dl class="live-grid">
-          <div><dt>Vault #7 — USDC balance</dt><dd id="vault-balance">—</dd></div>
-          <div><dt>Owner — USDC</dt><dd id="owner-usdc">—</dd></div>
-          <div><dt>Owner — XLM</dt><dd id="owner-xlm">—</dd></div>
-          <div><dt>Merchant — USDC</dt><dd id="merchant-usdc">—</dd></div>
-        </dl>
-        <p class="muted" id="live-note">Vault #7: <code>CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP</code> · guarded-wallet 0.4.0 · caps 5 / 20 USDC · guard (Reflector 3,600&nbsp;s, RedStone 43,200&nbsp;s, 200&nbsp;bps)</p>
-        <p class="muted">Live oracle prices and the guard verdict are shown in the local dashboard (<code>python3 dashboard/serve.py</code>) — a static page cannot invoke contracts, so this page reports balances live and the guard configuration as deployed. Last verified vault balance: <strong>89.97 USDC</strong> on 21&nbsp;Dec&nbsp;2026, ledger 6354622.</p>
+        <button class="btn-copy" type="button" data-copy="GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX">Copy</button>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- PROOF -->
-  <section id="proof" class="section">
-    <div class="wrap">
-      <h2>Proven on testnet</h2>
-      <p class="lede">Every claim below is a real transaction on Stellar testnet, verifiable on the explorer. Blocked pays have no transaction hash — a Soroban revert is never submitted; the proof is the simulation error <code>HostError: Error(Contract, #12)</code> plus the <code>blocked:price</code> event.</p>
-      <table class="proof-table">
-        <thead><tr><th>What</th><th>Transaction</th><th>Ledger</th></tr></thead>
-        <tbody>
-          <tr><td>Vault #7 init</td><td><a href="https://stellar.expert/explorer/testnet/tx/005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2" target="_blank" rel="noopener">005f4fd6…c62f2 ↗</a></td><td>6353509</td></tr>
-          <tr><td>Vault #7 funded — 100 USDC</td><td><a href="https://stellar.expert/explorer/testnet/tx/117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52" target="_blank" rel="noopener">117a3369…e3a52 ↗</a></td><td>6353512</td></tr>
-          <tr><td><strong>Good pay — 5.00 USDC</strong></td><td><a href="https://stellar.expert/explorer/testnet/tx/97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b" target="_blank" rel="noopener">97a5b454…ee45b ↗</a></td><td>6353513</td></tr>
-          <tr><td><strong>Recovery pay — 5.00 USDC</strong> (after a forced block)</td><td><a href="https://stellar.expert/explorer/testnet/tx/b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72" target="_blank" rel="noopener">b91097b3…15e72 ↗</a></td><td>6353516</td></tr>
-          <tr><td>Merchant live buy — 0.01 USDC (Vault #7)</td><td><a href="https://stellar.expert/explorer/testnet/tx/dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9" target="_blank" rel="noopener">dca4224d…17a4a9 ↗</a></td><td>6353553</td></tr>
-          <tr><td>Demo replay good pay — 0.01 USDC</td><td><a href="https://stellar.expert/explorer/testnet/tx/4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6" target="_blank" rel="noopener">4f9d69f7…ffefd6 ↗</a></td><td>6353541</td></tr>
-          <tr><td>Demo replay recovery pay — 0.01 USDC</td><td><a href="https://stellar.expert/explorer/testnet/tx/32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08" target="_blank" rel="noopener">32fae238…b0a08 ↗</a></td><td>6353546</td></tr>
-        </tbody>
-      </table>
-      <p class="muted">The 5.00 USDC good pay settled with a RedStone tick 4,576&nbsp;s old — past the old 7,200&nbsp;s single bound, inside the new 43,200&nbsp;s bound. The dashboard keeps an append-only audit log (16 entries) of every proven step.</p>
-      <figure>
-        <img src="https://raw.githubusercontent.com/willdinata/guarded-agent-wallet/master/docs/images/dashboard.png" alt="Live dashboard showing Vault #7 balance, caps, oracle prices and the audit log" loading="lazy">
-        <figcaption>The live dashboard: vault balance, caps, oracle prices with ages, guard verdict, audit log.</figcaption>
-      </figure>
-      <figure>
-        <img src="https://raw.githubusercontent.com/willdinata/guarded-agent-wallet/master/docs/images/merchant.png" alt="Demo merchant page showing the 0.01 USDC item" loading="lazy">
-        <figcaption>The demo merchant — a <code>POST /buy</code> settles through the vault’s guarded <code>pay</code>.</figcaption>
-      </figure>
-      <p>Demo walkthrough (103&nbsp;s screen recording of the live dashboard + merchant):
-        <a href="https://github.com/willdinata/guarded-agent-wallet/blob/master/docs/demo/demo-screen-recording.mp4" target="_blank" rel="noopener">docs/demo/demo-screen-recording.mp4 ↗</a>.
-        It is a walkthrough, not the 5-shot live-pay replay — see the honest limits below.</p>
-    </div>
-  </section>
-
-  <!-- WHY IT MATTERS -->
-  <section class="section section-alt">
-    <div class="wrap">
-      <h2>Why it matters</h2>
-      <p class="lede">This wallet exists because of a real bug, found by its builder in another protocol.</p>
-      <p>In the Exponent yield-trading protocol, a missing price entry caused a vault to <strong>skip its NAV-drift checks</strong> and mint at a cached price — a silent, fail-open hole (report S38). The Guarded Agent Wallet is built on the opposite rule: <strong>no price, no payment.</strong> A missing, stale, or disputed price blocks the payment instead of letting it through on old data. AI agents that spend money on their own need exactly that property — a wallet that cannot be tricked into paying on bad data.</p>
-      <p>Related proofs from the same builder: a second Exponent finding (S49) showed unit mixing in the same price path. The guard here normalises both feeds to the same scale before comparing them, so that class of error cannot silently pass.</p>
-    </div>
-  </section>
-
-  <!-- HOW TO RUN -->
-  <section id="run" class="section">
-    <div class="wrap">
-      <h2>How to run</h2>
-      <p class="lede">Judges clone the repo and run it. No account, no sign-up, no secrets — testnet only.</p>
-      <pre><code>git clone https://github.com/willdinata/guarded-agent-wallet.git
-cd guarded-agent-wallet
-
-cargo test            # 25/25 unit tests
-stellar contract build
-
-# One-command demo (good pay → forced block → recovery pay):
-/tmp/stellar-venv/bin/python scripts/demo-replay.py
-
-# Live dashboard:
-python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
-
-# Demo merchant (settles through the vault's guarded pay):
-python3 merchant/server.py            # http://127.0.0.1:8000/
-python3 scripts/merchant-buy.py       # POST /buy + Horizon verification</code></pre>
-      <p>Prerequisites: Rust 1.91+ (tested 1.100.0), Stellar CLI 30+ (tested 30.1.0), Python 3.12 with <code>stellar-sdk</code> 17.0.2. Full instructions: <a href="https://github.com/willdinata/guarded-agent-wallet/blob/master/docs/RUN.md" target="_blank" rel="noopener">docs/RUN.md ↗</a>. Test results: cargo 25/25, merchant 21/21, dashboard 30/30 — <strong>76/76</strong>.</p>
-      <h3>Contract IDs (Stellar testnet)</h3>
-      <table class="proof-table">
-        <thead><tr><th>Item</th><th>Value</th></tr></thead>
-        <tbody>
-          <tr><td>Vault #7 (current), guarded-wallet 0.4.0</td><td><code>CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP</code></td></tr>
-          <tr><td>Vault #5 (history), guarded-wallet 0.3.0</td><td><code>CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO</code></td></tr>
-          <tr><td>Testnet USDC</td><td><code>CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA</code></td></tr>
-          <tr><td>Owner</td><td><code>GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3</code></td></tr>
-          <tr><td>Merchant</td><td><code>GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX</code></td></tr>
-          <tr><td>Reflector External feed (SEP-40)</td><td><code>CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63</code></td></tr>
-          <tr><td>RedStone multi-feed adapter</td><td><code>CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- HONEST LIMITS -->
-  <section class="section section-alt">
-    <div class="wrap">
-      <h2>Honest limits</h2>
-      <ul>
-        <li><strong>Showcase, not a hosted wallet.</strong> This site presents the project and its live testnet state. It is not an app you can pay with, and there is no connect-wallet flow here.</li>
-        <li><strong>The merchant is a plain <code>POST /buy</code> trigger</strong>, not a spec x402/MPP flow — those protocols settle by direct SAC transfer, which would bypass the vault’s guard and caps, so they were deliberately not routed through.</li>
-        <li><strong>The vault is hand-rolled.</strong> OpenZeppelin <code>stellar-accounts</code> was evaluated and not adopted for these phases (SDK mismatch, no allowlist / cap-delay policies).</li>
-        <li><strong>Testnet only, no real funds.</strong> Everything on this page is Stellar testnet. The RedStone bound (43,200&nbsp;s) rests on only two measured intervals — if a future gap ever exceeds 12&nbsp;h, the vault correctly fail-closes and the bound should be revisited with more data, never loosened silently.</li>
-        <li><strong>Demo video is a walkthrough</strong> (103&nbsp;s screen recording of the dashboard + merchant). No live pays were made for it; the full pay/block/recovery replay is the one-command demo above, with receipts in <code>data/audit.json</code>.</li>
+    <!-- ACTIVITY -->
+    <section class="card" aria-label="Activity">
+      <h2>Activity</h2>
+      <ul class="tx-list">
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b" target="_blank" rel="noopener">
+            <span class="tx-icon out" aria-hidden="true">↑</span>
+            <span class="tx-body"><span class="tx-label">Good pay</span><span class="tx-sub">Ledger 6353513</span></span>
+            <span class="tx-amount out">−5.00 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72" target="_blank" rel="noopener">
+            <span class="tx-icon out" aria-hidden="true">↑</span>
+            <span class="tx-body"><span class="tx-label">Recovery pay</span><span class="tx-sub">Ledger 6353516 · after a forced block</span></span>
+            <span class="tx-amount out">−5.00 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9" target="_blank" rel="noopener">
+            <span class="tx-icon out" aria-hidden="true">↑</span>
+            <span class="tx-body"><span class="tx-label">Merchant buy</span><span class="tx-sub">Ledger 6353553</span></span>
+            <span class="tx-amount out">−0.01 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6" target="_blank" rel="noopener">
+            <span class="tx-icon out" aria-hidden="true">↑</span>
+            <span class="tx-body"><span class="tx-label">Demo replay — good pay</span><span class="tx-sub">Ledger 6353541</span></span>
+            <span class="tx-amount out">−0.01 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08" target="_blank" rel="noopener">
+            <span class="tx-icon out" aria-hidden="true">↑</span>
+            <span class="tx-body"><span class="tx-label">Demo replay — recovery pay</span><span class="tx-sub">Ledger 6353546</span></span>
+            <span class="tx-amount out">−0.01 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52" target="_blank" rel="noopener">
+            <span class="tx-icon in" aria-hidden="true">↓</span>
+            <span class="tx-body"><span class="tx-label">Vault funded</span><span class="tx-sub">Ledger 6353512</span></span>
+            <span class="tx-amount in">+100.00 USDC</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://stellar.expert/explorer/testnet/tx/005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2" target="_blank" rel="noopener">
+            <span class="tx-icon in" aria-hidden="true">↓</span>
+            <span class="tx-body"><span class="tx-label">Vault created</span><span class="tx-sub">Ledger 6353509</span></span>
+            <span class="tx-amount">—</span>
+          </a>
+        </li>
       </ul>
-    </div>
-  </section>
-</main>
+      <p class="muted">All transactions are real, on Stellar testnet — tap one to verify it on the explorer. A blocked pay has no transaction hash: a Soroban revert is never submitted; the proof is <code>Error(Contract, #12)</code> + the <code>blocked:price</code> event.</p>
+    </section>
 
-<footer>
-  <div class="wrap">
-    <p>Guarded Agent Wallet — built for <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit</a>, Dec 2026 · Solo builder: Will (Indonesia) · <a href="https://github.com/willdinata/guarded-agent-wallet" target="_blank" rel="noopener">github.com/willdinata/guarded-agent-wallet</a></p>
-    <p class="muted">Testnet only. No real funds. MIT License.</p>
-  </div>
-</footer>
+    <!-- PRICE GUARD -->
+    <section class="card" aria-label="Price guard">
+      <h2>Price guard</h2>
+      <p class="guard-line">No price, no payment — a missing or stale price blocks the payment, it never skips the check.</p>
+      <div class="oracle-row">
+        <span class="oracle-name">Reflector <span class="muted">(SEP-40)</span></span>
+        <span class="oracle-bound">stale after 3,600 s</span>
+      </div>
+      <div class="oracle-row">
+        <span class="oracle-name">RedStone</span>
+        <span class="oracle-bound">stale after 43,200 s</span>
+      </div>
+      <p class="muted">A payment also blocks if either price is non-positive, or the two feeds disagree by more than 200 bps (2%). The RedStone bound is measured, not guessed: two real testnet tick gaps (30,200 s and 12,470 s) were observed on 17 Dec 2026. Built after a real bug in another protocol, where a missing price let a vault skip its checks.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Testnet only — no real funds.</p>
+    <p>Built for <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit</a> · <a href="https://github.com/willdinata/guarded-agent-wallet" target="_blank" rel="noopener">GitHub ↗</a></p>
+  </footer>
+</div>
 
 <script src="app.js"></script>
 </body>

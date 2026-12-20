@@ -1,17 +1,13 @@
-/* Live status panel — Guarded Agent Wallet (Stellar testnet).
+/* Live balances — Guarded Wallet (Stellar testnet).
  *
  * Vault #7 USDC balance: read live from Soroban RPC (getLedgerEntries) with
  * the precomputed ledger key for the USDC SAC balance of the vault contract.
- * The key is static: token contract CBIELTK6... + key vec["Balance", vault].
- * The returned entry is an XDR ScVal map {amount: i128, authorized: bool,
- * clawback: bool}; the i128 amount sits 20 bytes after the ASCII "amount".
- *
- * Owner / merchant balances: live from Horizon testnet (G-accounts only —
+ * Owner / merchant USDC: live from Horizon testnet (G-accounts only —
  * Horizon rejects contract IDs, so the vault cannot be read that way).
  *
  * On ANY failure a field shows "unavailable" — never a stale or invented
  * number. Last verified vault balance (89.97 USDC, 21 Dec 2026, ledger
- * 6354622) is stated in the page text, labelled as last verified.
+ * 6354622) is stated in the page only as a fallback note, not as live data.
  */
 (function () {
   "use strict";
@@ -49,9 +45,6 @@
   // Decode the SAC balance entry value (base64 XDR) -> amount in stroops (BigInt).
   function decodeSacBalance(valB64) {
     var bytes = b64ToBytes(valB64);
-    // Find ASCII "amount" (the map key). Layout after it:
-    //   "amount" (6 bytes) + 2 pad + SCVal discriminant i128 (4 bytes)
-    //   + hi int64 (8 bytes) + lo uint64 (8 bytes).
     var needle = [0x61, 0x6d, 0x6f, 0x75, 0x6e, 0x74]; // "amount"
     var idx = -1;
     outer: for (var i = 0; i + 6 <= bytes.length; i++) {
@@ -77,12 +70,6 @@
     return whole.toString() + "." + fracStr + " USDC";
   }
 
-  function formatXlm(balanceStr) {
-    var n = parseFloat(balanceStr);
-    if (isNaN(n)) throw new Error("bad XLM balance");
-    return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " XLM";
-  }
-
   function getVaultBalance() {
     return fetchJson(RPC_URL, {
       method: "POST",
@@ -102,25 +89,24 @@
     });
   }
 
-  function getAccountBalances(accountId) {
+  function getUsdcBalance(accountId) {
     return fetchJson(HORIZON_URL + "/accounts/" + accountId).then(function (data) {
-      var out = { usdc: null, xlm: null };
+      var usdc = null;
       (data.balances || []).forEach(function (b) {
-        if (b.asset_type === "native") out.xlm = b.balance;
-        if (b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER) out.usdc = b.balance;
+        if (b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER) usdc = b.balance;
       });
-      if (out.usdc === null) throw new Error("no USDC balance for " + accountId);
-      return out;
+      if (usdc === null) throw new Error("no USDC balance for " + accountId);
+      return formatUsdc(BigInt(Math.round(parseFloat(usdc) * 1e7)));
     });
   }
 
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
   function refresh() {
-    var dot = $("live-dot"), state = $("live-state");
-    dot.className = "dot";
+    var state = $("live-state");
+    state.className = "balance-sub";
     state.textContent = "Loading live data…";
-    ["vault-balance", "owner-usdc", "owner-xlm", "merchant-usdc"].forEach(function (id) {
+    ["vault-balance", "owner-usdc", "merchant-usdc"].forEach(function (id) {
       setText(id, "—");
     });
 
@@ -129,16 +115,12 @@
         function (v) { setText("vault-balance", v); return true; },
         function (e) { setText("vault-balance", "unavailable"); return false; }
       ),
-      getAccountBalances(OWNER).then(
-        function (b) {
-          setText("owner-usdc", formatUsdc(BigInt(Math.round(parseFloat(b.usdc) * 1e7))));
-          setText("owner-xlm", formatXlm(b.xlm));
-          return true;
-        },
-        function (e) { setText("owner-usdc", "unavailable"); setText("owner-xlm", "unavailable"); return false; }
+      getUsdcBalance(OWNER).then(
+        function (v) { setText("owner-usdc", v); return true; },
+        function (e) { setText("owner-usdc", "unavailable"); return false; }
       ),
-      getAccountBalances(MERCHANT).then(
-        function (b) { setText("merchant-usdc", formatUsdc(BigInt(Math.round(parseFloat(b.usdc) * 1e7)))); return true; },
+      getUsdcBalance(MERCHANT).then(
+        function (v) { setText("merchant-usdc", v); return true; },
         function (e) { setText("merchant-usdc", "unavailable"); return false; }
       )
     ];
@@ -147,20 +129,48 @@
       var ok = results.filter(Boolean).length;
       var now = new Date().toLocaleString("en-GB", { timeZone: "Asia/Jakarta" });
       if (ok === results.length) {
-        dot.className = "dot live";
-        state.textContent = "Live — updated " + now + " WIB (Soroban RPC + Horizon testnet)";
+        state.className = "balance-sub live";
+        state.textContent = "Live · updated " + now + " WIB · Soroban RPC + Horizon testnet";
       } else if (ok > 0) {
-        dot.className = "dot error";
-        state.textContent = "Partially live (" + ok + "/" + results.length + " sources) — updated " + now + " WIB. Failed fields show “unavailable”.";
+        state.className = "balance-sub error";
+        state.textContent = "Partially live (" + ok + "/" + results.length + " sources) · " + now + " WIB — failed fields show “unavailable”.";
       } else {
-        dot.className = "dot error";
-        state.textContent = "Could not load live data — check your connection and try Refresh. No balances are shown.";
+        state.className = "balance-sub error";
+        state.textContent = "Could not load live data — check your connection and try Refresh. Last verified vault balance: 89.97 USDC (21 Dec 2026, ledger 6354622).";
       }
     });
   }
 
+  function copyText(text, btn) {
+    function done() {
+      var orig = btn.textContent;
+      btn.textContent = "Copied ✓";
+      setTimeout(function () { btn.textContent = orig; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+    done();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     $("refresh-btn").addEventListener("click", refresh);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
+      btn.addEventListener("click", function () { copyText(btn.getAttribute("data-copy"), btn); });
+    });
     refresh();
   });
 })();

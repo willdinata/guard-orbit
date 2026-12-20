@@ -11,10 +11,9 @@ checks pass:
 
 ## Website
 
-A static showcase + live-status page lives in [`website/`](website/) —
-hero, how it works, a live testnet status panel (Vault #7 balance read live
-from Soroban RPC, owner/merchant balances from Horizon), proven transactions,
-and the honest limits. Plain HTML/CSS/JS, no build step, no backend.
+A simple wallet-style page lives in [`website/`](website/) — one centered
+wallet card with the live Vault #7 balance, limits, allowlist, activity,
+and the price guard. Plain HTML/CSS/JS, no build step, no backend.
 
 **Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
 

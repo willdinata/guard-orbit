@@ -16,6 +16,8 @@ hero, how it works, a live testnet status panel (Vault #7 balance read live
 from Soroban RPC, owner/merchant balances from Horizon), proven transactions,
 and the honest limits. Plain HTML/CSS/JS, no build step, no backend.
 
+**Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
+
 - **Live URL:** _to be filled after deploying on Vercel (free tier)_
 - **Deploy:** import the repo in Vercel, set **Root Directory** to `website`,
   Framework Preset **Other**, no build command — see

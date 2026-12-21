@@ -40,12 +40,13 @@
       ownerShort: "GCN4…SLZ",
       balanceKeyB64:
         "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAV7TsEFSfh4zJI/y8Em2qIqctKU+2NIwmq3by8FIx7AmAAAAAQ==",
-      needsSetup: true,
-      spentLabel: "0.00 / 20 USDC",
+      needsSetup: false,
+      spentLabel: "0.01 / 20 USDC",
       spentPct: 0,
-      spentNote: "No spends yet — this vault is deployed and funded (100 USDC) but not set up yet; use “Set up this vault” in the Pay section.",
-      lastVerified: "Last verified vault balance: 100.00 USDC (21 Dec 2026, ledger 6362594).",
+      spentNote: "Set up by Will himself in Freighter on 21 Dec 2026 (init, guard, allowlist) — first owner-signed pay landed: 0.01 USDC to the merchant, ledger 6362892.",
+      lastVerified: "Last verified vault balance: 99.99 USDC (21 Dec 2026, ledger 6362892).",
       activity: [
+        { kind: "out", label: "First pay — Will via Freighter", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6362583", amount: "+100.00 USDC", hash: "77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c" },
         { kind: "in", label: "Vault created", sub: "Ledger 6362578", amount: "—", hash: "2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a" },
       ],

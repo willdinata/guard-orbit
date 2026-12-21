@@ -773,3 +773,30 @@ StellarSdk.rpc.assembleTransaction(raw, sim).build() fee 367,288
 (minResourceFee + 100), XDR 800 chars. Fix: assemble between simulate
 and sign in both flows. Bundle rebuilt (680,550 bytes, no esm.sh).
 Still waiting on Will: refresh the page and retry setup.
+
+## Vault #2 set up + first pay by Will — 21 Dec 2026 ~14:27–14:28 WIB
+
+The assemble fix (commit 6188906) was proven by Will's own signatures.
+After refreshing the website, Will connected Freighter as Vault #2's
+owner and ran "Set up this vault": init
+`40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`
+(ledger 6362875), set_guard
+`12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`
+(ledger 6362877), add_recipient
+`f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`
+(ledger 6362879) — all successful, all Horizon-verified. He then clicked
+Pay 0.01 USDC and signed in Freighter: tx
+`24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`
+(ledger 6362892, successful). Merchant USDC 10.13 → 10.14; Vault #2
+balance 100.00 → 99.99 USDC; spent_today 0.01/20 USDC. Guard at
+verification 07:33:29Z: Reflector $0.99980564 (206s old), RedStone
+$0.99979946 (12,896s old), deviation 0 bps — the pay succeeded, so both
+feeds were inside their bounds at pay time. This is the first
+owner-signed website pay, end-to-end (not simulated). Recorded in
+`data/audit.json` (phase `vault-2-freighter`, 18 entries now), the
+website Vault #2 activity list (needsSetup now false), and
+`docs/SUBMISSION_DRAFT.md` (still a draft — DoraHacks submission on hold
+per Will's word). Two website bugs found and fixed along the way by live
+testing with Will: the fail-closed network check (commit edd4332) and
+assemble-before-signing (commit 6188906). Tests still 90/90 (cargo 25,
+merchant 21, dashboard 30, agent-connector 14).

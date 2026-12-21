@@ -1,4 +1,4 @@
-# Guarded Agent Wallet
+# Guard Orbit
 
 A Soroban agent wallet for **Stellar Hacks: Full Orbit** (DoraHacks, 14–29 Dec 2026).
 A payment settles **only if the price check also passes — and fails closed when it does not.**

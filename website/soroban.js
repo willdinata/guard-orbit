@@ -1,4 +1,4 @@
-/* Pay from a Guarded Wallet vault with Freighter (Stellar testnet).
+/* Pay from a Guard Orbit vault with Freighter (Stellar testnet).
  *
  * HONEST DESIGN — read this before changing anything:
  * - A vault's `pay` requires the OWNER's signature (the contract calls

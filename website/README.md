@@ -1,4 +1,4 @@
-# Website — Guarded Agent Wallet
+# Website — Guard Orbit
 
 Static wallet-style page for the project: one centered wallet card with the
 live vault balance, limits, allowlist, activity, and the price guard.

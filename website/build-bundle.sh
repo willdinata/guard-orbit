@@ -17,7 +17,7 @@ fi
 cp "$ROOT/website/soroban.js" ./soroban.js
 ./node_modules/.bin/esbuild soroban.js --bundle --minify --format=esm \
   --outfile="$ROOT/website/soroban.bundle.js" \
-  --banner:js="/* Guarded Wallet signing bundle — built from website/soroban.js; no CDN at runtime. */"
+  --banner:js="/* Guard Orbit signing bundle — built from website/soroban.js; no CDN at runtime. */"
 if grep -q "esm.sh" "$ROOT/website/soroban.bundle.js"; then
   echo "ERROR: bundle still references esm.sh" >&2
   exit 1

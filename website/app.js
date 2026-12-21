@@ -1,4 +1,4 @@
-/* Live balances — Guarded Wallet (Stellar testnet).
+/* Live balances — Guard Orbit (Stellar testnet).
  *
  * Vault USDC balances: read live from Soroban RPC (getLedgerEntries) with
  * the precomputed ledger key for the USDC SAC balance of each vault

@@ -9,7 +9,7 @@
 
 ## Project title
 
-**Guarded Agent Wallet — a fail-closed agent wallet for Stellar**
+**Guard Orbit — a fail-closed agent wallet for Stellar**
 
 ## One-line pitch
 
@@ -19,7 +19,7 @@ pay when the price is missing, stale, or disputed.
 ## Description
 
 AI agents that spend money need a wallet that cannot be tricked into paying
-on bad data. Guarded Agent Wallet is a Soroban vault on Stellar testnet that
+on bad data. Guard Orbit is a Soroban vault on Stellar testnet that
 holds testnet USDC and enforces two layers before any payment settles:
 
 - **Policy:** per-transaction cap (5 USDC), daily cap (20 USDC),

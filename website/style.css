@@ -144,6 +144,27 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .pay-result { font-size: .85rem; margin: 12px 0 0; word-break: break-all; }
 .pay-result:empty { display: none; }
 
+/* Register / login gate (first entry). Hidden by default; the
+ * .logged-out class on .phone hides the app and shows the gate. */
+.auth-gate { display: none; max-width: 520px; margin: 24px auto 0; }
+.phone.logged-out > header,
+.phone.logged-out > main,
+.phone.logged-out > footer { display: none; }
+.phone.logged-out > .auth-gate { display: block; }
+.auth-tabs { display: flex; gap: 8px; margin: 4px 0 8px; }
+.auth-tab {
+  flex: 1; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.auth-tab.active { background: var(--black); color: var(--gold-text); border-color: var(--black); }
+.appbar-right { display: flex; align-items: center; gap: 8px; }
+.auth-user { font-size: .85rem; color: var(--muted); }
+.auth-logout {
+  background: none; border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px 10px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--text);
+}
+
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8px 0 0; }
 footer p { margin: 4px 0; }
 

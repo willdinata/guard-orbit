@@ -65,7 +65,10 @@ import {
 } from "@stellar/freighter-api";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
+const HORIZON_URL = "https://horizon-testnet.stellar.org";
 const USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const USDC_ASSET = new StellarSdk.Asset("USDC", USDC_ISSUER);
 const MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
 const REFLECTOR_EXT = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const REDSTONE_ADAPTER = "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3";
@@ -464,6 +467,139 @@ async function pay() {
   } catch (err) {
     setStatus("Pay failed: " + (err && err.message ? err.message : err), "error");
     payBtn.disabled = false;
+  }
+}
+
+// --- Deposit: move USDC from the connected Freighter wallet into the
+// selected vault (21 Dec 2026, Will: "tambahkan fungsi dan tombol
+// deposit ke vault dulu di bagian atas"). This is a plain classic
+// payment to the vault's contract address — the same payment the
+// "Get testnet funds" checklist tells the user to send by hand in
+// Freighter — not a contract call, so no simulation and no guard check
+// apply to it: the vault simply receives USDC. Anyone can deposit into
+// a vault (it is a payment TO it); the source is the connected
+// Freighter account, and Freighter signs it, so the key never leaves
+// the extension. The vault pays from its own balance, which is why an
+// empty vault blocks every pay with Error #9 until it is funded.
+async function getUsdcBalanceHorizon(address) {
+  try {
+    const res = await fetch(HORIZON_URL + "/accounts/" + address);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const line = (data.balances || []).find(
+      (b) => b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER
+    );
+    return line ? Number(line.balance) : 0;
+  } catch (err) {
+    return null; // unreachable Horizon: the network itself is the judge
+  }
+}
+
+function friendlyDepositError(err) {
+  const msg = String((err && err.message) || err || "");
+  if (/op_no_trust|no trustline/i.test(msg)) {
+    return "the vault cannot receive USDC yet (no trustline) — the payment was rejected by the network, nothing moved. Tell Minju: this should not happen for a Guard Orbit vault.";
+  }
+  if (/op_no_destination|no destination/i.test(msg)) {
+    return "the vault address does not exist on testnet — nothing was sent.";
+  }
+  if (/insufficient|underfunded|op_underfunded/i.test(msg)) {
+    return "not enough USDC (or XLM for the fee) in the connected Freighter wallet — nothing was sent.";
+  }
+  if (/transaction failed on-chain/i.test(msg)) {
+    return "the network rejected the deposit — nothing moved. " + msg;
+  }
+  return msg;
+}
+
+async function deposit(e) {
+  if (e) e.preventDefault();
+  const btn = $("deposit-btn");
+  const statusEl = $("deposit-status");
+  const resultEl = $("deposit-result");
+  const setDepStatus = (text, kind) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = "pay-status" + (kind ? " " + kind : "");
+  };
+  const v = selectedVault();
+  if (!v) {
+    setDepStatus("No vault selected — create your first vault below first.", "error");
+    return;
+  }
+  const raw = ($("deposit-amount").value || "").trim();
+  if (!/^\d+(\.\d{1,7})?$/.test(raw)) {
+    setDepStatus("Isi jumlah USDC yang mau dideposit dulu — angka, lebih dari 0, maksimal 7 desimal.", "error");
+    return;
+  }
+  const amount = Number(raw);
+  if (!isFinite(amount) || amount <= 0) {
+    setDepStatus("Isi jumlah USDC yang mau dideposit dulu — angka, lebih dari 0.", "error");
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (resultEl) resultEl.innerHTML = "";
+  setDepStatus("");
+  try {
+    const addr = await getAddress();
+    if (addr.error || !addr.address) {
+      setDepStatus("Connect Freighter dulu — tombol Connect ada di bagian Pay di bawah.", "error");
+      return;
+    }
+    try {
+      await requireTestnet();
+    } catch (err) {
+      setDepStatus(err.message, "error");
+      return;
+    }
+    // Friendly early check: the source wallet's USDC balance (Horizon).
+    // If the check cannot run, the network itself rejects an
+    // over-balance payment — this only gives the plain-words version.
+    const srcBal = await getUsdcBalanceHorizon(addr.address);
+    if (srcBal !== null && amount > srcBal) {
+      setDepStatus(
+        "Saldo USDC di wallet Freighter kamu (" + srcBal.toFixed(2) + " USDC) kurang dari " +
+          amount.toFixed(2) + " USDC — kecilkan jumlahnya, atau isi dulu dari Circle faucet.",
+        "error"
+      );
+      return;
+    }
+    setDepStatus("Building the deposit transaction…");
+    const account = await server.getAccount(addr.address);
+    const tx = new StellarSdk.TransactionBuilder(account, {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: StellarSdk.Networks.TESTNET,
+    })
+      .addOperation(
+        StellarSdk.Operation.payment({
+          destination: v.address,
+          asset: USDC_ASSET,
+          amount: amount.toFixed(7),
+        })
+      )
+      .setTimeout(300)
+      .build();
+    setDepStatus("Approve the deposit in Freighter…");
+    const hash = await signAndSubmit(tx, addr.address, "Deposit");
+    setDepStatus("Submitted — waiting for confirmation…");
+    const confirmed = await waitForTx(hash);
+    setDepStatus(
+      "Deposited " + amount.toFixed(2) + " USDC into " + v.label + ". Vault balance updated above — tap Refresh if it still shows the old number.",
+      "ok"
+    );
+    if (resultEl) {
+      resultEl.innerHTML =
+        `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`;
+    }
+    if (window.guardedRefresh) window.guardedRefresh();
+    // The live Activity feed already renders plain USDC payments to the
+    // vault as "Vault funded" (app.js liveActivityEntries), so this
+    // optimistic entry is confirmed by the re-fetch behind it.
+    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "in", label: "Deposit " + amount.toFixed(2) + " USDC — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "+" + amount.toFixed(2) + " USDC", hash: hash });
+  } catch (err) {
+    setDepStatus("Deposit failed: " + friendlyDepositError(err), "error");
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1142,6 +1278,8 @@ function init() {
   if (initBtn) initBtn.addEventListener("click", initializeVault);
   const addForm = $("add-recipient-form");
   if (addForm) addForm.addEventListener("submit", addRecipient);
+  const depForm = $("deposit-form");
+  if (depForm) depForm.addEventListener("submit", deposit);
   window.addEventListener("guarded-allowlist-change", onAllowlistChange);
   document.querySelectorAll("[data-pay-amount]").forEach((btn) => {
     btn.addEventListener("click", () => {

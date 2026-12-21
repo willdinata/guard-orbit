@@ -101,6 +101,13 @@ el("cv-friendbot-label").hidden = true;
 
 await import(new URL("../website/create-vault.bundle.js", import.meta.url));
 check("bundle loads, __guardedCreateVaultReady set", globalThis.__guardedCreateVaultReady === true);
+// The signing bundle (soroban.bundle.js) loads in the same stubbed DOM:
+// its init() wires Connect / Pay / Add-recipient / Deposit and sets
+// __guardedPayReady. Freighter calls inside it post window messages
+// (stubbed to a no-op) and never resolve — trySilentReconnect is
+// fire-and-forget, so the import does not hang.
+await import(new URL("../website/soroban.bundle.js", import.meta.url));
+check("signing bundle loads, __guardedPayReady set", globalThis.__guardedPayReady === true);
 
 const connectBtn = el("cv-connect-btn");
 const createBtn = el("cv-create-btn");
@@ -160,6 +167,15 @@ check("app.js hides demo vault chips for non-demo accounts", /function applyVaul
 check("app.js refuses switching a real user onto a demo vault", /currentUser\(\) !== "test" && id !== "myvault"/.test(appJs));
 check("app.js updates the owner note with the selected vault", /function updateOwnerNote/.test(appJs));
 check("soroban.js translates contract errors into plain words", /function friendlyContractError/.test(sorobanJs) && /friendlyContractError\(sim\.error\)/.test(sorobanJs));
+check("index.html has the deposit form in the balance card", ["deposit-form", "deposit-amount", "deposit-btn", "deposit-status", "deposit-result"].every((id) => html.includes('id="' + id + '"')));
+check("deposit amount defaults to 20 USDC", /id="deposit-amount"[^>]*value="20"/.test(html));
+check("checklist no longer claims nothing here moves USDC", !html.includes("Nothing here moves your USDC for you"));
+const styleCss = readFileSync(join(ROOT, "website", "style.css"), "utf8");
+check("style.css lays the deposit controls side by side", /\.deposit-controls/.test(styleCss));
+check("deposit form submit is wired in the bundle", (el("deposit-form")._handlers.submit || []).length === 1);
+check("soroban.js has a deposit flow (plain USDC payment to the vault)", /async function deposit/.test(sorobanJs) && /Operation\.payment/.test(sorobanJs) && /USDC_ASSET/.test(sorobanJs));
+check("soroban.js checks the source wallet's USDC balance before depositing", /getUsdcBalanceHorizon/.test(sorobanJs));
+check("soroban.js translates deposit failures into plain words", /friendlyDepositError/.test(sorobanJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

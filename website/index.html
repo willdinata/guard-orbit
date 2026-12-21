@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guard Orbit — USDC on Stellar testnet</title>
 <meta name="description" content="Guard Orbit: a fail-closed agent wallet on Stellar testnet. Every payment must pass a price guard — no price, no payment.">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="phone">
@@ -66,6 +66,16 @@
       <p class="guard-config" id="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
       <p class="guard-config" id="agent-note">No agent key on this vault — pays need the owner's Freighter signature.</p>
       <p class="vault-id">Vault <button class="copy" type="button" id="vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · <span id="vault-version">guarded-wallet 0.4.0</span></p>
+      <form class="deposit-row" id="deposit-form">
+        <label class="field-label" for="deposit-amount">Deposit USDC to this vault</label>
+        <div class="deposit-controls">
+          <input class="field-input deposit-input" id="deposit-amount" type="number" min="0" step="0.01" inputmode="decimal" value="20" autocomplete="off">
+          <button class="btn-pay primary" id="deposit-btn" type="submit">Deposit</button>
+        </div>
+        <p class="pay-status" id="deposit-status"></p>
+        <p id="deposit-result"></p>
+        <p class="muted">Sends USDC from your connected Freighter wallet into this vault — the same plain payment you would send by hand in Freighter. The vault pays from its own balance, so deposit first, then pay.</p>
+      </form>
     </section>
 
     <!-- LIMITS -->
@@ -158,9 +168,9 @@
         <li><strong>Testnet XLM (for fees):</strong> <a href="https://friendbot.stellar.org/" target="_blank" rel="noopener">friendbot.stellar.org ↗</a> — paste your Freighter address; it sends 10,000 testnet XLM. The link above is prefilled with your address once you connect.</li>
         <li><strong>Testnet USDC (to fund your vault):</strong> <a href="https://faucet.circle.com/" target="_blank" rel="noopener">Circle faucet ↗</a> — choose USDC on Stellar testnet, 20 USDC per request. It sends to your Freighter address, not to the vault.</li>
         <li><strong>Trustline first:</strong> your Freighter account needs a USDC trustline before it can receive testnet USDC — in Freighter, add the USDC asset (issuer <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code>). Without it the faucet payment cannot land.</li>
-        <li><strong>Fund the vault yourself:</strong> once your Freighter holds testnet USDC, send some to your new vault's contract address (shown above after creation). A fresh vault holds 0 USDC, so pays block on balance until you fund it.</li>
+        <li><strong>Fund the vault yourself:</strong> once your Freighter holds testnet USDC, send some to your new vault's contract address (shown above after creation) — or tap Deposit at the top of the page, which sends the same payment for you (signed in Freighter). A fresh vault holds 0 USDC, so pays block on balance until you fund it.</li>
       </ul>
-      <p class="muted">Your vault is saved in this browser only (localStorage) and appears as “My vault” in the vault picker above. Nothing here moves your USDC for you, and no key ever leaves Freighter.</p>
+      <p class="muted">Your vault is saved in this browser only (localStorage) and appears as “My vault” in the vault picker above. Deposit moves USDC only when you approve it in Freighter, and no key ever leaves Freighter.</p>
     </section>
 
     <!-- TRY THE GUARD (simulation only — no signing, no Freighter) -->
@@ -270,7 +280,7 @@
      a stale stylesheet leak the Create section under the login gate). -->
 <script src="auth.js?v=6"></script>
 <script src="app.js?v=8"></script>
-<script type="module" src="soroban.bundle.js?v=7"></script>
+<script type="module" src="soroban.bundle.js?v=8"></script>
 <script type="module" src="create-vault.bundle.js?v=8"></script>
 <script>
   // If the signing bundle (soroban.bundle.js, all local code — no CDN)

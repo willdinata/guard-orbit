@@ -64,6 +64,10 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .btn-refresh:hover { border-color: var(--accent); }
 .guard-config { font-size: .8rem; color: var(--muted); margin: 12px 0 4px; }
 .vault-id { font-size: .8rem; color: var(--muted); margin: 0; }
+/* Deposit row, at the top in the balance card: amount + Deposit button. */
+.deposit-row { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 2px; }
+.deposit-controls { display: flex; gap: 8px; align-items: stretch; }
+.deposit-controls .deposit-input { flex: 1; min-width: 0; margin: 0; }
 .copy { background: none; border: none; color: var(--accent); font-family: var(--mono); font-size: .8rem; cursor: pointer; padding: 0; }
 .copy:hover { text-decoration: underline; }
 

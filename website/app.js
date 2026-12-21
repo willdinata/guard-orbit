@@ -46,11 +46,13 @@
       contractScValB64:
         "AAAAEgAAAAFe07BBUn4eMySP8vBJtqiKnLSlPtjSMJqt28vBSMewJg==",
       needsSetup: false,
-      spentLabel: "5.01 / 20 USDC",
-      spentPct: 25,
-      spentNote: "Set up by Will himself in Freighter on 21 Dec 2026 (init, guard, allowlist) — first owner-signed pays: 0.01 USDC (ledger 6362892) and $5 USDC (ledger 6363037).",
-      lastVerified: "Last verified vault balance: 94.99 USDC (21 Dec 2026, ledger 6363037).",
+      spentLabel: "8.01 / 20 USDC",
+      spentPct: 40,
+      dailyCapUsdc: 20,
+      spentNote: "Set up by Will himself in Freighter on 21 Dec 2026 (init, guard, allowlist). Pays are listed live in Activity below.",
+      lastVerified: "Last verified vault balance: 91.99 USDC (21 Dec 2026, ledger 6363114).",
       activity: [
+        { kind: "out", label: "Pay $3 — Will via Freighter", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
         { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
         { kind: "out", label: "First pay — Will via Freighter", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6362583", amount: "+100.00 USDC", hash: "77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c" },
@@ -71,10 +73,11 @@
       contractScValB64:
         "AAAAEgAAAAHNLGf6O8lCiSfVvltRvFblzGbzob2M6aXmIVifpTuhig==",
       needsSetup: false,
-      spentLabel: "10.03 / 20 USDC",
-      spentPct: 50,
-      spentNote: "Last verified 21 Dec 2026 — the vault balance above is live; spent-today is not re-fetched here.",
-      lastVerified: "Last verified vault balance: 89.97 USDC (21 Dec 2026, ledger 6354622).",
+      spentLabel: "0.00 / 20 USDC",
+      spentPct: 0,
+      dailyCapUsdc: 20,
+      spentNote: "Demo vault — spent today is live from the owner's Horizon operations; the balance above is live too.",
+      lastVerified: "Last verified vault balance: 89.96 USDC (21 Dec 2026, ledger 6355064).",
       activity: [
         { kind: "out", label: "Good pay", sub: "Ledger 6353513", amount: "−5.00 USDC", hash: "97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b" },
         { kind: "out", label: "Recovery pay", sub: "Ledger 6353516 · after a forced block", amount: "−5.00 USDC", hash: "b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72" },
@@ -308,7 +311,9 @@
       if (fn === "pay") {
         var units = params[3] ? scValI128(params[3].value) : null;
         var usdc = units === null ? null : Number(units) / 1e7;
-        entries.push({ kind: "out", label: usdc === null ? "Pay — via Freighter" : "Pay $" + usdc.toFixed(2) + " — via Freighter", sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash });
+        // units + UTC day are kept so the live "spent today" sum can use
+        // them; the contract's day boundary is UTC (ledger time / 86400).
+        entries.push({ kind: "out", label: usdc === null ? "Pay — via Freighter" : "Pay $" + usdc.toFixed(2) + " — via Freighter", sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: units, day: (op.created_at || "").slice(0, 10) });
       } else {
         entries.push({ kind: "in", label: LIVE_FN_LABELS[fn], sub: fmtTime(op.created_at), amount: "—", hash: op.transaction_hash });
       }
@@ -319,7 +324,9 @@
   function refreshLiveActivity(vault) {
     vault = vault || selectedVault();
     if (!vault) return Promise.resolve(false);
-    return fetchJson(HORIZON_URL + "/accounts/" + vault.owner + "/operations?order=desc&limit=20")
+    // 200 ops: a full day of activity for these vaults fits in one
+    // request, so the spent-today sum below is complete, not a window.
+    return fetchJson(HORIZON_URL + "/accounts/" + vault.owner + "/operations?order=desc&limit=200")
       .then(function (data) {
         var entries = liveActivityEntries(vault, (data._embedded && data._embedded.records) || []);
         if (entries.length === 0) return false; // keep the static list
@@ -333,6 +340,18 @@
           if (!seen[e.hash]) entries.push(e);
         });
         renderActivity(entries);
+        // Spent today, live: sum today's pay amounts from the live feed.
+        // Verified 21 Dec 2026 against the contract's get_spent_today:
+        // Vault #2 8.01 USDC, Vault #7 0.00 USDC — exact match.
+        var todayUtc = new Date().toISOString().slice(0, 10);
+        var spentUnits = 0n;
+        entries.forEach(function (e) {
+          if (e.units && e.day === todayUtc) spentUnits += e.units;
+        });
+        var spentUsdc = Number(spentUnits) / 1e7;
+        setText("spent-label", spentUsdc.toFixed(2) + " / " + vault.dailyCapUsdc + " USDC");
+        var fill = $("spent-fill");
+        if (fill) fill.style.width = Math.min(100, Math.round(spentUsdc / vault.dailyCapUsdc * 100)) + "%";
         var note = $("activity-note");
         if (note) note.textContent = "Live from Horizon testnet — updates automatically after each pay. Tap a transaction to verify it on the explorer. A blocked pay has no transaction hash: a Soroban revert is never submitted; the proof is Error(Contract, #12) + the blocked:price event.";
         return true;

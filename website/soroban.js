@@ -288,45 +288,70 @@ async function connect() {
       setStatus("Freighter access was not granted: " + (access.error || "no address returned"), "error");
       return;
     }
-    const address = access.address;
-    let netLabel;
-    try {
-      netLabel = await requireTestnet();
-    } catch (err) {
-      setStatus(err.message, "error");
-      return;
-    }
-    if (!v) {
-      setStatus("No vault selected.", "error");
-      return;
-    }
-    if (address !== v.owner) {
-      setStatus(
-        `Connected as ${short(address)}. ${v.label} only pays when its owner (${short(v.owner)}) signs ` +
-          `(the contract requires the owner's signature), so a pay from ${short(address)} would fail auth. ` +
-          `Connect Freighter with the owner's key to try a live testnet pay.`,
-        "error"
-      );
-      connectBtn.textContent = "Connected: " + short(address);
-      connectBtn.disabled = true;
-      return;
-    }
-    connectBtn.textContent = "Connected: " + short(address) + " (owner)";
-    connectBtn.disabled = true;
-    const initialized = await probeInitialized(v, address);
-    if (!initialized) {
-      setStatus(
-        `${v.label} is deployed but not set up yet — use "Set up this vault" below (3 signatures: init, guard, allowlist), then pay.`,
-        "error"
-      );
-      await refreshInitButton();
-      return;
-    }
-    payBtn.disabled = false;
-    setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to the merchant.`, "ok");
+    await finishConnect(access.address);
   } catch (err) {
     setStatus("Could not talk to Freighter: " + (err && err.message ? err.message : err), "error");
   }
+}
+
+// Silent reconnect on page load: if Freighter already granted this site
+// access, getAddress() returns the address WITHOUT a popup, so a refresh
+// does not ask again. If it fails (never granted, Freighter locked, or
+// the grant was cleared), do nothing — the Connect button stays.
+// 21 Dec 2026, Will: every refresh asked for the connection again.
+async function trySilentReconnect() {
+  try {
+    const conn = await isConnected();
+    if (conn.error || !conn.isConnected) return;
+    const addr = await getAddress();
+    if (addr.error || !addr.address) return;
+    await finishConnect(addr.address);
+  } catch (err) {
+    // Silent by design — the user taps Connect manually.
+  }
+}
+
+// The part of connect() after access is granted — shared by the manual
+// Connect button (requestAccess) and the silent reconnect (getAddress).
+async function finishConnect(address) {
+  const connectBtn = $("connect-btn");
+  const payBtn = $("pay-btn");
+  const v = selectedVault();
+  let netLabel;
+  try {
+    netLabel = await requireTestnet();
+  } catch (err) {
+    setStatus(err.message, "error");
+    return;
+  }
+  if (!v) {
+    setStatus("No vault selected.", "error");
+    return;
+  }
+  if (address !== v.owner) {
+    setStatus(
+      `Connected as ${short(address)}. ${v.label} only pays when its owner (${short(v.owner)}) signs ` +
+        `(the contract requires the owner's signature), so a pay from ${short(address)} would fail auth. ` +
+        `Connect Freighter with the owner's key to try a live testnet pay.`,
+      "error"
+    );
+    connectBtn.textContent = "Connected: " + short(address);
+    connectBtn.disabled = true;
+    return;
+  }
+  connectBtn.textContent = "Connected: " + short(address) + " (owner)";
+  connectBtn.disabled = true;
+  const initialized = await probeInitialized(v, address);
+  if (!initialized) {
+    setStatus(
+      `${v.label} is deployed but not set up yet — use "Set up this vault" below (3 signatures: init, guard, allowlist), then pay.`,
+      "error"
+    );
+    await refreshInitButton();
+    return;
+  }
+  payBtn.disabled = false;
+  setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to the merchant.`, "ok");
 }
 
 async function pay() {
@@ -509,6 +534,9 @@ function init() {
   // Freighter presence is only known once the extension answers; the
   // Connect button handles the absent case with a plain message.
   window.__guardedPayReady = true;
+  // Try to restore the connection silently (no popup) if Freighter
+  // already granted this site access — see trySilentReconnect.
+  trySilentReconnect();
 }
 
 if (document.readyState === "loading") {

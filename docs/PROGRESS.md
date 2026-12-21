@@ -847,3 +847,31 @@ live entries. After a website pay, the new transaction is also prepended
 to the list instantly (guardedAddActivity) and the live feed re-fetches
 behind it to confirm. On any fetch failure the static list simply stays
 — never an invented entry.
+
+## Live spent-today + silent reconnect — 21 Dec 2026 ~14:50 WIB
+
+Will paid $3 from Vault #2 (tx fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96,
+ledger 6363114, successful; merchant 15.14 → 18.14 USDC, vault 94.99 →
+91.99 USDC, spent_today 8.01/20 USDC) and reported two bugs:
+(1) "Spent today" still showed 5.01 after refresh; (2) every refresh
+asked for the wallet connection again.
+Bug 1 root cause: spent-label was a static value in app.js — the page
+never re-fetched spent_today. Fix: "spent today" is now computed live
+from the Horizon feed — the sum of today's pay amounts (UTC day, which
+matches the contract's day boundary), verified in Node against the
+contract's get_spent_today before pushing: Vault #2 8.01 USDC, Vault #7
+0.00 USDC — exact match. The static fallback values were updated to the
+same numbers (Vault #2 8.01/40%, Vault #7 0.00/0%). The operations
+limit was raised 20 → 200 so a full day fits in one request.
+Bug 2 root cause: the page only connected when Will tapped the button;
+a refresh reset it to disconnected. Fix: on load the page now tries a
+silent reconnect — getAddress() returns the address without a popup
+when Freighter already granted this site access (connect() was split
+into connect() + finishConnect(), shared with trySilentReconnect()).
+If the grant is gone or Freighter is locked, it silently leaves the
+Connect button. Honest limit: the Freighter handshake itself cannot be
+tested in this VM (no extension), so Will must confirm the silent
+reconnect on his phone; if Varial still prompts every time, that is
+the extension's own session behaviour, not the page.
+Recorded: $3 pay in audit.json (20 entries), the draft, and the static
+Activity fallback.

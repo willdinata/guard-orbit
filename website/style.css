@@ -147,6 +147,36 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8px 0 0; }
 footer p { margin: 4px 0; }
 
+/* Desktop layout — the site is responsive: same pages, wider grid.
+ * Below 900px everything stays the single phone column as before. */
+@media (min-width: 900px) {
+  .phone { max-width: 1120px; padding: 0 32px 48px; }
+  .appbar { padding: 24px 2px 18px; }
+  .appname { font-size: 1.2rem; }
+  .balance { font-size: 3.2rem; }
+
+  /* Public site: two columns — balance full width, then Limits +
+   * Allowlist | Pay + Try the guard, then Activity + Price guard full
+   * width. */
+  main:not(.dash-main):not(.login-main) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
+  main:not(.dash-main):not(.login-main) > .balance-card { grid-column: 1 / -1; }
+  main:not(.dash-main):not(.login-main) > section[aria-label="Activity"] { grid-column: 1 / -1; }
+  main:not(.dash-main):not(.login-main) > section[aria-label="Price guard"] { grid-column: 1 / -1; }
+
+  /* Login: narrow centered card, not a full-width stretch. */
+  .login-main { max-width: 520px; margin: 0 auto; }
+
+  /* Dashboard: sidebar menu on the left, pages on the right. */
+  .dash-main { display: grid; grid-template-columns: 220px 1fr; gap: 0 24px; align-items: start; }
+  .dash-main > .vault-pick { grid-column: 1 / -1; }
+  .dash-main > .dash-menu {
+    grid-column: 1; grid-row: 2; flex-direction: column; overflow: visible;
+    position: sticky; top: 16px; margin: 0;
+  }
+  .dash-main > .dash-menu .dash-menu-btn { text-align: left; }
+  .dash-main > .dash-page { grid-column: 2; grid-row: 2; min-width: 0; }
+}
+
 /* Owner login + dashboard */
 .field-label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
 .field-input {

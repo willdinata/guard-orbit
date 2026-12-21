@@ -218,7 +218,7 @@ python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python scripts/audit-log.py summary
 /tmp/stellar-venv/bin/python scripts/audit-log.py seed   # Phase 3 receipts
 
-# Tests (stdlib unittest, 23 tests):
+# Tests (stdlib unittest, 33 tests):
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
 ```
 

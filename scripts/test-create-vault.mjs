@@ -187,6 +187,7 @@ check("my-vault Limits note no longer claims 0 USDC after funding", !appJs.inclu
 check("single column caps at 680px, not a 430px strip", /\.phone \{[^}]*max-width: 680px/.test(styleCss) && !/\.phone \{[^}]*max-width: 430px/.test(styleCss));
 check("login distinguishes unknown account from wrong password", /tidak ada di browser ini/.test(authJs) && /Password salah untuk/.test(authJs) && !/if \(!acc \|\| acc\.hash !== hash\)/.test(authJs));
 check("demo account test / guardorbit is a plain code check, not a stored account", /username === DEMO_USER && password === DEMO_PASS/.test(authJs));
+check("one-tap demo button exists and logs in without typing", /id="auth-demo-btn"/.test(html) && /auth-demo-btn/.test(authJs) && /function onDemo\(\)/.test(authJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

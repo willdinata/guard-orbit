@@ -106,6 +106,17 @@
     setStatus("", "");
   }
 
+  // One-tap demo login: the judges' path must not depend on typing
+  // credentials or on a browser's password autofill (21 Dec 2026
+  // 22:05–22:07 WIB: Minju's browser kept forcing the saved test5
+  // login as a pair and refused manual entry of test / guardorbit).
+  // Same demo check as onLogin — no storage involved.
+  function onDemo() {
+    setSession(DEMO_USER);
+    showApp(DEMO_USER);
+    applyAccount();
+  }
+
   function onLogin(e) {
     e.preventDefault();
     var username = ($("login-username").value || "").trim();
@@ -191,6 +202,8 @@
     if (registerTab) registerTab.addEventListener("click", function () { switchTab("register"); });
     var logoutBtn = $("logout-btn");
     if (logoutBtn) logoutBtn.addEventListener("click", onLogout);
+    var demoBtn = $("auth-demo-btn");
+    if (demoBtn) demoBtn.addEventListener("click", onDemo);
 
     var user = currentUser();
     if (user) {

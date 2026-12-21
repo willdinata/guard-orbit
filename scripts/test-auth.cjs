@@ -48,7 +48,7 @@ function makeStore() {
 
 const ids = ["auth-form-login", "auth-form-register", "auth-tab-login", "auth-tab-register",
   "auth-status", "auth-user", "login-username", "login-password",
-  "register-username", "register-password", "logout-btn"];
+  "register-username", "register-password", "logout-btn", "auth-demo-btn"];
 const els = {};
 ids.forEach((id) => { els[id] = makeEl(); });
 const phone = makeEl();
@@ -116,6 +116,11 @@ const logout = () => els["logout-btn"]._handlers.click();
   els["login-password"].value = "salah";
   await submit("auth-form-login");
   check("registered account with wrong password gets 'Password salah'", session() === null && status().includes("Password salah"), "status=" + status());
+
+  // 5. One-tap demo button logs in with empty storage, no typing.
+  logout();
+  els["auth-demo-btn"]._handlers.click();
+  check("one-tap demo button logs in with empty storage", session() === "test", "session=" + session());
 
   console.log(failures === 0 ? "all auth checks passed" : failures + " auth check(s) FAILED");
   process.exit(failures === 0 ? 0 : 1);

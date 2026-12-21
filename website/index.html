@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guard Orbit — USDC on Stellar testnet</title>
 <meta name="description" content="Guard Orbit: a fail-closed agent wallet on Stellar testnet. Every payment must pass a price guard — no price, no payment.">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="phone">
@@ -85,34 +85,43 @@
     </section>
 
     <!-- ALLOWLIST -->
+    <!-- ALLOWLIST — the selected vault's REAL allowlist, read live
+         from the chain (see app.js renderAllowlist). It is never
+         copied from another vault: a new vault starts EMPTY, and the
+         owner adds their own recipients below, each with a note
+         (keterangan) stored in this browser. -->
     <section class="card" aria-label="Allowlist">
       <h2>Allowlist</h2>
-      <p class="muted">Only approved recipients can be paid.</p>
-      <div class="addr-row">
-        <span class="addr-icon" aria-hidden="true">🏪</span>
-        <div class="addr-body">
-          <span class="addr-name">Merchant</span>
-          <span class="addr-short">GDUH…WNKX</span>
-        </div>
-        <button class="btn-copy" type="button" data-copy="GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX">Copy</button>
-      </div>
+      <p class="muted">Only approved recipients can be paid. This is the selected vault's real allowlist, read live from the chain — a new vault starts empty.</p>
+      <div id="allowlist-list"><p class="muted">Loading live allowlist…</p></div>
+      <form id="add-recipient-form">
+        <label class="field-label" for="add-recipient-address">Recipient address</label>
+        <input class="field-input" id="add-recipient-address" type="text" placeholder="G… (Stellar address)" autocomplete="off">
+        <label class="field-label" for="add-recipient-note">Keterangan (description)</label>
+        <input class="field-input" id="add-recipient-note" type="text" placeholder="e.g. Merchant, Langganan" autocomplete="off">
+        <p><button class="btn-pay primary" id="add-recipient-btn" type="submit">Add recipient</button></p>
+        <p class="pay-status" id="add-recipient-status"></p>
+      </form>
+      <p class="muted">Adding a recipient is an owner-only contract call — it is simulated first, then signed in Freighter. The note is kept in this browser only, never on-chain.</p>
     </section>
 
     <!-- PAY (testnet, Freighter, owner only) -->
     <section class="card" aria-label="Pay">
       <h2>Pay</h2>
       <div class="vault-pick" id="cv-picker-group" role="group" aria-label="Choose vault">
-        <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
+        <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · Will's</button>
         <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
         <button class="vault-pick-btn" id="pick-vault8" type="button" data-vault-pick="vault8">Vault #8 · demo</button>
         <button class="vault-pick-btn" id="pick-vault9" type="button" data-vault-pick="vault9">Vault #9 · agent keys</button>
       </div>
-      <p class="muted">Pay the merchant through the selected vault's guarded pay — choose an amount below; the price guard and caps are checked before anything is signed.</p>
+      <p class="muted">Pay someone on the allowlist through the selected vault's guarded pay — choose who and how much below; the price guard and caps are checked before anything is signed.</p>
       <div class="vault-pick" role="group" aria-label="Choose amount">
         <button class="vault-pick-btn active" type="button" data-pay-amount="1">$1</button>
         <button class="vault-pick-btn" type="button" data-pay-amount="3">$3</button>
         <button class="vault-pick-btn" type="button" data-pay-amount="5">$5</button>
       </div>
+      <label class="field-label" for="pay-recipient">Pay to</label>
+      <select class="field-input" id="pay-recipient"></select>
       <p class="pay-status" id="pay-status">Connect Freighter to try a live testnet pay.</p>
       <div class="pay-actions">
         <button class="btn-pay" id="connect-btn" type="button">Connect Freighter</button>
@@ -128,21 +137,20 @@
     <!-- CREATE YOUR OWN VAULT (testnet, Freighter, self-serve) -->
     <section class="card" aria-label="Create your own vault">
       <h2>Create your own vault</h2>
-      <p class="muted">Deploy a fresh Guard Orbit vault that you own — the same guarded-wallet 0.6.0 code as the demo vaults. Five signatures in Freighter (upload the code, create the contract, init, guard, allowlist); each step is simulated first, and the real contract address and transaction hashes are shown at the end. Testnet only, no real funds.</p>
+      <p class="muted">Deploy a fresh Guard Orbit vault that you own — the same guarded-wallet 0.6.0 code as the demo vaults. Four signatures in Freighter (upload the code, create the contract, init, guard); each step is simulated first, and the real contract address and transaction hashes are shown at the end. The allowlist starts empty — you add your own recipients after creation, each with a note. Testnet only, no real funds.</p>
       <p class="muted" id="cv-mine">No vault created from this browser yet.</p>
       <p class="pay-status" id="cv-status">Connect Freighter to check whether you can create a vault.</p>
       <p class="muted" id="cv-balance">Your testnet XLM balance will be read live from Horizon after you connect.</p>
       <p class="muted" id="cv-friendbot-label" hidden>Your account needs testnet XLM for fees — the friendbot gives 10,000 XLM: <a id="cv-friendbot" href="https://friendbot.stellar.org/" target="_blank" rel="noopener" hidden>Fund with friendbot ↗</a></p>
       <div class="pay-actions">
         <button class="btn-pay" id="cv-connect-btn" type="button">Connect Freighter</button>
-        <button class="btn-pay primary" id="cv-create-btn" type="button" disabled>Create my vault (5 signatures)</button>
+        <button class="btn-pay primary" id="cv-create-btn" type="button" disabled>Create my vault (4 signatures)</button>
       </div>
       <ol class="fine cv-steps">
         <li class="cv-step todo" id="cv-step-1" data-label="Upload the vault code">· Upload the vault code</li>
         <li class="cv-step todo" id="cv-step-2" data-label="Create the vault contract">· Create the vault contract</li>
         <li class="cv-step todo" id="cv-step-3" data-label="init — owner, caps 5 / 20 USDC, 1-year expiry">· init — owner, caps 5 / 20 USDC, 1-year expiry</li>
         <li class="cv-step todo" id="cv-step-4" data-label="set_guard — Reflector + RedStone, 3600 / 43200 s, 200 bps">· set_guard — Reflector + RedStone, 3600 / 43200 s, 200 bps</li>
-        <li class="cv-step todo" id="cv-step-5" data-label="add_recipient — merchant allowlist">· add_recipient — merchant allowlist</li>
       </ol>
       <p class="pay-result" id="cv-result"></p>
       <h3>Get testnet funds</h3>
@@ -260,10 +268,10 @@
      Will's phone showed the pre-fix Vault #2 default for new accounts
      even after the fix was deployed; and the unversioned style.css let
      a stale stylesheet leak the Create section under the login gate). -->
-<script src="auth.js?v=4"></script>
-<script src="app.js?v=4"></script>
-<script type="module" src="soroban.bundle.js?v=4"></script>
-<script type="module" src="create-vault.bundle.js?v=4"></script>
+<script src="auth.js?v=5"></script>
+<script src="app.js?v=5"></script>
+<script type="module" src="soroban.bundle.js?v=5"></script>
+<script type="module" src="create-vault.bundle.js?v=5"></script>
 <script>
   // If the signing bundle (soroban.bundle.js, all local code — no CDN)
   // fails to load, say so plainly instead of leaving a dead Connect button.

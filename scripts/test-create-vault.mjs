@@ -9,7 +9,8 @@
  * header). What this test DOES prove, offline:
  *  - the bundle loads and sets __guardedCreateVaultReady
  *  - Connect + Create buttons are wired; Create starts disabled
- *  - the 5-step list starts in "todo" state
+ *  - the 4-step list starts in "todo" state (no auto-allowlist step:
+ *    a new vault starts with an EMPTY allowlist, Will 21 Dec 2026)
  *  - the wasm SHA-256 embedded in the source matches the tracked
  *    website/guarded_wallet.wasm byte for byte
  *  - the source never references mainnet and never handles a secret,
@@ -18,6 +19,9 @@
  *    the bundle script tag, and the friendbot + Circle faucet links
  *  - app.js reads a missing SAC balance entry as 0.00 USDC (a fresh
  *    vault has no balance entry until it is funded)
+ *  - the Allowlist section is live, not hard-coded: no static
+ *    merchant row, the add-recipient form exists, and Pay has a
+ *    "Pay to" picker fed by the live allowlist
  *
  * Run from the repo root:  node scripts/test-create-vault.mjs
  * Requires: the bundle rebuilt (sh website/build-bundle.sh).
@@ -98,7 +102,7 @@ const createBtn = el("cv-create-btn");
 check("Connect button has exactly 1 click handler", (connectBtn._handlers.click || []).length === 1);
 check("Create button has exactly 1 click handler", (createBtn._handlers.click || []).length === 1);
 check("Create button starts disabled (no Freighter yet)", createBtn.disabled === true);
-for (let i = 1; i <= 5; i++) {
+for (let i = 1; i <= 4; i++) {
   check("step " + i + " starts as todo", el("cv-step-" + i).className === "cv-step todo");
 }
 
@@ -117,9 +121,14 @@ check("source requires >= 1 XLM before creating", /MIN_XLM = 1/.test(source));
 check("source prefills the friendbot link with the address", /friendbot\.stellar\.org\/\?addr=/.test(source));
 
 const html = readFileSync(join(ROOT, "website", "index.html"), "utf8");
-for (const id of ["cv-status", "cv-result", "cv-balance", "cv-connect-btn", "cv-create-btn", "cv-friendbot", "cv-friendbot-label", "cv-mine", "cv-picker-group", "cv-step-1", "cv-step-2", "cv-step-3", "cv-step-4", "cv-step-5"]) {
+for (const id of ["cv-status", "cv-result", "cv-balance", "cv-connect-btn", "cv-create-btn", "cv-friendbot", "cv-friendbot-label", "cv-mine", "cv-picker-group", "cv-step-1", "cv-step-2", "cv-step-3", "cv-step-4", "allowlist-list", "add-recipient-form", "add-recipient-address", "add-recipient-note", "add-recipient-btn", "add-recipient-status", "pay-recipient"]) {
   check("index.html has #" + id, html.includes('id="' + id + '"'));
 }
+check("no step 5 — the allowlist is not auto-added at creation", !html.includes('id="cv-step-5"'));
+check("create button says 4 signatures, not 5", html.includes("Create my vault (4 signatures)") && !html.includes("Create my vault (5 signatures)"));
+check("allowlist section has no hard-coded merchant row", !html.includes('class="addr-name">Merchant<'));
+check("allowlist form asks for a keterangan (note)", html.includes("Keterangan (description)"));
+check("create-vault source has no add_recipient setup step", !source.includes('fn: "add_recipient"'));
 check("index.html loads create-vault.bundle.js (versioned ?v= so phones never run a cached copy)", html.includes('src="create-vault.bundle.js?v='));
 check("index.html links the Circle faucet", html.includes("https://faucet.circle.com/"));
 check("index.html links the friendbot", html.includes("https://friendbot.stellar.org/"));
@@ -127,6 +136,13 @@ check("index.html notes the USDC trustline + issuer", html.includes("GBBD47IF6LW
 
 const appJs = readFileSync(join(ROOT, "website", "app.js"), "utf8");
 check("app.js reads a missing SAC balance entry as 0.00 USDC", /if \(!entries \|\| entries\.length === 0\) return formatUsdc\(0n\)/.test(appJs));
+check("app.js renders the allowlist live (no static merchant)", /renderAllowlist/.test(appJs) && /guardedReadAllowlist/.test(appJs));
+check("app.js keeps recipient notes per vault + recipient", /guard-orbit-recipient-note:/.test(appJs));
+check("app.js labels a non-merchant add_recipient generically", /Recipient allowlisted/.test(appJs));
+const sorobanJs = readFileSync(join(ROOT, "website", "soroban.js"), "utf8");
+check("soroban.js exposes a live get_allowlist read", /window\.guardedReadAllowlist/.test(sorobanJs) && /get_allowlist/.test(sorobanJs));
+check("soroban.js pays the chosen recipient, not a hard-coded merchant", /selectedRecipient\(\)/.test(sorobanJs));
+check("soroban.js has an owner-only add-recipient flow", /async function addRecipient/.test(sorobanJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

@@ -41,6 +41,11 @@
   var RPC_URL = "https://soroban-testnet.stellar.org";
   var HORIZON_URL = "https://horizon-testnet.stellar.org";
   var MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
+  // The merchant's address as a Soroban ScVal (base64 XDR), precomputed
+  // from the address with the Stellar SDK — used to tell a
+  // "Merchant allowlisted" activity entry from any other recipient's
+  // add_recipient (which is labelled "Recipient allowlisted").
+  var MERCHANT_SCVAL_B64 = "AAAAEgAAAAAAAAAA6HBUhD1k5EarHvNR/jGMvJaN7ejjGh3F3EFsvYdi2cs=";
   var USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
   var USDC_DECIMALS = 7;
   var EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx/";
@@ -53,7 +58,7 @@
     {
       id: "vault2",
       label: "Vault #2 · Will's vault",
-      shortLabel: "Vault #2 · yours",
+      shortLabel: "Vault #2 · Will's",
       address: "CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z",
       addressShort: "CBPN…NC2Z",
       owner: "GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ",
@@ -396,6 +401,130 @@
 
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
+  // --- Live allowlist (per vault, from the chain) ---
+  // The Allowlist section used to be a static block showing the demo
+  // merchant for EVERY vault — a new vault looked like it had "the
+  // previous account's" allowlist (Will, 21 Dec 2026). Now it is read
+  // live with the contract's get_allowlist view (via the signing
+  // module, window.guardedReadAllowlist) and rendered per vault.
+  // Recipient notes (keterangan) live in this browser only, keyed by
+  // vault + recipient — the chain stores addresses, never notes.
+  function shortAddr(addr) { return addr ? addr.slice(0, 4) + "…" + addr.slice(-4) : addr; }
+  function recipientNote(vaultAddress, recipient) {
+    try { return localStorage.getItem("guard-orbit-recipient-note:" + vaultAddress + ":" + recipient) || ""; }
+    catch (e) { return ""; }
+  }
+  function recipientLabel(vaultAddress, recipient) {
+    var note = recipientNote(vaultAddress, recipient);
+    if (note) return note;
+    if (recipient === MERCHANT) return "Merchant";
+    return shortAddr(recipient);
+  }
+  // Name shown in the Pay "Pay to" picker, kept per address so the
+  // signing module can name the recipient in its status lines.
+  var payRecipientNames = {};
+  window.guardedPayRecipient = function () {
+    var sel = $("pay-recipient");
+    return sel && sel.value ? sel.value : null;
+  };
+  window.guardedPayRecipientLabel = function () {
+    var addr = window.guardedPayRecipient();
+    if (!addr) return null;
+    return payRecipientNames[addr] || shortAddr(addr);
+  };
+  function renderAllowlist(vault, recipients) {
+    var list = $("allowlist-list");
+    var sel = $("pay-recipient");
+    payRecipientNames = {};
+    if (!list) return;
+    list.innerHTML = "";
+    if (!recipients || recipients.length === 0) {
+      var empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No recipients yet — add your own below. A new vault starts with an empty allowlist; nothing is carried over from another account.";
+      list.appendChild(empty);
+    } else {
+      recipients.forEach(function (recipient) {
+        var name = recipientLabel(vault.address, recipient);
+        payRecipientNames[recipient] = name;
+        var row = document.createElement("div");
+        row.className = "addr-row";
+        var icon = document.createElement("span");
+        icon.className = "addr-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = "🏪";
+        var body = document.createElement("div");
+        body.className = "addr-body";
+        var nm = document.createElement("span");
+        nm.className = "addr-name";
+        nm.textContent = name;
+        var sh = document.createElement("span");
+        sh.className = "addr-short";
+        sh.textContent = shortAddr(recipient);
+        body.appendChild(nm);
+        body.appendChild(sh);
+        var copyBtn = document.createElement("button");
+        copyBtn.className = "btn-copy";
+        copyBtn.type = "button";
+        copyBtn.textContent = "Copy";
+        copyBtn.setAttribute("data-copy", recipient);
+        copyBtn.addEventListener("click", function () { copyText(recipient, copyBtn); });
+        row.appendChild(icon);
+        row.appendChild(body);
+        row.appendChild(copyBtn);
+        list.appendChild(row);
+      });
+    }
+    // Pay "Pay to" picker: same recipients, same names. Keep the
+    // current choice when it is still listed; otherwise prefer the
+    // merchant when present, else the first recipient.
+    if (sel) {
+      var previous = sel.value;
+      sel.innerHTML = "";
+      (recipients || []).forEach(function (recipient) {
+        var opt = document.createElement("option");
+        opt.value = recipient;
+        opt.textContent = payRecipientNames[recipient] + " — " + shortAddr(recipient);
+        sel.appendChild(opt);
+      });
+      if (previous && (recipients || []).indexOf(previous) !== -1) sel.value = previous;
+      else if ((recipients || []).indexOf(MERCHANT) !== -1) sel.value = MERCHANT;
+      else if (sel.options.length > 0) sel.selectedIndex = 0;
+    }
+    window.dispatchEvent(new CustomEvent("guarded-allowlist-change", { detail: { vaultAddress: vault.address, recipients: recipients || [] } }));
+  }
+  function refreshAllowlist(vault) {
+    vault = vault || selectedVault();
+    var list = $("allowlist-list");
+    var sel = $("pay-recipient");
+    if (!vault) {
+      if (list) list.innerHTML = "";
+      if (sel) sel.innerHTML = "";
+      payRecipientNames = {};
+      return;
+    }
+    if (list) list.innerHTML = '<p class="muted">Loading live allowlist…</p>';
+    if (typeof window.guardedReadAllowlist !== "function") {
+      if (list) list.innerHTML = '<p class="muted">Could not load the live allowlist — the signing module did not load. Check your connection and tap Refresh.</p>';
+      if (sel) sel.innerHTML = "";
+      return;
+    }
+    window.guardedReadAllowlist(vault.address).then(function (recipients) {
+      // The user may have switched vaults while the read was in
+      // flight — only render if this is still the selected vault.
+      var current = selectedVault();
+      if (!current || current.address !== vault.address) return;
+      renderAllowlist(vault, recipients || []);
+    }).catch(function () {
+      var current = selectedVault();
+      if (!current || current.address !== vault.address) return;
+      if (list) list.innerHTML = '<p class="muted">Could not load the live allowlist — check your connection and tap Refresh.</p>';
+      if (sel) sel.innerHTML = "";
+      window.dispatchEvent(new CustomEvent("guarded-allowlist-change", { detail: { vaultAddress: vault.address, recipients: [] } }));
+    });
+  }
+  window.guardedRefreshAllowlist = function () { refreshAllowlist(); };
+
   function renderVault(vault) {
     var phone = document.querySelector(".phone");
     // Empty state: a new account with no vault yet. The page becomes
@@ -416,12 +545,13 @@
       setText("spent-label", "0.00 / — USDC");
       var fill0 = $("spent-fill");
       if (fill0) fill0.style.width = "0%";
-      setText("spent-note", "You don't have a vault yet. Create one below — it takes 5 signatures in Freighter — then fund it with testnet USDC from the checklist.");
+      setText("spent-note", "You don't have a vault yet. Create one below — it takes 4 signatures in Freighter — then fund it with testnet USDC from the checklist.");
       document.querySelectorAll("[data-vault-pick]").forEach(function (btn) {
         btn.classList.remove("active");
       });
       var list0 = $("tx-list");
       if (list0) list0.innerHTML = '<li><span class="muted">No activity yet — create your first vault below.</span></li>';
+      refreshAllowlist(null);
       return;
     }
     if (phone) phone.classList.remove("no-vault");
@@ -446,6 +576,7 @@
     });
     var list = $("tx-list");
     if (list) renderActivity(vault.activity);
+    refreshAllowlist(vault);
   }
 
   function activityItem(tx) {
@@ -565,7 +696,15 @@
         var aUsdc = aUnits === null ? null : Number(aUnits) / 1e7;
         entries.push({ kind: "out", label: aUsdc === null ? "Agent pay — session key" : "Agent pay $" + aUsdc.toFixed(2) + " — session key", sub: fmtTime(op.created_at), amount: aUsdc === null ? "− USDC" : "−" + aUsdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: aUnits, day: (op.created_at || "").slice(0, 10) });
       } else {
-        entries.push({ kind: "in", label: LIVE_FN_LABELS[fn], sub: fmtTime(op.created_at), amount: "—", hash: op.transaction_hash });
+        // add_recipient: "Merchant allowlisted" only when the added
+        // address really is the demo merchant (its ScVal is
+        // precomputed above); any other recipient is labelled
+        // generically — the note lives in the Allowlist section.
+        var addLabel = LIVE_FN_LABELS[fn];
+        if (fn === "add_recipient") {
+          addLabel = (params[2] && params[2].value === MERCHANT_SCVAL_B64) ? "Merchant allowlisted" : "Recipient allowlisted";
+        }
+        entries.push({ kind: "in", label: addLabel, sub: fmtTime(op.created_at), amount: "—", hash: op.transaction_hash });
       }
     });
     return entries;
@@ -643,6 +782,7 @@
       setText("merchant-usdc", "—");
       state.className = "balance-sub";
       state.textContent = "No vault yet — create your first vault below (Create your own vault).";
+      refreshAllowlist(null);
       return;
     }
     state.className = "balance-sub";
@@ -665,6 +805,7 @@
         function (e) { setText("merchant-usdc", "unavailable"); return false; }
       )
     ];
+    refreshAllowlist(vault);
 
     Promise.all(jobs).then(function (results) {
       var ok = results.filter(Boolean).length;

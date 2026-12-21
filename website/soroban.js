@@ -81,6 +81,22 @@ function selectedPayUnits() {
 function selectedPayLabel() {
   return "$" + selectedPayUsdc + " USDC";
 }
+// Who the Pay button pays: the recipient chosen in the Pay "Pay to"
+// picker (app.js, populated from the selected vault's live allowlist).
+// Null when the allowlist is empty or has not loaded yet — pay() fails
+// closed on null. When the signing module runs against an older app.js
+// without the picker, fall back to the demo merchant (old behaviour).
+function selectedRecipient() {
+  if (typeof window.guardedPayRecipient === "function") return window.guardedPayRecipient();
+  return MERCHANT;
+}
+function selectedRecipientLabel() {
+  if (typeof window.guardedPayRecipientLabel === "function") {
+    const l = window.guardedPayRecipientLabel();
+    if (l) return l;
+  }
+  return "the recipient";
+}
 function refreshPayButton() {
   const payBtn = $("pay-btn");
   if (payBtn) payBtn.textContent = "Pay " + selectedPayLabel();
@@ -371,7 +387,7 @@ async function finishConnect(address) {
     return;
   }
   payBtn.disabled = false;
-  setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to the merchant.`, "ok");
+  setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to ${selectedRecipientLabel()}.`, "ok");
 }
 
 async function pay() {
@@ -394,8 +410,14 @@ async function pay() {
       return;
     }
     setStatus("Building the vault pay transaction…");
+    const recipient = selectedRecipient();
+    if (!recipient) {
+      setStatus("This vault has no recipients yet — add one in the Allowlist below first.", "error");
+      payBtn.disabled = false;
+      return;
+    }
     const tx = await buildTx(addr.address, v.address, "pay", [
-      new StellarSdk.Address(MERCHANT).toScVal(),
+      new StellarSdk.Address(recipient).toScVal(),
       StellarSdk.nativeToScVal(selectedPayUnits(), { type: "i128" }),
     ]);
     setStatus("Simulating (the guard + policy are checked before anything is signed)…");
@@ -409,7 +431,7 @@ async function pay() {
     const hash = await signAndSubmit(readyTx, addr.address, "Pay");
     setStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
-    setStatus("Paid " + selectedPayLabel() + " to the merchant. Vault balance updated above — tap Refresh if it still shows the old number.", "ok");
+    setStatus("Paid " + selectedPayLabel() + " to " + selectedRecipientLabel() + ". Vault balance updated above — tap Refresh if it still shows the old number.", "ok");
     setResult(
       `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`
     );
@@ -618,6 +640,19 @@ async function tryReadState(vault) {
   const feeds = await tryProbeFeeds(source);
   return { config, guard, spent, balance, agent, agentSpent, feeds };
 }
+
+// Read a vault's allowlist live (the contract's get_allowlist view).
+// Used by app.js to render the Allowlist section per vault — never a
+// hard-coded list. Returns an array of Stellar addresses (strings).
+window.guardedReadAllowlist = async function (vaultAddress) {
+  const v = vaults().find((x) => x.address === vaultAddress) || selectedVault();
+  const source = v ? v.owner : vaultAddress;
+  const tx = await buildTx(source, vaultAddress, "get_allowlist", []);
+  const sim = await server.simulateTransaction(tx);
+  if (sim.error) throw new Error("get_allowlist read failed: " + sim.error);
+  const list = StellarSdk.scValToNative(sim.result.retval);
+  return Array.isArray(list) ? list : [];
+};
 
 function tryGuardSummary(state) {
   const now = Math.floor(Date.now() / 1000);
@@ -854,6 +889,127 @@ async function initializeVault() {
   }
 }
 
+// Add a recipient to the selected vault's allowlist (owner only).
+// The owner types the address and a note (keterangan) in the Allowlist
+// section; the call is simulated first, then signed in Freighter.
+// The note is kept in this browser only (app.js reads it by vault +
+// recipient when rendering the allowlist) — the chain stores the
+// address, never the note. A new vault starts with an EMPTY allowlist:
+// nothing is added for the user, and nothing is carried over from
+// another vault (Will, 21 Dec 2026).
+async function addRecipient(e) {
+  if (e) e.preventDefault();
+  const btn = $("add-recipient-btn");
+  const statusEl = $("add-recipient-status");
+  const setAddStatus = (text, kind) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = "pay-status" + (kind ? " " + kind : "");
+  };
+  const v = selectedVault();
+  if (!v) {
+    setAddStatus("No vault selected — create your first vault below first.", "error");
+    return;
+  }
+  const address = ($("add-recipient-address").value || "").trim();
+  const note = ($("add-recipient-note").value || "").trim();
+  if (!address) {
+    setAddStatus("Isi alamat penerimanya dulu.", "error");
+    return;
+  }
+  if (!note) {
+    setAddStatus("Isi keterangannya dulu — setiap penerima perlu keterangan.", "error");
+    return;
+  }
+  let valid = false;
+  try {
+    valid =
+      StellarSdk.StrKey.isValidEd25519PublicKey(address) ||
+      StellarSdk.StrKey.isValidContract(address);
+  } catch (err) {
+    valid = false;
+  }
+  if (!valid) {
+    setAddStatus("Alamat itu bukan alamat Stellar yang valid (harus diawali G… atau C…).", "error");
+    return;
+  }
+  btn.disabled = true;
+  setAddStatus("");
+  try {
+    const addr = await getAddress();
+    if (addr.error || !addr.address || addr.address !== v.owner) {
+      setAddStatus(
+        "Adding a recipient needs the vault owner's Freighter account — connect as the owner first (Connect Freighter in the Pay section).",
+        "error"
+      );
+      return;
+    }
+    try {
+      await requireTestnet();
+    } catch (err) {
+      setAddStatus(err.message, "error");
+      return;
+    }
+    setAddStatus("Building the add-recipient transaction…");
+    const tx = await buildTx(addr.address, v.address, "add_recipient", [
+      new StellarSdk.Address(address).toScVal(),
+    ]);
+    setAddStatus("Simulating (the call is checked before anything is signed)…");
+    const sim = await simulateOrThrow(tx, "add_recipient");
+    const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
+    setAddStatus("Approve the transaction in Freighter…");
+    const hash = await signAndSubmit(readyTx, addr.address, "add_recipient");
+    setAddStatus("Submitted — waiting for confirmation…");
+    const confirmed = await waitForTx(hash);
+    try {
+      localStorage.setItem("guard-orbit-recipient-note:" + v.address + ":" + address, note);
+    } catch (err) {
+      // The recipient is on-chain either way; only the note is lost.
+    }
+    setAddStatus(
+      `Recipient added — ${note} (${short(address)}), ledger ${confirmed.ledger}. The allowlist above is re-read live.`,
+      "ok"
+    );
+    const addrInput = $("add-recipient-address");
+    const noteInput = $("add-recipient-note");
+    if (addrInput) addrInput.value = "";
+    if (noteInput) noteInput.value = "";
+    if (window.guardedRefresh) window.guardedRefresh();
+    if (window.guardedRefreshAllowlist) window.guardedRefreshAllowlist();
+    if (window.guardedRefreshActivity) window.guardedRefreshActivity();
+    // The vault now has a recipient: revive the Pay button for the owner.
+    if (connectedAsOwner) {
+      const payBtn = $("pay-btn");
+      if (payBtn) payBtn.disabled = false;
+    }
+  } catch (err) {
+    setAddStatus("Add recipient failed: " + (err && err.message ? err.message : err), "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Whether the selected vault's allowlist was empty the last time it
+// rendered (null = not rendered yet). The listener below only acts on
+// a CHANGE, so a re-render never overwrites the Pay status line.
+let lastAllowlistEmpty = null;
+function onAllowlistChange(ev) {
+  const recipients = (ev.detail && ev.detail.recipients) || [];
+  const empty = recipients.length === 0;
+  if (lastAllowlistEmpty === empty) return;
+  lastAllowlistEmpty = empty;
+  if (!connectedAsOwner) return;
+  const payBtn = $("pay-btn");
+  if (!payBtn) return;
+  if (empty) {
+    payBtn.disabled = true;
+    setStatus("This vault has no recipients yet — add one in the Allowlist below first.", "error");
+  } else {
+    payBtn.disabled = false;
+    setStatus("Ready to pay " + selectedPayLabel() + " to " + selectedRecipientLabel() + ".", "ok");
+  }
+}
+
 function resetPayState() {
   const connectBtn = $("connect-btn");
   const payBtn = $("pay-btn");
@@ -868,6 +1024,7 @@ function resetPayState() {
     initBtn.disabled = true;
   }
   connectedAsOwner = false;
+  lastAllowlistEmpty = null;
   setOwnerNote();
   setResult("");
   setStatus(selectedVault() ? "Connect Freighter to try a live testnet pay." : "No vault yet — create your first vault below (Create your own vault).");
@@ -886,6 +1043,9 @@ function init() {
   connectBtn.addEventListener("click", connect);
   payBtn.addEventListener("click", pay);
   if (initBtn) initBtn.addEventListener("click", initializeVault);
+  const addForm = $("add-recipient-form");
+  if (addForm) addForm.addEventListener("submit", addRecipient);
+  window.addEventListener("guarded-allowlist-change", onAllowlistChange);
   document.querySelectorAll("[data-pay-amount]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-pay-amount]").forEach((b) => b.classList.remove("active"));
@@ -897,7 +1057,7 @@ function init() {
       // this fix) and clear the stale success message from the last pay.
       if (connectedAsOwner) {
         payBtn.disabled = false;
-        setStatus("Ready to pay " + selectedPayLabel() + " to the merchant.", "ok");
+        setStatus("Ready to pay " + selectedPayLabel() + " to " + selectedRecipientLabel() + ".", "ok");
       }
     });
   });

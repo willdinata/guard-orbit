@@ -1,0 +1,132 @@
+// Offline harness for website/app.js: per-account vault selection +
+// live allowlist rendering (Will 21 Dec 2026: a new vault starts with
+// an EMPTY allowlist; the section reads the chain, never a hard-coded
+// merchant). No network: guardedReadAllowlist is stubbed per case.
+// Run from the repo root: node scripts/test-app-allowlist.cjs
+const fs = require("fs");
+const vm = require("vm");
+const path = require("path");
+const ROOT = path.join(__dirname, "..");
+
+const MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
+const OTHER = "G" + "B".repeat(55);
+const MY_ADDR = "C" + "A".repeat(55);
+const MY_OWNER = "G" + "B".repeat(55);
+
+function makeEl(id, tag) {
+  const el = {
+    id, tagName: (tag || id || "div").toUpperCase(), textContent: "", _html: "",
+    className: "", hidden: false, disabled: false, value: "", style: {},
+    children: [], options: [], selectedIndex: -1, _handlers: {},
+    appendChild(c) { this.children.push(c); if (this.tagName === "SELECT") this.options.push(c); return c; },
+    addEventListener(ev, fn) { (this._handlers[ev] = this._handlers[ev] || []).push(fn); },
+    setAttribute() {}, getAttribute: () => null,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  };
+  Object.defineProperty(el, "innerHTML", {
+    get() { return el._html; },
+    set(v) { el._html = v; el.children = []; el.options = []; el.value = ""; el._selIdx = -1; },
+  });
+  Object.defineProperty(el, "selectedIndex", {
+    get() { return el._selIdx; },
+    set(i) { el._selIdx = i; if (el.options[i]) el.value = el.options[i].value; },
+  });
+  el._selIdx = -1;
+  return el;
+}
+const elements = {};
+const phoneEl = makeEl("phone");
+function el(id) {
+  if (!elements[id]) elements[id] = makeEl(id, id === "pay-recipient" ? "select" : undefined);
+  return elements[id];
+}
+function store() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
+const localStorage = store();
+const sessionStorage = store();
+let allowlistStub = async () => [];
+const sandbox = {
+  console,
+  CustomEvent: globalThis.CustomEvent,
+  localStorage, sessionStorage,
+  document: {
+    readyState: "complete",
+    getElementById: (id) => el(id),
+    querySelector: (s) => (s === ".phone" ? phoneEl : null),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (tag) => makeEl(tag),
+    body: makeEl("body"),
+  },
+  fetch: async () => ({ ok: true, json: async () => ({ _embedded: { records: [] } }) }),
+  setTimeout, clearTimeout,
+  AbortController: globalThis.AbortController,
+  AbortSignal: globalThis.AbortSignal,
+};
+sandbox.window = sandbox;
+sandbox.window.guardedReadAllowlist = (addr) => allowlistStub(addr);
+sandbox.window.dispatchEvent = () => {};
+sandbox.window.addEventListener = () => {};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(ROOT, "website", "app.js"), "utf8"), sandbox);
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+function texts(node) {
+  let out = [];
+  if (node.textContent) out.push(node.textContent);
+  if (node._html) out.push(node._html);
+  for (const c of node.children || []) out = out.concat(texts(c));
+  return out.join(" ");
+}
+let failures = 0;
+function check(name, ok, extra) {
+  console.log((ok ? "PASS" : "FAIL") + "  " + name + (extra ? " — " + extra : ""));
+  if (!ok) failures++;
+}
+
+(async () => {
+  // CASE A: test3, no vault -> empty state.
+  sessionStorage.setItem("guard-orbit-session", "test3");
+  sandbox.window.guardedApplyAccount();
+  await tick();
+  check("test3 no vault: label 'No vault yet'", el("vault-label").textContent === "No vault yet · USDC", el("vault-label").textContent);
+  check("test3 no vault: balance 0.00", el("vault-balance").textContent === "0.00 USDC", el("vault-balance").textContent);
+  check("test3 no vault: selected null", sandbox.window.guardedSelectedVaultId === null);
+
+  // CASE B: demo account test -> Vault #2, allowlist [merchant].
+  allowlistStub = async () => [MERCHANT];
+  sessionStorage.setItem("guard-orbit-session", "test");
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  check("test: Vault #2 selected", sandbox.window.guardedSelectedVaultId === "vault2");
+  check("test: allowlist shows Merchant", texts(el("allowlist-list")).includes("Merchant"));
+  check("test: pay select defaults to merchant", el("pay-recipient").value === MERCHANT, el("pay-recipient").value);
+  check("test: guardedPayRecipient() is merchant", sandbox.window.guardedPayRecipient() === MERCHANT);
+
+  // CASE C: test3 + own vault, allowlist [merchant, other w/ note].
+  localStorage.setItem("guard-orbit-my-vault:test3", JSON.stringify({
+    address: MY_ADDR, owner: MY_OWNER, createdLedger: 6367138, createdHash: "00",
+    wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "",
+  }));
+  localStorage.setItem("guard-orbit-recipient-note:" + MY_ADDR + ":" + OTHER, "Langganan");
+  allowlistStub = async () => [MERCHANT, OTHER];
+  sessionStorage.setItem("guard-orbit-session", "test3");
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  check("test3+myvault: My vault selected", sandbox.window.guardedSelectedVaultId === "myvault");
+  const t = texts(el("allowlist-list"));
+  check("test3+myvault: allowlist shows Merchant + Langganan note", t.includes("Merchant") && t.includes("Langganan"), t.slice(0, 120));
+  check("test3+myvault: pay select has 2 options", el("pay-recipient").options.length === 2, String(el("pay-recipient").options.length));
+  check("test3+myvault: pay select prefers merchant", el("pay-recipient").value === MERCHANT);
+  check("test3+myvault: label for other is the note", sandbox.window.guardedPayRecipientLabel() === "Merchant");
+
+  // CASE D: empty allowlist -> empty message, no pay recipient.
+  allowlistStub = async () => [];
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  check("empty allowlist: empty message shown", texts(el("allowlist-list")).includes("No recipients yet"));
+  check("empty allowlist: pay select empty", el("pay-recipient").options.length === 0);
+  check("empty allowlist: guardedPayRecipient() null", sandbox.window.guardedPayRecipient() === null);
+
+  if (failures > 0) { console.log(failures + " check(s) FAILED"); process.exit(1); }
+  console.log("all app allowlist checks passed");
+})();

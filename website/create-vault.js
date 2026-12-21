@@ -7,7 +7,7 @@
  *   redeployed, no existing default is changed, no contract code is
  *   changed. A visitor deploys a FRESH vault contract and becomes its
  *   owner — the same guarded-wallet 0.6.0 wasm the demo vaults run.
- * - Five signatures, each simulated first (nothing is signed or
+ * - Four signatures, each simulated first (nothing is signed or
  *   submitted until its simulation passes):
  *     1. uploadContractWasm — the wasm bytes are fetched from this site
  *        (website/guarded_wallet.wasm, the tracked build) and checked
@@ -20,7 +20,10 @@
  *     4. set_guard — Reflector + RedStone. The contract installs its
  *        defaults (Reflector staleness 3600 s, RedStone 43200 s,
  *        deviation 200 bps, band $0.95–$1.05) — same as Vault #2.
- *     5. add_recipient — the merchant allowlist entry.
+ *   The allowlist is deliberately NOT set here: a new vault starts
+ *   EMPTY, and the owner adds their own recipients (with a note each)
+ *   in the Allowlist section (Will, 21 Dec 2026) — nothing is added
+ *   for the user, and nothing is carried over from another vault.
  *   The visitor pays the testnet fees from their own Freighter account;
  *   each step shows its real tx hash or its real error.
  * - Testnet ONLY, fail-closed: Freighter must provably report Stellar
@@ -404,7 +407,7 @@ async function refreshFunds() {
       if (createBtn) createBtn.disabled = true;
       return;
     }
-    cvSetStatus("Ready — you have enough testnet XLM for the deploy. Creating your vault takes 5 signatures (upload, create, init, guard, allowlist).", "ok");
+    cvSetStatus("Ready — you have enough testnet XLM for the deploy. Creating your vault takes 4 signatures (upload, create, init, guard).", "ok");
     if (createBtn) createBtn.disabled = false;
   } catch (err) {
     if (balEl) balEl.textContent = "Could not read your testnet XLM balance.";
@@ -548,11 +551,12 @@ async function createVault() {
     hashes.push({ label: "create vault", hash: createHash, ledger: createConfirmed.ledger });
     setStep(2, "done", vaultAddress.slice(0, 8) + "…" + vaultAddress.slice(-4) + " · ledger " + createConfirmed.ledger);
 
-    // Steps 3–5 — the existing setup flow, same arguments as the
+    // Steps 3–4 — the existing setup flow, same arguments as the
     // Vault #2 setup: init (owner, USDC, caps 5 / 20, 1-year expiry),
     // set_guard (Reflector + RedStone; the contract installs its
-    // defaults: 3600 / 43200 s, 200 bps, band $0.95–$1.05),
-    // add_recipient (merchant).
+    // defaults: 3600 / 43200 s, 200 bps, band $0.95–$1.05).
+    // NO add_recipient step: a new vault's allowlist starts empty and
+    // the owner adds their own recipients (Will, 21 Dec 2026).
     const setupSteps = [
       {
         label: "init (owner, caps 5 / 20 USDC, 1-year expiry)",
@@ -572,11 +576,6 @@ async function createVault() {
           new StellarSdk.Address(REFLECTOR_EXT).toScVal(),
           new StellarSdk.Address(REDSTONE_ADAPTER).toScVal(),
         ],
-      },
-      {
-        label: "add_recipient (merchant)",
-        fn: "add_recipient",
-        args: [new StellarSdk.Address(MERCHANT).toScVal()],
       },
     ];
     for (let i = 0; i < setupSteps.length; i++) {
@@ -612,7 +611,7 @@ async function createVault() {
     saveStoredVault(stored);
     registerMyVault(stored);
     cvSetStatus(
-      "Your vault is live — guard configured, merchant allowlisted. It holds 0 USDC until you fund it (see “Get testnet funds” below), so pays block on balance until then.",
+      "Your vault is live — guard configured. The allowlist starts empty: add your own recipients in the Allowlist section above, each with a note. The vault holds 0 USDC until you fund it (see “Get testnet funds” below), so pays block on balance until then.",
       "ok"
     );
     cvSetResult(

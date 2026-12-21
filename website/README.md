@@ -125,7 +125,7 @@ deployer key, no asking Will. Connect Freighter (testnet, fail-closed
 network check, same as Pay), and the page reads the visitor's testnet
 XLM live from Horizon: under ~1 XLM it shows the friendbot link
 prefilled with their address instead of a button that would fail.
-“Create my vault” then runs 5 signatures, each simulated first:
+“Create my vault” then runs 4 signatures, each simulated first:
 
 1. `uploadContractWasm` — the wasm is fetched from this site
    (`website/guarded_wallet.wasm`, the tracked 0.6.0 build) and checked
@@ -136,7 +136,14 @@ prefilled with their address instead of a button that would fail.
    1-year expiry.
 4. `set_guard` — Reflector + RedStone; the contract installs its
    defaults (3600 / 43200 s, 200 bps, band $0.95–$1.05).
-5. `add_recipient` — the merchant allowlist entry.
+
+The allowlist is deliberately NOT set here: a new vault starts empty,
+and the owner adds their own recipients in the Allowlist section, each
+with a note (keterangan) kept in the browser — nothing is added for the
+user, and nothing is carried over from another vault (Will, 21 Dec 2026).
+The Allowlist section shows the selected vault's real allowlist, read
+live with the contract's `get_allowlist` view, and the Pay section pays
+the recipient chosen in its "Pay to" picker.
 
 The new vault is saved in the browser (localStorage) as “My vault” and
 added to the vault picker, so the balance card, Pay, Try the guard and
@@ -155,16 +162,22 @@ sending USDC to the new vault address to fund it.
 
 Verified: `stellar contract build` clean; both bundles rebuild clean
 (no esm.sh); the page serves 200 locally with all sections; the
-upload/create/init/guard/allowlist transactions build and XDR
+upload/create/init/guard transactions build and XDR
 round-trip in Node (16 checks) and the balance-key derivation matches
-Vault #2's stored key; `scripts/test-create-vault.mjs` (35 checks:
+Vault #2's stored key; `scripts/test-create-vault.mjs` (52 checks:
 bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
-ids, faucet links) passes. NOT verified yet: the live RPC simulation
-and the Freighter handshake — the VM's egress proxy denies POST to
+ids, faucet links, 4-step list, no auto-allowlist step, live allowlist
+wiring, add-recipient form) passes, and
+`scripts/test-app-allowlist.cjs` (15 checks: per-account empty state,
+live allowlist rendering, recipient notes, pay picker) passes. The
+first real vault creation is proven live — Will created his own vault
+from his phone on 21 Dec 2026 (~20:22 WIB, ledger 6367138). NOT
+verified yet: adding a recipient from the phone (the new
+add-recipient flow) — the VM's egress proxy denies POST to
 `soroban-testnet.stellar.org` in this session, and no Freighter
-extension exists there. The first real vault creation (by Will, on
-his phone) is the end-to-end proof; until then the draft says so
-plainly instead of claiming it.
+extension exists there. The first real add (by Will, on his phone) is
+the end-to-end proof; until then the draft says so plainly instead of
+claiming it.
 
 ## Deploy on Vercel (free tier)
 

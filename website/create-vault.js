@@ -98,6 +98,7 @@ const MIN_XLM = 1; // deploy + setup needs well under 1 XLM in fees; the
 // floor leaves a comfortable margin and keeps an unfunded account from
 // starting a flow that would fail halfway through.
 const STORAGE_KEY = "guard-orbit-my-vault";
+const LIST_STORAGE_KEY = "guard-orbit-my-vaults";
 const MY_VAULT_ID = "myvault";
 
 // Per-account storage: the remembered vault lives under a key that
@@ -112,6 +113,17 @@ function storageKey() {
     if (user) return STORAGE_KEY + ":" + user;
   } catch (err) { /* fall through to the legacy key */ }
   return STORAGE_KEY;
+}
+
+// The list of every vault this account created in this browser, newest
+// first — creating a second vault must never hide the first (and its
+// allowlist). Same per-account keying as storageKey().
+function storageListKey() {
+  try {
+    const user = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("guard-orbit-session") : null;
+    if (user) return LIST_STORAGE_KEY + ":" + user;
+  } catch (err) { /* fall through to the legacy key */ }
+  return LIST_STORAGE_KEY;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -274,6 +286,26 @@ function contractScValB64(contractAddress) {
   return new StellarSdk.Address(contractAddress).toScVal().toXDR("base64");
 }
 
+function loadStoredVaults() {
+  // The list first; the old single entry counts as a one-vault list
+  // for vaults saved before the list existed.
+  const keys = [storageListKey(), LIST_STORAGE_KEY];
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) continue;
+      const out = arr.filter((v) => v && typeof v.address === "string" && v.address.startsWith("C") && typeof v.owner === "string" && v.owner.startsWith("G"));
+      if (out.length) return out;
+    } catch (err) {
+      continue;
+    }
+  }
+  const single = loadStoredVault();
+  return single ? [single] : [];
+}
+
 function loadStoredVault() {
   // Per-account key first, legacy un-keyed entry as a read fallback
   // for vaults saved before per-account storage.
@@ -295,6 +327,11 @@ function loadStoredVault() {
 
 function saveStoredVault(v) {
   try {
+    // Newest first, deduped by address; the legacy single entry keeps
+    // pointing at the latest vault for older code paths.
+    const list = loadStoredVaults().filter((x) => x.address !== v.address);
+    list.unshift(v);
+    localStorage.setItem(storageListKey(), JSON.stringify(list));
     localStorage.setItem(storageKey(), JSON.stringify(v));
   } catch (err) {
     // Storage failing must not fail the vault itself — the contract is
@@ -309,11 +346,13 @@ function saveStoredVault(v) {
   }
 }
 
-function vaultObject(v) {
+function vaultObject(v, id, label) {
+  id = id || MY_VAULT_ID;
+  label = label || "My vault · yours";
   return {
-    id: MY_VAULT_ID,
-    label: "My vault · yours",
-    shortLabel: "My vault",
+    id: id,
+    label: label,
+    shortLabel: id === MY_VAULT_ID ? "My vault" : label,
     address: v.address,
     addressShort: short(v.address),
     owner: v.owner,
@@ -335,33 +374,53 @@ function vaultObject(v) {
   };
 }
 
-// Register the stored/created vault in the shared vault list and the
-// picker, so the balance card, Pay, Try the guard and Activity all
-// follow it exactly like the built-in vaults.
-function registerMyVault(v) {
-  myVault = v;
-  const list = window.GUARDED_VAULTS || [];
-  if (!list.find((x) => x.id === MY_VAULT_ID)) list.push(vaultObject(v));
-  window.GUARDED_VAULTS = list;
-  const group = $("cv-picker-group");
-  if (group && !$("pick-myvault")) {
-    const btn = document.createElement("button");
-    btn.className = "vault-pick-btn";
-    btn.id = "pick-myvault";
-    btn.type = "button";
-    btn.setAttribute("data-vault-pick", MY_VAULT_ID);
-    btn.textContent = "My vault";
-    btn.addEventListener("click", function () {
-      if (window.guardedSelectVault) window.guardedSelectVault(MY_VAULT_ID);
-    });
-    group.appendChild(btn);
+// Rebuild the picker entries for every vault this account created in
+// this browser, straight from storage — the newest is "myvault", older
+// ones are "myvault-1", "myvault-2", ... — so creating a second vault
+// never hides the first (and its allowlist). Safe to call on load and
+// after a create: stale entries and chips are dropped first, then the
+// whole list is re-added from storage.
+function syncMyVaultEntries() {
+  const list = loadStoredVaults();
+  const vaults = window.GUARDED_VAULTS || [];
+  for (let i = vaults.length - 1; i >= 0; i--) {
+    if (vaults[i].id === MY_VAULT_ID || vaults[i].id.indexOf(MY_VAULT_ID + "-") === 0) vaults.splice(i, 1);
   }
+  window.GUARDED_VAULTS = vaults;
+  const group = $("cv-picker-group");
+  if (group && typeof group.querySelectorAll === "function") {
+    const stale = group.querySelectorAll("[data-vault-pick]");
+    for (const btn of stale) {
+      const id = btn.getAttribute ? btn.getAttribute("data-vault-pick") : null;
+      if ((id === MY_VAULT_ID || (id && id.indexOf(MY_VAULT_ID + "-") === 0)) && typeof group.removeChild === "function") group.removeChild(btn);
+    }
+  }
+  list.forEach(function (v, idx) {
+    const id = idx === 0 ? MY_VAULT_ID : MY_VAULT_ID + "-" + idx;
+    const label = idx === 0 ? "My vault · yours" : "My vault · " + short(v.address);
+    vaults.push(vaultObject(v, id, label));
+    if (group && typeof group.appendChild === "function") {
+      const btn = document.createElement("button");
+      btn.className = "vault-pick-btn";
+      btn.id = "pick-" + id;
+      btn.type = "button";
+      btn.setAttribute("data-vault-pick", id);
+      btn.textContent = idx === 0 ? "My vault" : label;
+      btn.addEventListener("click", function () {
+        if (window.guardedSelectVault) window.guardedSelectVault(id);
+      });
+      group.appendChild(btn);
+    }
+  });
+  myVault = list[0] || null;
   const note = $("cv-mine");
-  if (note) {
+  if (note && list.length) {
+    const v = list[0];
     note.innerHTML =
       "Your vault: <a href=\"" + EXPLORER_CONTRACT + v.address + "\" target=\"_blank\" rel=\"noopener\">" +
       v.address.slice(0, 8) + "…" + v.address.slice(-4) + " ↗</a> · owner " + short(v.owner) +
-      ". It is saved in this browser — pick “My vault” above to pay from it.";
+      ". It is saved in this browser — pick “My vault” above to pay from it." +
+      (list.length > 1 ? "<br>You have " + list.length + " vaults in this browser — pick any of them above; each keeps its own allowlist." : "");
   }
 }
 
@@ -450,9 +509,12 @@ async function finishConnect(address) {
   connectedAddress = address;
   connectBtn.textContent = "Connected: " + short(address);
   connectBtn.disabled = true;
-  if (myVault && myVault.owner !== address) {
+  // Warn only when NO remembered vault belongs to this address — any
+  // of the account's vaults counts, not just the newest.
+  const ownsRememberedVault = loadStoredVaults().some((v) => v.owner === address);
+  if (myVault && !ownsRememberedVault) {
     cvSetStatus(
-      `Connected as ${short(address)} on Stellar Testnet (Freighter: ${netLabel}). This browser already remembers a vault owned by ${short(myVault.owner)} — switch Freighter to that account to use it, or create a new one (it will replace the remembered vault).`,
+      `Connected as ${short(address)} on Stellar Testnet (Freighter: ${netLabel}). This browser already remembers a vault owned by ${short(myVault.owner)} — switch Freighter to that account to use it, or create a new one (it will be added alongside the remembered vault, not replace it).`,
       "error"
     );
   } else {
@@ -609,7 +671,7 @@ async function createVault() {
       contractScValB64: contractScValB64(vaultAddress),
     };
     saveStoredVault(stored);
-    registerMyVault(stored);
+    syncMyVaultEntries();
     cvSetStatus(
       "Your vault is live — guard configured. The allowlist starts empty: add your own recipients in the Allowlist section above, each with a note. The vault holds 0 USDC until you fund it (see “Get testnet funds” below), so pays block on balance until then.",
       "ok"
@@ -635,8 +697,7 @@ function init() {
   const connectBtn = $("cv-connect-btn");
   const createBtn = $("cv-create-btn");
   if (!connectBtn || !createBtn) return;
-  const stored = loadStoredVault();
-  if (stored) registerMyVault(stored);
+  syncMyVaultEntries();
   connectBtn.addEventListener("click", connect);
   createBtn.addEventListener("click", createVault);
   resetSteps();

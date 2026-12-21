@@ -246,15 +246,44 @@
     }
     return null;
   }
+  // Every vault this account created in this browser, newest first.
+  // The list key wins; the old single entry counts as a one-vault list
+  // for vaults saved before the list existed.
+  function loadStoredMyVaults() {
+    var user = currentUser();
+    var listKeys = [];
+    if (user) listKeys.push("guard-orbit-my-vaults:" + user);
+    listKeys.push("guard-orbit-my-vaults"); // legacy, pre-per-user list
+    for (var i = 0; i < listKeys.length; i++) {
+      try {
+        var raw = storageGet(listKeys[i]);
+        if (!raw) continue;
+        var arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) continue;
+        var out = [];
+        arr.forEach(function (v) {
+          if (!v || typeof v.address !== "string" || !v.address.startsWith("C")) return;
+          if (typeof v.owner !== "string" || !v.owner.startsWith("G")) return;
+          if (typeof v.balanceKeyB64 !== "string" || typeof v.contractScValB64 !== "string") return;
+          out.push(v);
+        });
+        if (out.length) return out;
+      } catch (e) { /* try the next key */ }
+    }
+    var single = loadStoredMyVault();
+    return single ? [single] : [];
+  }
   // Same entry shape as create-vault.js vaultObject(), built from the
   // stored fields (including the stored ledger keys) so no SDK is
   // needed here. The id "myvault" is what create-vault.js uses for its
   // dedupe check, so the vault is never registered twice.
-  function myVaultEntry(v) {
+  function myVaultEntry(v, id, label) {
+    id = id || "myvault";
+    label = label || "My vault · yours";
     return {
-      id: "myvault",
-      label: "My vault · yours",
-      shortLabel: "My vault",
+      id: id,
+      label: label,
+      shortLabel: id === "myvault" ? "My vault" : label,
       address: v.address,
       addressShort: v.address.slice(0, 4) + "…" + v.address.slice(-4),
       owner: v.owner,
@@ -311,12 +340,14 @@
       "and switch it to Stellar Testnet.";
   }
   window.guardedApplyAccount = function () {
-    var stored = loadStoredMyVault();
-    if (stored && !VAULTS.some(function (v) { return v.id === "myvault"; })) {
-      VAULTS.push(myVaultEntry(stored));
-    }
+    var storedList = loadStoredMyVaults();
+    storedList.forEach(function (v, idx) {
+      var id = idx === 0 ? "myvault" : "myvault-" + idx;
+      var label = idx === 0 ? "My vault · yours" : "My vault · " + v.address.slice(0, 4) + "…" + v.address.slice(-4);
+      if (!VAULTS.some(function (x) { return x.id === id; })) VAULTS.push(myVaultEntry(v, id, label));
+    });
     var user = currentUser();
-    if (stored) {
+    if (storedList.length) {
       window.guardedSelectedVaultId = "myvault";
     } else if (user === "test") {
       window.guardedSelectedVaultId = "vault2";
@@ -331,7 +362,8 @@
   window.guardedSelectVault = function (id) {
     // A real user can never switch onto a demo vault, even by tapping
     // a stale chip — the demo vaults belong to the demo account only.
-    if (currentUser() !== "test" && id !== "myvault") return;
+    // Their own vaults (myvault, myvault-1, ...) are always allowed.
+    if (currentUser() !== "test" && id !== "myvault" && id.indexOf("myvault-") !== 0) return;
     var found = null;
     VAULTS.forEach(function (v) { if (v.id === id) found = v; });
     if (!found) return;

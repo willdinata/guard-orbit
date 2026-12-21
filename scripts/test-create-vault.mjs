@@ -41,6 +41,7 @@ function check(name, ok, extra) {
 // --- DOM stubs (installed BEFORE importing the bundle) ---
 function makeEl(id) {
   const handlers = {};
+  const children = [];
   return {
     id,
     textContent: "",
@@ -49,7 +50,11 @@ function makeEl(id) {
     hidden: false,
     disabled: false,
     style: {},
+    children,
     _handlers: handlers,
+    appendChild: (c) => { children.push(c); return c; },
+    removeChild: (c) => { const i = children.indexOf(c); if (i >= 0) children.splice(i, 1); },
+    querySelectorAll: () => [],
     addEventListener: (ev, fn) => {
       (handlers[ev] = handlers[ev] || []).push(fn);
     },
@@ -129,12 +134,17 @@ check("create button says 4 signatures, not 5", html.includes("Create my vault (
 check("allowlist section has no hard-coded merchant row", !html.includes('class="addr-name">Merchant<'));
 check("allowlist form asks for a keterangan (note)", html.includes("Keterangan (description)"));
 check("create-vault source has no add_recipient setup step", !source.includes('fn: "add_recipient"'));
+check("create-vault source keeps every created vault in a per-account list", /guard-orbit-my-vaults/.test(source) && /function loadStoredVaults/.test(source) && /function syncMyVaultEntries/.test(source));
+check("create-vault source rebuilds my-vault entries from storage, newest first", /syncMyVaultEntries/.test(source) && /MY_VAULT_ID \+ "-" \+ idx/.test(source));
+check("create-vault source no longer says a new vault replaces the remembered one", !/it will replace the remembered vault/.test(source));
 check("index.html loads create-vault.bundle.js (versioned ?v= so phones never run a cached copy)", html.includes('src="create-vault.bundle.js?v='));
 check("index.html links the Circle faucet", html.includes("https://faucet.circle.com/"));
 check("index.html links the friendbot", html.includes("https://friendbot.stellar.org/"));
 check("index.html notes the USDC trustline + issuer", html.includes("GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"));
 
 const appJs = readFileSync(join(ROOT, "website", "app.js"), "utf8");
+check("app.js loads all stored vaults, newest first", /function loadStoredMyVaults/.test(appJs));
+check("app.js lets a real user switch between their own vaults", /id\.indexOf\("myvault-"\) !== 0/.test(appJs));
 check("app.js reads a missing SAC balance entry as 0.00 USDC", /if \(!entries \|\| entries\.length === 0\) return formatUsdc\(0n\)/.test(appJs));
 check("app.js renders the allowlist live (no static merchant)", /renderAllowlist/.test(appJs) && /guardedReadAllowlist/.test(appJs));
 check("app.js keeps recipient notes per vault + recipient", /guard-orbit-recipient-note:/.test(appJs));

@@ -47,6 +47,7 @@ let allowlistStub = async () => [];
 const sandbox = {
   console,
   CustomEvent: globalThis.CustomEvent,
+  Event: globalThis.Event,
   localStorage, sessionStorage,
   document: {
     readyState: "complete",
@@ -91,6 +92,32 @@ function check(name, ok, extra) {
   check("test3 no vault: label 'No vault yet'", el("vault-label").textContent === "No vault yet · USDC", el("vault-label").textContent);
   check("test3 no vault: balance 0.00", el("vault-balance").textContent === "0.00 USDC", el("vault-balance").textContent);
   check("test3 no vault: selected null", sandbox.window.guardedSelectedVaultId === null);
+
+  // CASE F: test3 + two vaults in the list (newest first) -> both kept.
+  // Will 21 Dec 2026: creating a second vault hid the first (and its
+  // allowlist) because only the newest was remembered. Newest is MY_ADDR
+  // here so the later cases (which seed the single key for MY_ADDR) keep
+  // working after this case removes the list key.
+  const MY_ADDR2 = "C" + "D".repeat(55);
+  localStorage.setItem("guard-orbit-my-vaults:test3", JSON.stringify([
+    { address: MY_ADDR, owner: MY_OWNER, createdLedger: 6367138, createdHash: "00", wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "" },
+    { address: MY_ADDR2, owner: MY_OWNER, createdLedger: 6367200, createdHash: "00", wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "" },
+  ]));
+  allowlistStub = async (addr) => (addr === MY_ADDR2 ? [OTHER] : []);
+  sessionStorage.setItem("guard-orbit-session", "test3");
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  const vaultsF = sandbox.window.GUARDED_VAULTS;
+  check("test3+2 vaults: newest is myvault", vaultsF.some((v) => v.id === "myvault" && v.address === MY_ADDR));
+  check("test3+2 vaults: older kept as myvault-1", vaultsF.some((v) => v.id === "myvault-1" && v.address === MY_ADDR2));
+  check("test3+2 vaults: newest selected", sandbox.window.guardedSelectedVaultId === "myvault");
+  sandbox.window.guardedSelectVault("myvault-1");
+  await tick(); await tick();
+  check("test3+2 vaults: can switch to the older vault", sandbox.window.guardedSelectedVaultId === "myvault-1");
+  check("test3+2 vaults: older vault shows its own allowlist + owner note", el("owner-note").innerHTML.includes("My vault · CDDD…DDDD") && texts(el("allowlist-list")).includes("GBBB"), el("owner-note").innerHTML.slice(0, 100));
+  sandbox.window.guardedSelectVault("vault2");
+  check("test3+2 vaults: still cannot switch onto a demo vault", sandbox.window.guardedSelectedVaultId === "myvault-1");
+  localStorage.removeItem("guard-orbit-my-vaults:test3");
 
   // CASE B: demo account test -> Vault #2, allowlist [merchant].
   allowlistStub = async () => [MERCHANT];

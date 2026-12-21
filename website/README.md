@@ -158,21 +158,25 @@ is manual — the page never moves anyone's USDC. The same section has a
 Circle faucet (`faucet.circle.com`, 20 testnet USDC, Stellar testnet)
 for USDC, the USDC trustline note (issuer
 `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`), and
-sending USDC to the new vault address to fund it.
+sending USDC to the new vault address to fund it. Every vault an
+account creates in a browser is kept (newest is "My vault", older ones
+"My vault · CB36…53V4", each with its own live allowlist) — creating a
+second vault never hides the first.
 
 Verified: `stellar contract build` clean; both bundles rebuild clean
 (no esm.sh); the page serves 200 locally with all sections; the
 upload/create/init/guard transactions build and XDR
 round-trip in Node (16 checks) and the balance-key derivation matches
-Vault #2's stored key; `scripts/test-create-vault.mjs` (59 checks:
+Vault #2's stored key; `scripts/test-create-vault.mjs` (64 checks:
 bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
 ids, faucet links, 4-step list, no auto-allowlist step, live allowlist
 wiring, add-recipient form, remove-recipient flow, demo-vault picker
 hidden for non-demo accounts, owner note follows the selected vault,
-contract errors translated into plain words) passes, and
-`scripts/test-app-allowlist.cjs` (21 checks: per-account empty state,
+contract errors translated into plain words, multi-vault list) passes, and
+`scripts/test-app-allowlist.cjs` (27 checks: per-account empty state,
 live allowlist rendering, recipient notes, pay picker, Remove button,
-demo chips hidden / owner note per account) passes. The
+demo chips hidden / owner note per account, two vaults kept side by
+side) passes. The
 first real vault creation is proven live — Will created his own vault
 from his phone on 21 Dec 2026 (~20:22 WIB, ledger 6367138). NOT
 verified yet: adding a recipient from the phone (the new

@@ -2,21 +2,37 @@
 
 > **There is no API key.** There is no API server and no API key system in
 > this project. An agent connects by running the MCP server in
-> `agent_connector/`, which signs with the owner's **local** Stellar key
-> and calls the vault's guarded `pay` on Stellar testnet. The vault's
-> caps, allowlist and fail-closed price guard bound what the agent can do,
-> even if the agent's key leaks.
+> `agent_connector/`, which signs with a **local** Stellar key and calls
+> the vault's guarded `pay` (owner mode) or `agent_pay` (agent mode) on
+> Stellar testnet. The vault's caps, allowlist and fail-closed price
+> guard bound what the agent can do, even if the agent's key leaks.
+
+## Two modes
+
+- **Owner mode (default):** the server signs with the owner's local
+  key (`~/.config/stellar/identity/guarded-owner.toml`) and calls
+  `pay` on Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`).
+  The agent acts with the owner's full key — use it only for the
+  owner's own operations.
+- **Agent mode (Phase 4, per-agent session keys):** set
+  `AGENT_IDENTITY=agent-demo` and `GUARDED_VAULT_ID=<vault>` before
+  starting the server. It then signs with the AGENT's key and calls
+  `agent_pay` — the agent's own per-tx cap, daily cap and expiry are
+  enforced on top of the vault's, and the owner key is never loaded.
+  `get_limits` reports BOTH the vault caps and the agent's own caps +
+  expiry. This is the mode agents should run in. Full design:
+  `docs/AGENT_KEYS.md`.
 
 ## The connection, in one paragraph
 
 The agent (Claude Desktop, an agent harness, or the scripted
-`demo_agent.py`) spawns `agent_connector/server.py` over MCP stdio. The
+`demo_agent.py` / `demo_agent_keys.py`) spawns `agent_connector/server.py` over MCP stdio. The
 server exposes four tools — `get_balance`, `get_guard_status`,
-`get_limits`, `pay` — all of which call the real Vault #7
-(`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`) on Stellar
+`get_limits`, `pay` — all of which call the real vault
+(Vault #7 by default, or `GUARDED_VAULT_ID` in agent mode) on Stellar
 testnet via `stellar-sdk`. A pay goes: preflight (guard verdict + policy)
-→ explicit simulation → broadcast. The owner identity lives only in
-`~/.config/stellar/identity/guarded-owner.toml`; the secret is derived
+→ explicit simulation → broadcast. The signing identity lives only in
+`~/.config/stellar/identity/<stem>.toml`; the secret is derived
 in-memory and never printed, logged, or returned by any tool.
 
 ## Why this is safe to hand to an agent
@@ -37,10 +53,17 @@ in-memory and never printed, logged, or returned by any tool.
 # Demo agent (proves the whole path live on testnet):
 ~/workspace/.stellar-venv/bin/python agent_connector/demo_agent.py
 
+# Demo agent, agent mode (Phase 4 session keys, Vault #9):
+~/workspace/.stellar-venv/bin/python agent_connector/demo_agent_keys.py
+
 # MCP server alone (stdio — run it from an MCP client):
 ~/workspace/.stellar-venv/bin/python agent_connector/server.py
 
-# Unit tests (14, no live chain calls):
+# MCP server alone, agent mode:
+AGENT_IDENTITY=agent-demo GUARDED_VAULT_ID=CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K \
+  ~/workspace/.stellar-venv/bin/python agent_connector/server.py
+
+# Unit tests (23, no live chain calls):
 ~/workspace/.stellar-venv/bin/python -m unittest agent_connector.test_agent_connector -v
 ```
 
@@ -57,6 +80,21 @@ $0.99980460 (57 s old), RedStone $0.99983475 (12,317 s old), deviation
 ledger 6355064** — verified successful on Horizon. Vault 89.96 USDC,
 merchant 10.13 USDC, spent 10.04/20 USDC after. Receipt in
 `data/audit.json` (phase `agent-connector`).
+
+## Live proof, agent mode (21 Dec 2026, testnet)
+
+Demo agent-keys run, via MCP tools only (`AGENT_IDENTITY=agent-demo`,
+Vault #9 `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K`):
+guard at pay time Reflector $0.99978986 (299 s old), RedStone
+$0.99979946 (18,389 s old), deviation 0 bps, verdict `null`. Limits:
+vault 5 / 20 USDC (spent 2.00), agent 1 / 5 USDC (spent 1.00).
+**Agent pay 1 USDC vault → merchant: tx
+`e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`,
+ledger 6364053** — verified successful on Horizon, source_account =
+the agent address `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH`.
+Vault 97.00 USDC, merchant 42.14 USDC, agent spent 2.00/5 USDC after.
+Receipt in `data/audit.json` (phase `vault-9-agent-keys`). Full
+design: `docs/AGENT_KEYS.md`.
 
 ## The web pay (Freighter) — same vault, different signer
 

@@ -2,14 +2,21 @@
 
 Static wallet-style page for the project: one centered wallet card with the
 live vault balance, limits, allowlist, activity, and the price guard.
-Plain HTML + CSS + JS, no backend, no secrets, no keys. Three vaults, with a
+Plain HTML + CSS + JS, no backend, no secrets, no keys. Four vaults, with a
 selector in the Pay section (default: Vault #2, Will's own Freighter vault):
 Vault #2 (`CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
 owner `GCN4…SLZ`), Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`,
-owner `GAFT…SJ3`) and Vault #8 (`CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB`,
+owner `GAFT…SJ3`), Vault #8 (`CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB`,
 owner `GAFT…SJ3`, `guarded-wallet 0.5.0` with the absolute price band
-$0.95–$1.05). The balance card, limits, activity, guard line, and contract
-version all follow the selected vault.
+$0.95–$1.05) and Vault #9 (`CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K`,
+owner `GAFT…SJ3`, `guarded-wallet 0.6.0` with per-agent session keys — the
+demo agent `GDEK…YZXH`, 1 USDC/tx, 5 USDC/day, 7-day expiry, shown
+read-only). The balance card, limits, activity, guard line, and contract
+version all follow the selected vault. The live Activity feed labels
+`agent_pay` / `grant_agent` / `revoke_agent` calls and merges the agent
+account's ops, so agent-signed pays show up too. The website's Pay
+stays owner-only via Freighter (Freighter holds the owner key, not the
+agent key) — there is no agent-pay button, and the agent section says so.
 
 ## Signing bundle — no CDN at runtime
 

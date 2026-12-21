@@ -32,6 +32,7 @@
         <button class="btn-refresh" id="refresh-btn" type="button">↻ Refresh</button>
       </div>
       <p class="guard-config" id="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
+      <p class="guard-config" id="agent-note">No agent key on this vault — pays need the owner's Freighter signature.</p>
       <p class="vault-id">Vault <button class="copy" type="button" id="vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · <span id="vault-version">guarded-wallet 0.4.0</span></p>
     </section>
 
@@ -72,6 +73,7 @@
         <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
         <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
         <button class="vault-pick-btn" id="pick-vault8" type="button" data-vault-pick="vault8">Vault #8 · demo</button>
+        <button class="vault-pick-btn" id="pick-vault9" type="button" data-vault-pick="vault9">Vault #9 · agent keys</button>
       </div>
       <p class="muted">Pay the merchant through the selected vault's guarded pay — choose an amount below; the price guard and caps are checked before anything is signed.</p>
       <div class="vault-pick" role="group" aria-label="Choose amount">

@@ -1007,3 +1007,149 @@ bytes, 0 esm.sh); all site files serve 200. Recorded: 3 new audit
 entries (27 total), draft, README, PRICE_GUARD.md, SWOT.md
 (weakness #4 → mitigated; Threats #2 narrowed; bottom line updated).
 DoraHacks submission NOT touched — still on hold.
+
+## Phase 4 — per-agent session keys — 21 Dec 2026 ~15:51–16:35 WIB
+
+**Decision (Will, 21 Dec 2026 15:50 WIB):** build session keys before
+the demo video. The agent no longer needs the owner's full key to
+pay. Design: contract-level agent registry (`agents: Map<Address,
+AgentKey>`, `AgentKey = { allowed, per_tx_cap, daily_cap, expiry }`,
+expiry 0 = never), plus a per-agent daily-spend map (`aspend`,
+same UTC-day shape as the vault's). New entry points in
+`guarded-wallet 0.6.0 phase-4-agent-keys`:
+
+- `grant_agent(agent, per_tx_cap, daily_cap, expiry)` — owner-only;
+  caps must be > 0 and <= the vault's effective caps at grant (a
+  later raise of the vault caps does NOT raise agent caps — re-grant
+  to raise them). Emits `agent_granted`.
+- `revoke_agent(agent)` — owner-only, instant. The entry is kept
+  with `allowed: false` (not deleted), so `get_agent` still shows it
+  and the website can display "revoked". Re-grant restores it.
+  Revoking a never-granted address is a no-op success. Emits
+  `agent_revoked`.
+- `agent_pay(agent, recipient, amount)` — checks in order: price
+  guard (same check 0 as `pay`, including the absolute band) → vault
+  not revoked / not expired → agent registered + allowed (else
+  `AgentNotAuthorized` #13) and not expired (else `AgentExpired`
+  #14) → `agent.require_auth()` (the agent's own key signs, never the
+  owner's) → recipient allowlisted → amount <= agent per-tx cap
+  (`AgentOverPerTxCap` #15) AND <= vault per-tx cap (#6) → agent
+  spent_today + amount <= agent daily cap (`AgentOverDailyCap` #16)
+  AND vault spent_today + amount <= vault daily cap (#7) → vault
+  balance covers it. Then transfer + update BOTH counters. Emits
+  `agent_paid` (agent, recipient, amount, agent_spent_today_after) —
+  distinct from `paid`. Blocked agent attempts emit two-topic
+  `blocked` events (`agent_not_authorized`, `agent_expired`,
+  `agent_per_tx_cap`, `agent_daily_cap`).
+- Views: `get_agent(agent) -> Option<AgentKey>`,
+  `get_agent_spent_today(agent) -> i128`.
+- `pay()` is UNCHANGED in behaviour. `init` / `set_guard` /
+  `set_guard_params` / `set_price_band` signatures unchanged. Full
+  design + threat model: `docs/AGENT_KEYS.md`.
+
+**Tests — cargo 48/48** (33 prior + 15 new agent tests in
+`contracts/guarded_wallet/src/test.rs`): grant happy path + owner
+auth tree, non-owner grant fails, grant above vault caps fails,
+agent pay happy path, agent-pay auth tree is the AGENT (not the
+owner), unregistered #13, expired #14, over agent per-tx #15 even
+under the vault cap, over agent daily #16, revoked #13, re-grant
+after revoke, guard + allowlist enforcement on agent pays, vault
+daily cap binds on agent pays, owner path unchanged, agent spend
+resets next day. Two test bugs found and fixed while writing them:
+`env.auths()` reflects only the LAST invocation (read it
+immediately after the call under test), and a mock oracle price
+needs the ledger clock moved first (its `age` is measured against
+`env.ledger().timestamp()`).
+
+**Demo agent:** fresh keypair `agent-demo`,
+`GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH`,
+generated via the Python SDK mnemonic and written as seed_phrase
+TOML (0600) in `~/.config/stellar/identity/agent-demo.toml` — the
+secret is never printed, logged, or committed. Friendbot-funded
+10,000 XLM (tx
+`c1bf1e1ff18d51b4d136e11794e6ab18b88e27ab158fc6ce75bc7291e2fda12f`),
+no USDC trustline — it holds XLM for fees only, never USDC.
+
+**Vault #9 deployed and proven — 21 Dec 2026 ~16:01–16:05 WIB**
+(`CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K`,
+0.6.0, wasm sha256
+`2ea923f5ed8024b9b0fdbb7438e7e918b45be6289e8e447d4a4e4cc18cfc277e`,
+26,861 bytes, owner guarded-owner, caps 5/20 USDC, guard (3600,
+43200, 200) + band $0.95–$1.05, merchant allowlisted, expiry
+1829379705). Swap first: 100 USDC for 45.7043529 XLM (0.457044
+XLM/USDC), tx
+`99c4f4281f53cdb16ab3b4c70788e7fa12bd4c8fde5a6cf023fb9e0b33966109`,
+ledger 6364007. Then, all Horizon-verified successful: init
+`e59ded9b374a7e854ee3fb34cb2727898b4126b1465bcbf1c7fd1a336b7e3644`
+(6364011); set_guard
+`4631d050f2414419f778c92e8cf57ee62acd032ec4d3fe515c3b37baa689521f`
+(6364012); add_recipient
+`06fec04934636f74dcdedb3a7fafd60a333514d004bf44f3e240f5d3e6e8e342`
+(6364013); fund 100 USDC
+`593fe33df2c2cb189f59f7b47839ee777ec51c77c0c6485df9cf4f95f0e788d0`
+(6364014). **Grant** `7b5c754c65453dd051d9844ecf57952a7eb5614f67843ff4a12a26c30b394d65`
+(6364015): agent per-tx 1 USDC, daily 5 USDC, expiry 1798448527
+(7 days). **Good agent pay $1**
+`c41a52df22bae842d50d8f54f1d388a8380bc58c5d0a3d204884c3bab7bd1cc2`
+(6364017) — Horizon `source_account` IS the agent address
+`GDEK…YZXH` (the owner key did not sign; the proof script asserts
+this). Reflector $0.99978986 (133 s old), RedStone $0.99979946
+(18,223 s old), deviation 0 bps, in band. **Forced block**: agent
+tries $5 → simulation reverts `HostError: Error(Contract, #15)` +
+`blocked`/`agent_per_tx_cap` (no tx hash, no USDC moved).
+**Revoke** `ec989c23249a610a26d5a707d942fd83217667b504770ac1ef40892632b19db5`
+(6364018); `get_agent` after shows `allowed: false`. **Block after
+revoke**: agent tries $1 → simulation reverts `HostError:
+Error(Contract, #13)` + `blocked`/`agent_not_authorized`.
+**Owner pay $1**
+`bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a`
+(6364019) — owner path untouched, source = owner. Proof script:
+`scripts/phase9-agent-keys-proof.py`.
+
+**Re-grant** `c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b`
+(6364028): same caps 1/5 USDC, new 7-day expiry (2026-12-28 09:03
+UTC); `get_agent` shows `allowed: true` — re-grant after revoke
+proven live as well as in tests.
+
+**MCP agent mode:** `agent_connector/` now has an agent-key mode —
+`AGENT_IDENTITY=agent-demo` + `GUARDED_VAULT_ID=<vault>`; `pay`
+calls `agent_pay` with the agent key, `get_limits` reports BOTH the
+vault caps and the agent's caps + expiry, the owner key is never
+loaded in agent mode. `get_balance` / `get_guard_status` unchanged.
+**Agent-connector tests 23/23** (14 prior + 9 new agent-mode
+`validate_pay` tests). Demo `agent_connector/demo_agent_keys.py`
+proven live via MCP tools only: guard Reflector $0.99978986 (299 s
+old), RedStone $0.99979946 (18,389 s old), deviation 0 bps;
+**agent pay $1**
+`e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`
+(6364053), Horizon source = agent address. Agent spend stayed
+within budget: $2 of the 5 USDC daily cap (proof $1 + MCP $1).
+
+**Website:** Vault #9 added to the selector (default stays Vault
+#2); the agent key is shown read-only (address, caps, expiry,
+revoked or not) and the live Activity feed labels `agent_pay` /
+`grant_agent` / `revoke_agent` and merges the agent account's ops
+(agent-signed txs do not appear in the owner's ops). Verified in
+Node against real Horizon data: 10 rendered entries, spent-today
+3.00/20 USDC exact. No agent-pay button — the website's Pay stays
+owner-only via Freighter, and the page says so. See
+`website/README.md`.
+
+**Final live state (21 Dec 2026, ledger 6364068):** Vault #9 97.00
+USDC, spent_today 3.00/20 USDC (agent 2.00/5, owner 1.00), merchant
+42.14 USDC, owner 2.00 USDC. Vault #2 / #7 / #8 untouched. 8 new
+audit entries (35 total), phase `vault-9-agent-keys`. Full test
+suite: **125/125** (cargo 48/48, merchant 21/21, dashboard 33/33,
+agent-connector 23/23). DoraHacks submission NOT touched — still on
+hold.
+
+**Quirks worth knowing:** (1) the fresh wasm lands in
+`$CARGO_TARGET_DIR/wasm32v1-none/release/guarded_wallet.wasm`, NOT
+the repo's `target/` — the repo target/ still held the stale 0.5.0
+wasm (sha256 `0b6c6720…`) and must be copied over before running a
+proof script; (2) the SDK's `decode_scval` returns a dict for
+`Some(AgentKey)` but the string `'<SCVal [type=1]>'` for `None`
+(Void) — so `get_agent` results need a `isinstance(raw, dict)`
+check; (3) in the mock test env, `mock_auths` replaces the auth
+manager for that call only, which is how the non-owner grant test
+proves `owner.require_auth()` fails for a stranger.

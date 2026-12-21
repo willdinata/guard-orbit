@@ -3,13 +3,14 @@
 //! so 0.01 USDC = 100_000).
 
 use soroban_sdk::{
-    contract, contractimpl, contracttype,
-    testutils::{Address as _, Ledger},
-    token, Address, Env, String, Symbol, U256,
+    contract, contractimpl, contracttype, symbol_short,
+    testutils::{Address as _, AuthorizedFunction, Ledger, MockAuth, MockAuthInvoke},
+    token, Address, Env, IntoVal, String, Symbol, U256,
 };
 
 use crate::{
-    GuardedWallet, GuardedWalletClient, RedStonePriceData, Sep40Asset, Sep40PriceData,
+    AgentKey, Error, GuardedWallet, GuardedWalletClient, RedStonePriceData, Sep40Asset,
+    Sep40PriceData,
 };
 
 // --- Phase 3 mock oracles (implement the two live interfaces) ---
@@ -747,4 +748,347 @@ fn guard_per_feed_bounds_are_tunable_independently() {
     client.set_guard_params(&3600, &14400, &200);
     client.pay(&merchant, &100_000);
     assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+// --- Phase 4: per-agent session keys ---
+//
+// Test vault caps (from setup): per-tx 500_000 (0.05 USDC), daily
+// 1_000_000 (0.10 USDC). The demo agent below is granted per-tx
+// 100_000 (0.01 USDC), daily 500_000 (0.05 USDC) — inside both.
+
+/// Grant the demo agent: per-tx 0.01 USDC, daily 0.05 USDC, never expires.
+fn grant_demo_agent(client: &GuardedWalletClient, agent: &Address) {
+    client.grant_agent(agent, &100_000, &500_000, &0);
+}
+
+#[test]
+fn agent_grant_happy_path_and_auth_is_owner() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, owner, merchant, _vault, _token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    assert_eq!(client.get_agent(&agent), None);
+
+    grant_demo_agent(&client, &agent);
+
+    // The grant required the OWNER's auth — a stranger's signature
+    // could never satisfy this (see agent_grant_by_non_owner_fails).
+    // NOTE: env.auths() reflects the LAST invocation, so read it here,
+    // before the get_agent view call below.
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, owner);
+    assert!(matches!(
+        &auths[0].1.function,
+        AuthorizedFunction::Contract((c, f, _)) if *c == _vault && *f == Symbol::new(&env, "grant_agent")
+    ));
+
+    let key: AgentKey = client.get_agent(&agent).unwrap();
+    let _ = merchant;
+}
+
+#[test]
+fn agent_grant_by_non_owner_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, _merchant, contract_id, _token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    let stranger = Address::generate(&env);
+
+    // The caller presents an auth for the STRANGER, not the owner:
+    // the contract's owner.require_auth() has no matching entry.
+    let res = client
+        .mock_auths(&[MockAuth {
+            address: &stranger,
+            invoke: &MockAuthInvoke {
+                contract: &contract_id,
+                fn_name: "grant_agent",
+                args: (agent.clone(), 100_000i128, 500_000i128, 0u64).into_val(&env),
+                sub_invokes: &[],
+            },
+        }])
+        .try_grant_agent(&agent, &100_000, &500_000, &0);
+    assert!(res.is_err());
+    assert_eq!(client.get_agent(&agent), None);
+}
+
+#[test]
+fn agent_grant_above_vault_caps_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, _merchant, _vault, _token_id) = setup(&env);
+    let agent = Address::generate(&env);
+
+    // Per-tx cap above the vault's 500_000.
+    assert_eq!(
+        client.try_grant_agent(&agent, &600_000, &500_000, &0),
+        Err(Ok(Error::BadCap))
+    );
+    // Daily cap above the vault's 1_000_000.
+    assert_eq!(
+        client.try_grant_agent(&agent, &100_000, &2_000_000, &0),
+        Err(Ok(Error::BadCap))
+    );
+    // Zero caps are not grants.
+    assert_eq!(
+        client.try_grant_agent(&agent, &0, &500_000, &0),
+        Err(Ok(Error::BadCap))
+    );
+    assert_eq!(client.get_agent(&agent), None);
+}
+
+#[test]
+fn agent_pay_happy_path() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+    let token = token::Client::new(&env, &token_id);
+
+    client.agent_pay(&agent, &merchant, &100_000); // 0.01 USDC
+
+    assert_eq!(token.balance(&merchant), 100_000);
+    assert_eq!(client.get_balance(), 100_000_000 - 100_000);
+    assert_eq!(client.get_spent_today(), 100_000);
+    assert_eq!(client.get_agent_spent_today(&agent), 100_000);
+}
+
+#[test]
+fn agent_pay_auth_is_agent_not_owner() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    client.agent_pay(&agent, &merchant, &100_000);
+
+    // The recorded auth tree for the pay has ONE root, and it is the
+    // AGENT's — the owner's key was never asked for.
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, agent);
+    assert_ne!(auths[0].0, owner);
+    assert!(matches!(
+        &auths[0].1.function,
+        AuthorizedFunction::Contract((c, f, _)) if *c == vault && *f == symbol_short!("agent_pay")
+    ));
+}
+
+#[test]
+fn agent_pay_unregistered_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env); // never granted
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::AgentNotAuthorized))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn agent_pay_after_expiry_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    client.grant_agent(&agent, &100_000, &500_000, &1_000_000);
+
+    env.ledger().set_timestamp(999_999);
+    client.agent_pay(&agent, &merchant, &100_000); // just before expiry: OK
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+
+    env.ledger().set_timestamp(1_000_000);
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::AgentExpired))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn agent_pay_over_agent_per_tx_cap_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    // 200_000 is UNDER the vault's per-tx cap (500_000) but OVER the
+    // agent's (100_000) — the agent cap must bind, with its own error.
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &200_000),
+        Err(Ok(Error::AgentOverPerTxCap))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn agent_pay_over_agent_daily_cap_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent); // daily cap 500_000
+
+    for _ in 0..5 {
+        client.agent_pay(&agent, &merchant, &100_000);
+    }
+    assert_eq!(client.get_agent_spent_today(&agent), 500_000);
+    // The vault's daily cap (1_000_000) still has headroom — the
+    // AGENT's daily cap is what blocks.
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::AgentOverDailyCap))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 500_000);
+}
+
+#[test]
+fn agent_pay_revoked_fails() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    client.revoke_agent(&agent);
+    let key: AgentKey = client.get_agent(&agent).unwrap();
+    assert!(!key.allowed);
+
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::AgentNotAuthorized))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn agent_regrant_after_revoke_works() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+    client.revoke_agent(&agent);
+
+    // Re-grant with different caps: the key works again.
+    client.grant_agent(&agent, &200_000, &400_000, &0);
+    client.agent_pay(&agent, &merchant, &200_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 200_000);
+}
+
+#[test]
+fn agent_pay_enforces_guard_and_allowlist() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    let stranger = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    // The mock oracles compute age as ledger_timestamp - age_secs, so
+    // move the ledger clock forward first (a 0 timestamp would make
+    // any age saturate to "fresh").
+    env.ledger().set_timestamp(2_000_000);
+    // Stale Reflector tick (age 4000 s > bound 3600 s): guard blocks
+    // the agent pay exactly as it blocks an owner pay.
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &4000, &true);
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::PriceGuardBlocked))
+    );
+    mock_reflector(&env, &client).set(&99_986_418_585_297, &0, &true);
+
+    // Non-allowlisted recipient blocks too.
+    assert_eq!(
+        client.try_agent_pay(&agent, &stranger, &100_000),
+        Err(Ok(Error::RecipientNotAllowed))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn agent_pay_enforces_vault_daily_cap() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    // The OWNER fills the vault's daily cap (1_000_000) first.
+    client.pay(&merchant, &500_000);
+    client.pay(&merchant, &500_000);
+    assert_eq!(client.get_spent_today(), 1_000_000);
+
+    // The agent still has its own daily headroom (500_000), but the
+    // VAULT cap binds — blocked with the vault's error, not the agent's.
+    assert_eq!(
+        client.try_agent_pay(&agent, &merchant, &100_000),
+        Err(Ok(Error::OverDailyCap))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 1_000_000);
+}
+
+#[test]
+fn agent_pay_owner_path_unchanged() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    // Granting an agent changes nothing about the owner path.
+    client.pay(&merchant, &500_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 500_000);
+    assert_eq!(client.get_spent_today(), 500_000);
+    assert_eq!(client.get_agent_spent_today(&agent), 0);
+
+    // And the agent can still pay afterwards.
+    client.agent_pay(&agent, &merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 600_000);
+}
+
+#[test]
+fn agent_spent_resets_next_day() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    let agent = Address::generate(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    grant_demo_agent(&client, &agent);
+
+    client.agent_pay(&agent, &merchant, &100_000);
+    assert_eq!(client.get_agent_spent_today(&agent), 100_000);
+    env.ledger().set_timestamp(86400 * 2); // two days later
+    assert_eq!(client.get_agent_spent_today(&agent), 0);
+    client.agent_pay(&agent, &merchant, &100_000);
+    assert_eq!(client.get_agent_spent_today(&agent), 100_000);
 }

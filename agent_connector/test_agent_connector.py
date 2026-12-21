@@ -163,3 +163,86 @@ class TestMcpServerStdio(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- Phase 4: agent-mode validate_pay ---
+
+AGENT = "GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH"
+
+
+def _agent(**over):
+    agent = {
+        "agent": AGENT,
+        "key": {"allowed": True, "per_tx_cap": 10_000_000,
+                "daily_cap": 50_000_000, "expiry": 0},
+        "spent_today_units": 10_000_000,
+        "spent_today_usdc": "1.0000000",
+    }
+    agent.update(over)
+    return agent
+
+
+class TestValidatePayAgentMode(unittest.TestCase):
+    """validate_pay with agent=... (Phase 4). No network: pure checks."""
+
+    def test_agent_happy_path(self):
+        validate_pay(_state(), _feed(), MERCHANT, 100_000, agent=_agent())
+
+    def test_agent_over_per_tx_cap_blocks(self):
+        # 20 USDC is under the vault per-tx cap (5 USDC? no — 20 > 5).
+        # Use 2 USDC: under the vault cap (5) but over the agent cap (1).
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 20_000_000, agent=_agent())
+        self.assertEqual(cm.exception.reason, "agent_per_tx_cap")
+
+    def test_agent_over_daily_cap_blocks(self):
+        # Agent with per-tx 5 USDC / daily 5 USDC, already spent 4.5:
+        # a 1 USDC pay fits the per-tx cap and the vault, but not the
+        # agent's daily cap.
+        agent = _agent(key={"allowed": True, "per_tx_cap": 50_000_000,
+                            "daily_cap": 50_000_000, "expiry": 0},
+                       spent_today_units=45_000_000,
+                       spent_today_usdc="4.5000000")
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 10_000_000, agent=agent)
+        self.assertEqual(cm.exception.reason, "agent_daily_cap")
+
+    def test_agent_not_allowed_blocks(self):
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 100_000,
+                         agent=_agent(key={"allowed": False, "per_tx_cap": 10_000_000,
+                                           "daily_cap": 50_000_000, "expiry": 0}))
+        self.assertEqual(cm.exception.reason, "agent_not_authorized")
+
+    def test_agent_never_granted_blocks(self):
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 100_000,
+                         agent=_agent(key=None))
+        self.assertEqual(cm.exception.reason, "agent_not_authorized")
+
+    def test_agent_expired_blocks(self):
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 100_000,
+                         agent=_agent(key={"allowed": True, "per_tx_cap": 10_000_000,
+                                           "daily_cap": 50_000_000, "expiry": 1}))
+        self.assertEqual(cm.exception.reason, "agent_expired")
+
+    def test_agent_vault_daily_cap_still_binds(self):
+        # Agent has headroom (1 of 5 spent) but the vault's daily cap is
+        # full — the vault error (not the agent error) must surface.
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(spent_today=200_000_000), _feed(), MERCHANT,
+                         100_000, agent=_agent())
+        self.assertEqual(cm.exception.reason, "daily_cap")
+
+    def test_agent_vault_per_tx_cap_still_binds(self):
+        # 6 USDC is over the vault per-tx cap (5) — and the agent cap
+        # (1) is checked FIRST, so the agent error surfaces here.
+        with self.assertRaises(VaultError) as cm:
+            validate_pay(_state(), _feed(), MERCHANT, 60_000_000, agent=_agent())
+        self.assertEqual(cm.exception.reason, "agent_per_tx_cap")
+
+    def test_owner_mode_ignores_agent_caps(self):
+        # Without agent=..., the same 2 USDC pay passes the owner checks
+        # (under the vault's 5 USDC per-tx cap).
+        validate_pay(_state(), _feed(), MERCHANT, 20_000_000)

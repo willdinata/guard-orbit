@@ -39,10 +39,14 @@ transaction-construction + simulation path was proven in Node.
 A simple wallet-style page lives in [`website/`](website/) — one centered
 wallet card with the live vault balance, limits, allowlist, activity,
 and the price guard. It has a **vault selector: Vault #2 (Will's own
-Freighter vault, default), Vault #7 (demo vault) and Vault #8 (price-band
-demo vault, 0.5.0)**. Plain HTML/CSS/JS,
+Freighter vault, default), Vault #7 (demo vault), Vault #8 (price-band
+demo vault, 0.5.0) and Vault #9 (agent-keys demo vault, 0.6.0)**. Plain HTML/CSS/JS,
 no backend; the signing code is bundled locally (`soroban.bundle.js`,
-built from `soroban.js` with esbuild — no CDN at runtime).
+built from `soroban.js` with esbuild — no CDN at runtime). Vault #9's
+card shows its agent key read-only (address, caps, expiry, revoked or
+not); the website's Pay stays owner-only via Freighter — Freighter
+holds the owner key, not the agent key — so there is no agent-pay
+button on the page.
 
 **Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
 
@@ -53,7 +57,15 @@ built from `soroban.js` with esbuild — no CDN at runtime).
 1. **Policy** — per-transaction cap (5 USDC), daily cap (20 USDC),
    recipient allowlist, expiry. The owner can revoke instantly; raising a
    limit takes effect only after a 24-hour delay (lowering is immediate).
-2. **Fail-closed price guard** — before any payment, the vault reads the
+2. **Per-agent session keys (Phase 4)** — the owner grants one agent a
+   scoped key (`grant_agent`: per-tx cap, daily cap, expiry) and the
+   agent pays with its OWN key via `agent_pay`, under the agent's caps
+   *and* the vault's caps, allowlist and guard. The agent key can never
+   touch the owner's XLM or anything outside this vault, and the owner
+   revokes one agent instantly (`revoke_agent`) without touching the
+   owner key. Before this, an agent had to hold the owner's full key.
+   See [`docs/AGENT_KEYS.md`](docs/AGENT_KEYS.md).
+3. **Fail-closed price guard** — before any payment, the vault reads the
    USDC/USD price from **two** live oracles, Reflector (SEP-40) and RedStone,
    and blocks the payment if either feed is stale, missing, non-positive, or
    the two disagree by more than 200 bps (2%). Staleness is judged per
@@ -77,7 +89,7 @@ anyone can replay it.
 | Working product (30) | Run the one-command demo below, or open the dashboard | Real testnet pays + blocks, tx hashes in the table below |
 | Innovation (25) | The fail-closed price guard — no price, no payment | Exponent S38 story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
 | Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
-| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 101/101 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
+| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 125/125 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
 ## Why it matters
 
@@ -131,7 +143,7 @@ python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
 # on each feed. A block here is the guard working, not a broken demo.
 /tmp/stellar-venv/bin/python scripts/guard-health.py
 
-# Tests — 101/101 total (cargo 33/33, merchant 21/21, dashboard 33/33, agent-connector 14/14)
+# Tests — 125/125 total (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23)
 cargo test
 python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
@@ -197,6 +209,8 @@ Full detail in the manifest.
 |---|---|
 | Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
+| Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` granted 1 USDC/tx, 5 USDC/day, 7-day expiry; good agent pay (signed by the agent key), forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
+| Demo agent (Vault #9 session key) | `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` — testnet XLM for fees only (Friendbot), never holds USDC; secret only in `~/.config/stellar/identity/agent-demo.toml`, never in the repo |
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
@@ -209,6 +223,7 @@ Full detail in the manifest.
 Key transactions (Stellar testnet):
 
 - **Vault #2 created: `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578** (same wasm as Vault #7, sha256 `909dd437…61ea`); fund 100 USDC: `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 (swap 100 USDC for 45.68 XLM, tx `2be91c7e3c7a5ed048b6e0aee78f9de6c143115d3d8aa69900629319d059f491`, ledger 6362581). Vault #2 was **initialized by Will himself on 21 Dec 2026** (init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879); first owner-signed website pays: 0.01 USDC (`24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892), $5 (`486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037), $3 (`fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114), $1 (`812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209); cap test: two $5 pays (`ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384; `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388) then a third $5 blocked by the daily cap (`Error(Contract, #7)`, no tx hash).
+- **Vault #9 (agent-keys demo, `guarded-wallet 0.6.0`, wasm sha256 `2ea923f5…277e`): good agent pay $1 `c41a52df22bae842d50d8f54f1d388a8380bc58c5d0a3d204884c3bab7bd1cc2`, ledger 6364017** — Horizon `source_account` is the agent address `GDEK…YZXH` (the owner key did not sign); Reflector $0.99978986 (133 s old), RedStone $0.99979946 (18,223 s old), deviation 0 bps; **grant** `7b5c754c65453dd051d9844ecf57952a7eb5614f67843ff4a12a26c30b394d65`, ledger 6364015 (agent 1 USDC/tx, 5 USDC/day, 7-day expiry); **forced #15 block**: agent tries $5, simulation reverts `HostError: Error(Contract, #15)` + `blocked`/`agent_per_tx_cap` (no tx hash); **revoke** `ec989c23249a610a26d5a707d942fd83217667b504770ac1ef40892632b19db5`, ledger 6364018; **post-revoke #13 block**: agent tries $1, simulation reverts `HostError: Error(Contract, #13)` + `blocked`/`agent_not_authorized` (no tx hash); **owner pay $1 `bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a`, ledger 6364019** (owner path untouched); **re-grant** `c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b`, ledger 6364028; **MCP agent pay $1 `e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`, ledger 6364053** (through the MCP server only, `AGENT_IDENTITY=agent-demo`, Horizon source = agent address). Vault #9 init: `e59ded9b374a7e854ee3fb34cb2727898b4126b1465bcbf1c7fd1a336b7e3644`, ledger 6364011; fund 100 USDC: `593fe33df2c2cb189f59f7b47839ee777ec51c77c0c6485df9cf4f95f0e788d0`, ledger 6364014 (swap 100 USDC for 45.7043529 XLM, tx `99c4f4281f53cdb16ab3b4c70788e7fa12bd4c8fde5a6cf023fb9e0b33966109`, ledger 6364007). Vault #9 state after the proof: balance 97.00 USDC, `spent_today` 3.00 / 20 USDC (agent 2.00 / 5, owner 1.00), merchant USDC 42.14.
 - **Vault #8 (price-band demo, `guarded-wallet 0.5.0`, wasm sha256 `0b6c6720…240f3`): good pay 5.00 USDC `976b9bc24f0ba60c6333ef99285fdaa61b07f68c6ee01dd56c85501ba7cb03f5`, ledger 6363518** — Reflector $0.99979315 (38 s old), RedStone $0.99979946 (15,728 s old), both inside the $0.95–$1.05 band; **forced out-of-band block**: band tightened to $0.90–$0.95 (`e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c`, ledger 6363519), pay simulation reverts `HostError: Error(Contract, #12)` + `blocked:price`/`out_of_band` (no tx hash); band restored to $0.95–$1.05 (`f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`, ledger 6363520); **recovery pay 5.00 USDC `5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55`, ledger 6363521**. Vault #8 init: `776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d`, ledger 6363513; fund 100 USDC: `ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6`, ledger 6363516 (swap 100 USDC for 45.6953385 XLM, tx `ebb153f647894a581242739854db0a47d41411c4236fac8ea7334f0a8356acf9`, ledger 6363509). Vault #8 state after the proof: balance 90.00 USDC, `spent_today` 10.00 / 20 USDC, merchant USDC 39.14.
 - **Good pay, 5.00 USDC (Vault #7): `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513** — RedStone tick 4,576 s old at pay time (past the old 7,200 s single bound, inside the new 43,200 s bound), Reflector 116 s old
 - **Recovery pay, 5.00 USDC (Vault #7): `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516**
@@ -272,6 +287,22 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) (Phase 3c addendum).
   **Tests: 101/101** (cargo 33/33, merchant 21/21, dashboard 33/33,
   agent-connector 14/14).
+- **Phase 4 — agent keys (21 Dec): done.** Per-agent session keys in
+  `guarded-wallet 0.6.0` — contract-level agent registry (`grant_agent`
+  / `revoke_agent` / `agent_pay` / `get_agent`), the agent signs with
+  its OWN key under its own caps + expiry, on top of the vault's caps,
+  allowlist and guard. **Vault #9 is deployed and proven on testnet
+  21 Dec 2026** (caps per-tx 5 / daily 20 USDC, guard + band): grant,
+  good agent pay $1 (Horizon source = the agent address — the owner
+  key never signed it), forced #15 block on a $5 attempt, revoke,
+  post-revoke #13 block, owner pay $1 (owner path untouched), re-grant,
+  and a $1 agent pay through the MCP server in agent mode
+  (`AGENT_IDENTITY=agent-demo`). The website lists Vault #9 with the
+  agent key shown read-only; its Pay stays owner-only via Freighter.
+  See [`docs/AGENT_KEYS.md`](docs/AGENT_KEYS.md) and
+  [`docs/PROGRESS.md`](docs/PROGRESS.md).
+  **Tests: 125/125** (cargo 48/48, merchant 21/21, dashboard 33/33,
+  agent-connector 23/23).
 - **Next:** smart-account identity layer (see below) and DoraHacks
   submission (draft: [`docs/SUBMISSION_DRAFT.md`](docs/SUBMISSION_DRAFT.md)).
 

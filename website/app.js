@@ -5,9 +5,11 @@
  * contract. Owner / merchant USDC: live from Horizon testnet (G-accounts
  * only — Horizon rejects contract IDs, so a vault cannot be read that way).
  *
- * Three vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ),
- * Vault #7 (the demo vault, owner GAFT…SJ3) and Vault #8 (the price-band
- * demo vault, guarded-wallet 0.5.0, owner GAFT…SJ3). The selector lives in
+ * Four vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ),
+ * Vault #7 (the demo vault, owner GAFT…SJ3), Vault #8 (the price-band
+ * demo vault, guarded-wallet 0.5.0, owner GAFT…SJ3) and Vault #9 (the
+ * per-agent session-keys demo vault, guarded-wallet 0.6.0, owner
+ * GAFT…SJ3, demo agent GDEK…YZXH). The selector lives in
  * the Pay section; this module renders the balance card, limits, and
  * activity for the selected vault. Vault #2 is the default.
  *
@@ -15,6 +17,12 @@
  * number. An account with no USDC balance line shows 0.00 USDC (it holds
  * none), not "unavailable". Last verified balances are stated in the page
  * only as fallback notes, not as live data.
+ *
+ * Agent keys (Vault #9): the page shows the agent key read-only
+ * (address, caps, expiry, revoked or not). The website's Pay stays
+ * owner-only via Freighter — Freighter holds the OWNER key, not the
+ * agent key — so there is no agent-pay button here; agent pays happen
+ * through the MCP connector (see docs/AGENT_KEYS.md).
  */
 (function () {
   "use strict";
@@ -123,6 +131,53 @@
         { kind: "out", label: "Recovery pay", sub: "Ledger 6363521 · after a forced out-of-band block", amount: "−5.00 USDC", hash: "5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6363516", amount: "+100.00 USDC", hash: "ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6" },
         { kind: "in", label: "Vault initialized", sub: "Ledger 6363513", amount: "—", hash: "776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d" },
+      ],
+    },
+    {
+      id: "vault9",
+      label: "Vault #9 · agent-keys demo vault",
+      shortLabel: "Vault #9 · agent keys",
+      address: "CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K",
+      addressShort: "CDGU…HT3K",
+      owner: "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3",
+      ownerShort: "GAFT…SJ3",
+      balanceKeyB64:
+        "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAc1PFjEVggk+iluOnIA8E4qbIe6E8CBP8M4OWElgVViTAAAAAQ==",
+      // Address ScVal (base64) for this vault — see the Vault #2 note.
+      // Balance key derived the same way as Vault #8's and verified live
+      // 21 Dec 2026: 97.00 USDC, ledger 6364068.
+      contractScValB64:
+        "AAAAEgAAAAHNTxYxFYIJPopbjpyAPBOKmyHuhPAgT/DODlhJYFVYkw==",
+      needsSetup: false,
+      version: "guarded-wallet 0.6.0",
+      guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · band $0.95–$1.05",
+      // Agent key (read-only): the demo agent, granted 1 USDC/tx and
+      // 5 USDC/day, expiring 28 Dec 2026 16:03 WIB. The agent key signs
+      // agent_pay with its OWN key — the owner key never leaves the
+      // owner. Revoked once during the proof (ledger 6364018), then
+      // re-granted (ledger 6364028). See docs/AGENT_KEYS.md.
+      agent: {
+        address: "GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH",
+        addressShort: "GDEK…YZXH",
+        perTxCapUsdc: 1,
+        dailyCapUsdc: 5,
+        expiry: "28 Dec 2026 16:03 WIB",
+        revoked: false,
+        note: "Agent key GDEK…YZXH · 1 USDC/tx · 5 USDC/day · expires 28 Dec 2026 16:03 WIB · allowed. The agent signs with its own key; this page's Pay stays owner-only via Freighter (Freighter holds the owner key, not the agent key).",
+      },
+      spentLabel: "3.00 / 20 USDC",
+      spentPct: 15,
+      dailyCapUsdc: 20,
+      spentNote: "Session-keys demo vault (0.6.0) — grant, agent pay $1 (signed by the agent key), forced #15 block, revoke, post-revoke #13 block, owner pay $1, re-grant, MCP agent pay $1, all 21 Dec 2026. Spent today is live from the owner + agent Horizon operations.",
+      lastVerified: "Last verified vault balance: 97.00 USDC (21 Dec 2026, ledger 6364068).",
+      activity: [
+        { kind: "out", label: "Agent pay $1 — session key (MCP)", sub: "Ledger 6364053", amount: "−1.00 USDC", hash: "e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9" },
+        { kind: "in", label: "Agent key re-granted", sub: "Ledger 6364028", amount: "—", hash: "c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b" },
+        { kind: "out", label: "Pay $1 — owner", sub: "Ledger 6364019", amount: "−1.00 USDC", hash: "bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a" },
+        { kind: "out", label: "Agent pay $1 — session key", sub: "Ledger 6364017", amount: "−1.00 USDC", hash: "c41a52df22bae842d50d8f54f1d388a8380bc58c5d0a3d204884c3bab7bd1cc2" },
+        { kind: "in", label: "Agent key granted", sub: "Ledger 6364015", amount: "—", hash: "7b5c754c65453dd051d9844ecf57952a7eb5614f67843ff4a12a26c30b394d65" },
+        { kind: "in", label: "Vault funded", sub: "Ledger 6364014", amount: "+100.00 USDC", hash: "593fe33df2c2cb189f59f7b47839ee777ec51c77c0c6485df9cf4f95f0e788d0" },
+        { kind: "in", label: "Vault initialized", sub: "Ledger 6364011", amount: "—", hash: "e59ded9b374a7e854ee3fb34cb2727898b4126b1465bcbf1c7fd1a336b7e3644" },
       ],
     },
   ];
@@ -237,6 +292,9 @@
     }
     setText("guard-config", vault.guardNote);
     setText("vault-version", vault.version);
+    // Agent key, read-only: shown only for vaults that have one
+    // (Vault #9). Other vaults say plainly that no agent key exists.
+    setText("agent-note", vault.agent ? vault.agent.note : "No agent key on this vault — pays need the owner's Freighter signature.");
     setText("spent-label", vault.spentLabel);
     var fill = $("spent-fill");
     if (fill) fill.style.width = vault.spentPct + "%";
@@ -330,7 +388,10 @@
     } catch (e) { return iso; }
   }
 
-  var LIVE_FN_LABELS = { pay: "Pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", set_price_band: "Price band set", set_guard_params: "Guard params set" };
+  // agent_pay params: [contract, fn, agent, recipient, amount] — the
+  // amount is params[4], not params[3] as for pay. grant/revoke are
+  // key-lifecycle events, shown as "in" rows with no amount.
+  var LIVE_FN_LABELS = { pay: "Pay", agent_pay: "Agent pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", set_price_band: "Price band set", set_guard_params: "Guard params set", grant_agent: "Agent key granted", revoke_agent: "Agent key revoked" };
 
   function liveActivityEntries(vault, ops) {
     var entries = [];
@@ -350,9 +411,17 @@
       if (fn === "pay") {
         var units = params[3] ? scValI128(params[3].value) : null;
         var usdc = units === null ? null : Number(units) / 1e7;
+        // Only Vault #2's pays really came through Freighter (Will's
+        // own wallet); other vaults' pays were made by script/demo, so
+        // the label must not claim Freighter for them.
+        var via = vault.id === "vault2" ? " — via Freighter" : "";
         // units + UTC day are kept so the live "spent today" sum can use
         // them; the contract's day boundary is UTC (ledger time / 86400).
-        entries.push({ kind: "out", label: usdc === null ? "Pay — via Freighter" : "Pay $" + usdc.toFixed(2) + " — via Freighter", sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: units, day: (op.created_at || "").slice(0, 10) });
+        entries.push({ kind: "out", label: usdc === null ? "Pay" + via : "Pay $" + usdc.toFixed(2) + via, sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: units, day: (op.created_at || "").slice(0, 10) });
+      } else if (fn === "agent_pay") {
+        var aUnits = params[4] ? scValI128(params[4].value) : null;
+        var aUsdc = aUnits === null ? null : Number(aUnits) / 1e7;
+        entries.push({ kind: "out", label: aUsdc === null ? "Agent pay — session key" : "Agent pay $" + aUsdc.toFixed(2) + " — session key", sub: fmtTime(op.created_at), amount: aUsdc === null ? "− USDC" : "−" + aUsdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: aUnits, day: (op.created_at || "").slice(0, 10) });
       } else {
         entries.push({ kind: "in", label: LIVE_FN_LABELS[fn], sub: fmtTime(op.created_at), amount: "—", hash: op.transaction_hash });
       }
@@ -365,9 +434,20 @@
     if (!vault) return Promise.resolve(false);
     // 200 ops: a full day of activity for these vaults fits in one
     // request, so the spent-today sum below is complete, not a window.
-    return fetchJson(HORIZON_URL + "/accounts/" + vault.owner + "/operations?order=desc&limit=200")
-      .then(function (data) {
-        var entries = liveActivityEntries(vault, (data._embedded && data._embedded.records) || []);
+    // Agent-signed txs (source = agent) do NOT appear in the owner's
+    // operations list, so vaults with an agent key fetch the agent's
+    // operations too and merge them (dedupe by hash).
+    var fetches = [fetchJson(HORIZON_URL + "/accounts/" + vault.owner + "/operations?order=desc&limit=200")];
+    if (vault.agent) {
+      fetches.push(fetchJson(HORIZON_URL + "/accounts/" + vault.agent.address + "/operations?order=desc&limit=200"));
+    }
+    return Promise.all(fetches.map(function (p) { return p.catch(function () { return { _embedded: { records: [] } }; }); }))
+      .then(function (datas) {
+        var ops = [];
+        datas.forEach(function (data) {
+          ops = ops.concat((data._embedded && data._embedded.records) || []);
+        });
+        var entries = liveActivityEntries(vault, ops);
         if (entries.length === 0) return false; // keep the static list
         // Merge: live entries first, then static entries the live feed
         // cannot see (dedupe by hash) — e.g. "Vault funded", whose

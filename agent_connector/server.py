@@ -6,6 +6,14 @@ client (Claude Desktop, an agent harness, a scripted agent) can use the
 wallet — with the vault's caps, allowlist and fail-closed price guard
 bounding what the agent can do, even if the agent's key leaks.
 
+Agent mode (Phase 4, per-agent session keys): set AGENT_IDENTITY to an
+identity stem (e.g. ``agent-demo``) and GUARDED_VAULT_ID to the vault
+the agent may spend from. The server then signs with the AGENT's key
+and ``pay`` calls the vault's ``agent_pay`` — the agent's own caps,
+daily cap and expiry are enforced on top of the vault's, and the owner
+key is never loaded. ``get_limits`` reports both the vault caps and
+the agent's own caps + expiry. See docs/AGENT_KEYS.md.
+
 Tools (all live, no mocks):
 - get_balance: vault / owner / merchant USDC balances.
 - get_guard_status: live Reflector + RedStone prices/ages/deviation,
@@ -99,13 +107,18 @@ def get_limits() -> str:
 
 @mcp.tool()
 def pay(recipient: str, amount_usdc: str) -> str:
-    """Pay amount_usdc USDC from Vault #7 to an allowlisted recipient.
+    """Pay amount_usdc USDC from the vault to an allowlisted recipient.
 
-    The vault enforces its policy caps, allowlist, and fail-closed price
-    guard before any payment settles. Blocked pays are never broadcast:
-    the result has ok=false and a reason (stale / deviation / per_tx_cap /
-    daily_cap / recipient / revoked / expired / revert). Demo amount is
-    0.01 USDC; the per-tx cap is 5 USDC.
+    Owner mode (default): signs with the owner's key, calls ``pay``.
+    Agent mode (AGENT_IDENTITY set): signs with the agent's key, calls
+    ``agent_pay`` — the agent's own caps/expiry are enforced on top of
+    the vault's. The vault enforces its policy caps, allowlist, and
+    fail-closed price guard before any payment settles. Blocked pays
+    are never broadcast: the result has ok=false and a reason (stale /
+    deviation / per_tx_cap / daily_cap / recipient / revoked / expired /
+    agent_not_authorized / agent_expired / agent_per_tx_cap /
+    agent_daily_cap / revert). Demo amount is 0.01 USDC; the per-tx
+    cap is 5 USDC (agent keys may be lower).
     """
     try:
         return _ok(vault_core.pay(recipient, amount_usdc))

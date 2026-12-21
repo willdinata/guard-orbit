@@ -29,10 +29,23 @@ verified in this repo; nothing is assumed.
 
 ## Weaknesses — where the user is still exposed
 
-1. **The agent holds the owner's full key.** The vault bounds what the
-   agent can do *with the vault*, but the key itself is a full Stellar
-   account. If it leaks, the attacker can do anything else with that
-   account. There are no per-agent / session keys yet.
+1. **The agent holds the owner's full key — MITIGATED by per-agent
+   session keys (Phase 4, 21 Dec 2026).** The vault used to bound what
+   the agent could do *with the vault*, but the key itself was a full
+   Stellar account. Now the owner grants one agent a scoped key
+   (`grant_agent`: per-tx cap, daily cap, expiry) and the agent pays
+   with its OWN key via `agent_pay` — the agent key can never touch
+   the owner's XLM or anything outside this vault, and the owner
+   revokes one agent instantly (`revoke_agent`). Proven on Vault #9:
+   good agent pay $1 signed by the agent key (Horizon source = agent
+   address), forced #15 block, revoke, post-revoke #13 block, owner
+   pay, re-grant, MCP agent pay. See `docs/AGENT_KEYS.md`.
+   **Residual (honest):** the owner key still exists, and the MCP
+   server in *owner mode* still holds it — agents must run in agent
+   mode (`AGENT_IDENTITY=agent-demo`), owner mode only for the
+   owner's own operations. A leaked agent key also still spends up
+   to its daily cap before anyone notices, so grant small caps and
+   short expiries.
 2. **Testnet only.** No mainnet, no real money flows — the user cannot
    use it for real payments today.
 3. **Oracle dependence.** RedStone testnet ticks are slow (measured
@@ -71,9 +84,11 @@ verified in this repo; nothing is assumed.
    by real agents.
 3. **Mainnet path is direct.** Same contract, real USDC, real
    merchants — the testnet proof transfers without a redesign.
-4. **Session / per-agent keys.** The obvious next feature: scoped keys
-   that can only pay from the vault and never hold the owner key. It
-   removes Weakness 1 entirely.
+4. **Session / per-agent keys — DONE (Phase 4, 21 Dec 2026).** Was
+   the obvious next feature: scoped keys that can only pay from the
+   vault and never hold the owner key. Built and proven on Vault #9
+   (`docs/AGENT_KEYS.md`). The next step in this direction is a fleet
+   view: one owner, many agents, many vaults (see #7).
 5. **Cross-chain deposits + yield.** Circle CCTP (deposit from any
    chain) and Blend (put idle USDC to work) turn the wallet from a
    spender into a treasury.
@@ -112,9 +127,13 @@ verified in this repo; nothing is assumed.
 ## Bottom line
 
 The product's honest position: it solves one real, proven failure
-(the missing-price skip) with a working, owner-tested vault, and the
+(the missing-price skip) with a working, owner-tested vault, the
 both-feeds-wrong-together hole now has an absolute band proven on
-Vault #8 — and its biggest remaining risk is the owner key itself (no
-session keys yet). The next feature that matters most for the user is
-per-agent keys, then mainnet; a Chainlink third feed is a real but
-smaller follow-up (it buys availability, not joint-error correctness).
+Vault #8, and the owner-key risk now has per-agent session keys
+proven on Vault #9 — an agent no longer needs the owner's full key
+to pay. The biggest remaining risks are testnet-only (no real money
+flows yet) and the owner key itself still existing (the MCP server in
+owner mode still holds it; agents must run in agent mode). The next
+feature that matters most for the user is mainnet; a Chainlink third
+feed is a real but smaller follow-up (it buys availability, not
+joint-error correctness).

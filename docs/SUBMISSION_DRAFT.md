@@ -54,13 +54,22 @@ What is proven live on Stellar testnet (all verified on Horizon):
   4,576 s old — past the old 7,200 s single bound, inside the new
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (27 entries).
-- 101/101 tests pass (cargo 33/33, merchant 21/21, dashboard 33/33, agent-connector 14/14).
+  ages, deviation, guard verdict, and an append-only audit log (35 entries).
+- 125/125 tests pass (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23).
 - **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
   (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
   band; forced block by tightening the band to $0.90–$0.95
   (`Error(Contract, #12)` + `blocked:price`/`out_of_band`, no tx hash);
   band restored; recovery pay $5 (`5848fd29…`, ledger 6363521).
+- **Per-agent session keys (Vault #9, 21 Dec 2026):** the owner grants
+  one agent a scoped key (1 USDC/tx, 5 USDC/day, 7-day expiry) and the
+  agent pays with its OWN key via `agent_pay` — good agent pay $1
+  (`c41a52df…`, ledger 6364017, Horizon source = the agent address);
+  forced block on a $5 attempt (`Error(Contract, #15)`
+  `AgentOverPerTxCap`, no tx hash); revoke; post-revoke block
+  (`Error(Contract, #13)` `AgentNotAuthorized`, no tx hash); owner pay
+  $1 (`bd2cb31e…`, ledger 6364019); re-grant; and a $1 agent pay
+  through the MCP server in agent mode (`e519c863…`, ledger 6364053).
 
 **Product surface (added 21 Dec 2026, after Will put the submission on
 hold to build the product first):** an MCP server (`agent_connector/`)
@@ -96,6 +105,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
+| Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` (1 USDC/tx, 5 USDC/day, 7-day expiry); good agent pay, forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
@@ -132,6 +142,18 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | **Blocked $5 (Vault #8, out-of-band — no tx, simulation only)** | `Error(Contract, #12)` `PriceGuardBlocked` + `blocked:price`/`out_of_band` — band tightened to $0.90–$0.95, live price ~$0.9998 outside it while both feeds agreed; nothing signed or submitted |
 | Vault #8 set_price_band restore ($0.95–$1.05) | `f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`, ledger 6363520 |
 | Recovery pay, 5.00 USDC (Vault #8, band proof) | `5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55`, ledger 6363521 |
+| Vault #9 init | `e59ded9b374a7e854ee3fb34cb2727898b4126b1465bcbf1c7fd1a336b7e3644`, ledger 6364011 |
+| Vault #9 set_guard (band defaults $0.95–$1.05) | `4631d050f2414419f778c92e8cf57ee62acd032ec4d3fe515c3b37baa689521f`, ledger 6364012 |
+| Vault #9 add_recipient | `06fec04934636f74dcdedb3a7fafd60a333514d004bf44f3e240f5d3e6e8e342`, ledger 6364013 |
+| Vault #9 fund 100 USDC | `593fe33df2c2cb189f59f7b47839ee777ec51c77c0c6485df9cf4f95f0e788d0`, ledger 6364014 |
+| Grant agent (Vault #9, 1 USDC/tx, 5 USDC/day, 7-day expiry) | `7b5c754c65453dd051d9844ecf57952a7eb5614f67843ff4a12a26c30b394d65`, ledger 6364015 |
+| Good agent pay, 1.00 USDC (Vault #9, signed by the agent key) | `c41a52df22bae842d50d8f54f1d388a8380bc58c5d0a3d204884c3bab7bd1cc2`, ledger 6364017 |
+| **Blocked $5 (Vault #9, agent per-tx cap — no tx, simulation only)** | `Error(Contract, #15)` `AgentOverPerTxCap` + `blocked`/`agent_per_tx_cap` — agent tried $5 against a 1 USDC agent cap; nothing signed or submitted |
+| Revoke agent (Vault #9) | `ec989c23249a610a26d5a707d942fd83217667b504770ac1ef40892632b19db5`, ledger 6364018 |
+| **Blocked $1 after revoke (Vault #9 — no tx, simulation only)** | `Error(Contract, #13)` `AgentNotAuthorized` + `blocked`/`agent_not_authorized` — agent key revoked; nothing signed or submitted |
+| Owner pay, 1.00 USDC (Vault #9, owner path untouched) | `bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a`, ledger 6364019 |
+| Re-grant agent (Vault #9, same caps, new 7-day expiry) | `c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b`, ledger 6364028 |
+| Agent pay via MCP (agent mode), 1.00 USDC (Vault #9) | `e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`, ledger 6364053 |
 | Demo agent pay via MCP, 0.01 USDC (Vault #7) | `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`, ledger 6355064 |
 | Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
 | Good pay (Phase 3) | `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280 |

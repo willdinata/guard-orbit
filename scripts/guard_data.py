@@ -217,15 +217,20 @@ def _read(client, fn, params=(), signer=None, source=None):
 
 # ------------------------------------------------------------- live fetching
 
-def fetch_vault_state():
-    """Live vault config, caps, spent_today, balance, allowlist, guard."""
+def fetch_vault_state(vault_id: str | None = None):
+    """Live vault config, caps, spent_today, balance, allowlist, guard.
+
+    ``vault_id`` defaults to Vault #7 (the original demo vault); pass
+    another vault contract ID to read that vault instead.
+    """
     from stellar_sdk import Network
     from stellar_sdk.contract import ContractClient
 
-    vault = ContractClient(VAULT, RPC_URL, Network.TESTNET_NETWORK_PASSPHRASE)
+    vault_id = vault_id or VAULT
+    vault = ContractClient(vault_id, RPC_URL, Network.TESTNET_NETWORK_PASSPHRASE)
     config = _read(vault, "get_config")
     return {
-        "vault": VAULT,
+        "vault": vault_id,
         "owner": config.get("owner"),
         "token": config.get("token"),
         "per_tx_cap": config.get("per_tx_cap"),

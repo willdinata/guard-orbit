@@ -37,12 +37,23 @@
 //! `price_guard` contract): one deploy, one auth/storage/events surface,
 //! and the guard's only external calls are vault -> oracle reads either
 //! way (see `docs/PRICE_GUARD.md` for the justification).
+//!
+//! Phase 4 per-agent session keys (this version) — see
+//! `docs/AGENT_KEYS.md` for the full design. `pay` requires the OWNER's
+//! signature, so an agent must hold the owner's full key to pay — a key
+//! that is full-power outside the vault too. `agent_pay` lets the owner
+//! grant a scoped key to ONE agent: the agent signs with its OWN key,
+//! and the vault enforces the agent's own per-tx cap, daily cap and
+//! expiry on top of the vault's caps, allowlist and price guard. The
+//! owner revokes a single agent key instantly (`revoke_agent`) without
+//! touching the owner key or any other agent's key. A leaked agent key
+//! can only do what that agent was granted — never more.
 
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token, Address, Env, IntoVal, String,
-    Symbol, U256, Vec,
+    contract, contracterror, contractimpl, contracttype, token, Address, Env, IntoVal, Map,
+    String, Symbol, U256, Vec,
 };
 
 #[contracttype]
@@ -185,6 +196,25 @@ pub struct DaySpend {
     pub spent: i128,
 }
 
+// --- Phase 4: per-agent session keys (see docs/AGENT_KEYS.md) ---
+
+/// A scoped key granted to ONE agent. The agent signs `agent_pay` with
+/// its own key; the vault enforces these caps (in the token's smallest
+/// units) on top of the vault's own caps, allowlist and price guard.
+/// `allowed: false` means revoked — the entry is kept (so `get_agent`
+/// still shows it) instead of deleted, and re-granting the same address
+/// restores it with new caps.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentKey {
+    pub allowed: bool,
+    pub per_tx_cap: i128,
+    pub daily_cap: i128,
+    /// Unix timestamp after which the agent key stops working.
+    /// 0 = never expires.
+    pub expiry: u64,
+}
+
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -205,6 +235,17 @@ pub enum Error {
     /// divergent price, or the guard is not configured). The reason is in
     /// the `blocked:price` event.
     PriceGuardBlocked = 12,
+    /// `agent_pay` from an address that was never granted a key, or
+    /// whose key was revoked (`revoke_agent`).
+    AgentNotAuthorized = 13,
+    /// The agent key's expiry timestamp has passed.
+    AgentExpired = 14,
+    /// The payment exceeds the AGENT's own per-transaction cap
+    /// (distinct from #6, the vault's per-tx cap).
+    AgentOverPerTxCap = 15,
+    /// The payment would exceed the AGENT's own daily cap (distinct
+    /// from #7, the vault's daily cap).
+    AgentOverDailyCap = 16,
 }
 
 const CONFIG: Symbol = Symbol::short("config");
@@ -212,6 +253,10 @@ const ALLOW: Symbol = Symbol::short("allow");
 const SPEND: Symbol = Symbol::short("spend");
 const PEND: Symbol = Symbol::short("pend");
 const GUARD: Symbol = Symbol::short("guard");
+/// Agent registry: Map<Address, AgentKey> (Phase 4 session keys).
+const AGENTS: Symbol = Symbol::short("agents");
+/// Per-agent daily spend: Map<Address, DaySpend> (Phase 4 session keys).
+const ASPEND: Symbol = Symbol::short("aspend");
 
 fn config(env: &Env) -> Config {
     env.storage()
@@ -225,6 +270,35 @@ fn day_spend(env: &Env) -> DaySpend {
         day: env.ledger().timestamp() / 86400,
         spent: 0,
     })
+}
+
+/// The whole agent registry (empty map when nothing was ever granted).
+fn agents(env: &Env) -> Map<Address, AgentKey> {
+    env.storage().instance().get(&AGENTS).unwrap_or(Map::new(env))
+}
+
+/// The whole per-agent daily-spend map (empty when no agent ever paid).
+fn agent_spends(env: &Env) -> Map<Address, DaySpend> {
+    env.storage()
+        .instance()
+        .get(&ASPEND)
+        .unwrap_or(Map::new(env))
+}
+
+/// An agent's stored day-spend record (a fresh DaySpend for today when
+/// the agent never paid). Callers reset it when `spend.day != today`,
+/// mirroring `day_spend` / `pay`.
+fn agent_spend(env: &Env, agent: &Address) -> DaySpend {
+    agent_spends(env).get(agent.clone()).unwrap_or(DaySpend {
+        day: env.ledger().timestamp() / 86400,
+        spent: 0,
+    })
+}
+
+fn set_agent_spend(env: &Env, agent: &Address, spend: &DaySpend) {
+    let mut map = agent_spends(env);
+    map.set(agent.clone(), spend.clone());
+    env.storage().instance().set(&ASPEND, &map);
 }
 
 fn pending_caps(env: &Env) -> Option<PendingCaps> {
@@ -767,6 +841,255 @@ impl GuardedWallet {
         Ok(())
     }
 
+    /// Owner-only: grant (or re-grant) a per-agent session key.
+    ///
+    /// The agent's caps must be > 0 and <= the vault's CURRENTLY
+    /// effective caps — a raise of the vault caps later does NOT raise
+    /// an agent's caps; re-grant to raise them. `expiry` is a unix
+    /// timestamp after which the key stops working; 0 = never expires.
+    /// A revoked agent can be re-granted: this overwrites the stored
+    /// key with `allowed: true` and the new caps. Emits `agent_granted`
+    /// with (agent, per_tx_cap, daily_cap, expiry).
+    pub fn grant_agent(
+        env: Env,
+        agent: Address,
+        per_tx_cap: i128,
+        daily_cap: i128,
+        expiry: u64,
+    ) -> Result<(), Error> {
+        let cfg = config(&env);
+        cfg.owner.require_auth();
+        if cfg.revoked {
+            return Err(Error::Revoked);
+        }
+        // Compare against the effective caps, settling any due raise
+        // first (same promotion `pay` does).
+        let cfg = promote_pending(&env, &cfg);
+        if per_tx_cap <= 0
+            || daily_cap <= 0
+            || per_tx_cap > cfg.per_tx_cap
+            || daily_cap > cfg.daily_cap
+        {
+            return Err(Error::BadCap);
+        }
+        let mut map = agents(&env);
+        map.set(
+            agent.clone(),
+            AgentKey {
+                allowed: true,
+                per_tx_cap,
+                daily_cap,
+                expiry,
+            },
+        );
+        env.storage().instance().set(&AGENTS, &map);
+        env.events().publish(
+            (Symbol::new(&env, "agent_granted"),),
+            (agent, per_tx_cap, daily_cap, expiry),
+        );
+        Ok(())
+    }
+
+    /// Owner-only: revoke an agent's session key, instantly. The entry
+    /// is kept with `allowed: false` (so `get_agent` still shows it and
+    /// the website can display "revoked") instead of being deleted.
+    /// Revoking an address that was never granted is a no-op success.
+    /// Emits `agent_revoked` with the agent address.
+    pub fn revoke_agent(env: Env, agent: Address) -> Result<(), Error> {
+        let cfg = config(&env);
+        cfg.owner.require_auth();
+        if cfg.revoked {
+            return Err(Error::Revoked);
+        }
+        let mut map = agents(&env);
+        if let Some(mut key) = map.get(agent.clone()) {
+            key.allowed = false;
+            map.set(agent.clone(), key);
+            env.storage().instance().set(&AGENTS, &map);
+            env.events().publish(
+                (Symbol::new(&env, "agent_revoked"),),
+                agent,
+            );
+        }
+        Ok(())
+    }
+
+    /// Pay `amount` of the vault's token to an allowlisted recipient,
+    /// signed by a GRANTED agent's own key — never the owner's.
+    ///
+    /// Checks, in order (fail-closed: any failure reverts, no payment):
+    /// 0. price guard — same check 0 as `pay`, including the absolute
+    ///    band (emits `blocked:price`, reverts `PriceGuardBlocked`)
+    /// 1. vault initialised and not revoked (emits `blocked:revoked`)
+    /// 2. vault not expired (emits `blocked:expired`)
+    /// 3. agent registered + allowed (emits `blocked:agent_not_authorized`,
+    ///    reverts `AgentNotAuthorized` #13) and not expired (emits
+    ///    `blocked:agent_expired`, reverts `AgentExpired` #14)
+    /// 4. caller is the agent (the agent's key signs this invocation)
+    /// 5. recipient is allowlisted
+    /// 6. amount > 0, <= agent per-tx cap (emits
+    ///    `blocked:agent_per_tx_cap`, reverts `AgentOverPerTxCap` #15)
+    ///    AND <= vault per-tx cap (#6)
+    /// 7. today's agent spend + amount <= agent daily cap (emits
+    ///    `blocked:agent_daily_cap`, reverts `AgentOverDailyCap` #16)
+    ///    AND today's vault spend + amount <= vault daily cap (#7)
+    /// 8. vault balance covers the payment
+    ///
+    /// On success both spend counters advance and the event is
+    /// `agent_paid` with (agent, recipient, amount,
+    /// agent_spent_today_after) — distinct from `paid`, so the audit
+    /// log and the website can tell an agent pay from an owner pay.
+    pub fn agent_pay(
+        env: Env,
+        agent: Address,
+        recipient: Address,
+        amount: i128,
+    ) -> Result<(), Error> {
+        // Check 0 — fail-closed price guard, before any policy check.
+        check_price_guard(&env)?;
+        let cfg = config(&env);
+        if cfg.revoked {
+            env.events().publish(
+                (Symbol::new(&env, "blocked"), Symbol::new(&env, "revoked")),
+                agent.clone(),
+            );
+            return Err(Error::Revoked);
+        }
+        if cfg.expiry != 0 && env.ledger().timestamp() >= cfg.expiry {
+            env.events().publish(
+                (Symbol::new(&env, "blocked"), Symbol::new(&env, "expired")),
+                agent.clone(),
+            );
+            return Err(Error::Expired);
+        }
+        let key = match agents(&env).get(agent.clone()) {
+            Some(k) if k.allowed => k,
+            _ => {
+                env.events().publish(
+                    (
+                        Symbol::new(&env, "blocked"),
+                        Symbol::new(&env, "agent_not_authorized"),
+                    ),
+                    agent.clone(),
+                );
+                return Err(Error::AgentNotAuthorized);
+            }
+        };
+        if key.expiry != 0 && env.ledger().timestamp() >= key.expiry {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "agent_expired"),
+                ),
+                agent.clone(),
+            );
+            return Err(Error::AgentExpired);
+        }
+        // Promote any cap raise whose delay has elapsed, then use the
+        // effective caps for every check below.
+        let cfg = promote_pending(&env, &cfg);
+        // The AGENT's key signs — never the owner's.
+        agent.require_auth();
+        if amount <= 0 {
+            return Err(Error::BadAmount);
+        }
+        let allow: Vec<Address> = env.storage().instance().get(&ALLOW).unwrap();
+        if !allow.contains(&recipient) {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "recipient"),
+                ),
+                recipient.clone(),
+            );
+            return Err(Error::RecipientNotAllowed);
+        }
+        if amount > key.per_tx_cap {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "agent_per_tx_cap"),
+                ),
+                amount,
+            );
+            return Err(Error::AgentOverPerTxCap);
+        }
+        if amount > cfg.per_tx_cap {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "per_tx_cap"),
+                ),
+                amount,
+            );
+            return Err(Error::OverPerTxCap);
+        }
+        let today = env.ledger().timestamp() / 86400;
+        let mut aspent = agent_spend(&env, &agent);
+        if aspent.day != today {
+            aspent = DaySpend { day: today, spent: 0 };
+        }
+        if aspent.spent + amount > key.daily_cap {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "agent_daily_cap"),
+                ),
+                amount,
+            );
+            return Err(Error::AgentOverDailyCap);
+        }
+        let mut spend = day_spend(&env);
+        if spend.day != today {
+            spend = DaySpend { day: today, spent: 0 };
+        }
+        if spend.spent + amount > cfg.daily_cap {
+            env.events().publish(
+                (
+                    Symbol::new(&env, "blocked"),
+                    Symbol::new(&env, "daily_cap"),
+                ),
+                amount,
+            );
+            return Err(Error::OverDailyCap);
+        }
+        let client = token::Client::new(&env, &cfg.token);
+        let vault = env.current_contract_address();
+        if client.balance(&vault) < amount {
+            return Err(Error::InsufficientBalance);
+        }
+        client.transfer(&vault, &recipient, &amount);
+        spend.spent += amount;
+        env.storage().instance().set(&SPEND, &spend);
+        aspent.spent += amount;
+        set_agent_spend(&env, &agent, &aspent);
+        env.events().publish(
+            (Symbol::new(&env, "agent_paid"),),
+            (agent, recipient, amount, aspent.spent),
+        );
+        Ok(())
+    }
+
+    // --- read-only views (for the dashboard / judges) ---
+
+    /// The agent's session key, or None when the address was never
+    /// granted one. A revoked key is returned with `allowed: false`.
+    pub fn get_agent(env: Env, agent: Address) -> Option<AgentKey> {
+        agents(&env).get(agent)
+    }
+
+    /// How much the agent has spent today (0 when the agent never paid,
+    /// or its last payment was on an earlier UTC day).
+    pub fn get_agent_spent_today(env: Env, agent: Address) -> i128 {
+        let today = env.ledger().timestamp() / 86400;
+        let spend = agent_spend(&env, &agent);
+        if spend.day == today {
+            spend.spent
+        } else {
+            0
+        }
+    }
+
     // --- read-only views (for the dashboard / judges) ---
 
     pub fn get_config(env: Env) -> Config {
@@ -806,7 +1129,7 @@ impl GuardedWallet {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "guarded-wallet 0.5.0 phase-3c-price-band")
+        String::from_str(&env, "guarded-wallet 0.6.0 phase-4-agent-keys")
     }
 }
 

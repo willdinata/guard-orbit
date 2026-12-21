@@ -23,6 +23,12 @@
  *   The page loads only that bundle — no esm.sh at runtime. (On 21 Dec
  *   2026 the esm.sh imports failed to load on Will's phone over slow
  *   LTE within the page's 10s watchdog, so Connect was dead.)
+ * - ASSEMBLE BEFORE SIGNING (fixed 21 Dec 2026): after simulation the
+ *   transaction must be assembled (StellarSdk.rpc.assembleTransaction)
+ *   to attach the footprint + resource fee + auths. The old code signed
+ *   the raw tx: the RPC returned a hash but the transaction could never
+ *   be included, so the page timed out at "submitted but not confirmed
+ *   within 60s" — Will's Vault #2 init, hash c672a0fc…, never landed.
  * - NETWORK CHECK IS FAIL-CLOSED (fixed 21 Dec 2026): Freighter must
  *   provably report Stellar Testnet before any signing. The old check
  *   passed silently when getNetwork() errored or returned nothing (mobile
@@ -334,9 +340,14 @@ async function pay() {
       StellarSdk.nativeToScVal(PAY_UNITS, { type: "i128" }),
     ]);
     setStatus("Simulating (the guard + policy are checked before anything is signed)…");
-    await simulateOrThrow(tx, "Pay");
+    const sim = await simulateOrThrow(tx, "Pay");
+    // Assemble the simulated transaction (footprint + resource fee +
+    // auths) BEFORE signing. Signing the raw tx skips this: the RPC
+    // returns a hash but the transaction can never be included — seen
+    // 21 Dec 2026 as "submitted but not confirmed within 60s".
+    const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
     setStatus("Approve the transaction in Freighter…");
-    const hash = await signAndSubmit(tx, addr.address, "Pay");
+    const hash = await signAndSubmit(readyTx, addr.address, "Pay");
     setStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
     setStatus("Paid 0.01 USDC to the merchant. Vault balance updated below.", "ok");
@@ -406,9 +417,12 @@ async function initializeVault() {
       const step = steps[i];
       setStatus(`Setup step ${i + 1}/3: ${step.label} — simulating…`);
       const tx = await buildTx(address, v.address, step.fn, step.args);
-      await simulateOrThrow(tx, `Setup step ${i + 1} (${step.fn})`);
+      const sim = await simulateOrThrow(tx, `Setup step ${i + 1} (${step.fn})`);
+      // Assemble before signing — see the note in pay(): a raw tx gets a
+      // hash from the RPC but can never be included (no footprint/fee).
+      const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
       setStatus(`Setup step ${i + 1}/3: ${step.label} — approve in Freighter…`);
-      const hash = await signAndSubmit(tx, address, `Setup step ${i + 1} (${step.fn})`);
+      const hash = await signAndSubmit(readyTx, address, `Setup step ${i + 1} (${step.fn})`);
       const confirmed = await waitForTx(hash);
       hashes.push({ label: step.fn, hash, ledger: confirmed.ledger });
     }

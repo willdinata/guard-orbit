@@ -758,3 +758,18 @@ initializeVault(), the connected status shows the detected network, and
 signTransaction times out after 120s instead of hanging forever.
 Bundle rebuilt (680,466 bytes, no esm.sh). Still waiting on Will: switch
 Freighter to Testnet, refresh the page, retry setup.
+
+## Assemble-before-signing fix — 21 Dec 2026 ~14:24 WIB
+
+Will's Vault #2 init got a hash (c672a0fc…) but the page timed out at
+"submitted but not confirmed within 60s", and the hash never landed
+on-chain (his history still only the Friendbot tx, balance untouched).
+Root cause in website/soroban.js: pay() and initializeVault() simulated
+the tx but signed the RAW transaction — the simulation's footprint +
+resource fee + auths were discarded. The RPC returns a hash for the raw
+envelope, but it can never be included. Verified in Node with the exact
+website calls: raw init tx fee 100, XDR 384 chars; after
+StellarSdk.rpc.assembleTransaction(raw, sim).build() fee 367,288
+(minResourceFee + 100), XDR 800 chars. Fix: assemble between simulate
+and sign in both flows. Bundle rebuilt (680,550 bytes, no esm.sh).
+Still waiting on Will: refresh the page and retry setup.

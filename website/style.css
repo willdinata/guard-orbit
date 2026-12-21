@@ -150,5 +150,89 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .pay-result { font-size: .85rem; margin: 12px 0 0; word-break: break-all; }
 .pay-result:empty { display: none; }
 
+/* Register / login gate (first entry). Hidden by default; the
+ * .logged-out class on .phone hides the app and shows the gate. */
+.auth-gate { display: none; max-width: 520px; margin: 24px auto 0; }
+.phone.logged-out > header,
+.phone.logged-out > main,
+.phone.logged-out > footer { display: none; }
+.phone.logged-out > .auth-gate { display: block; }
+.auth-tabs { display: flex; gap: 8px; margin: 4px 0 8px; }
+.auth-tab {
+  flex: 1; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.auth-tab.active { background: var(--black); color: var(--gold-text); border-color: var(--black); }
+.appbar-right { display: flex; align-items: center; gap: 8px; }
+.auth-user { font-size: .85rem; color: var(--muted); }
+.auth-logout {
+  background: none; border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px 10px; font: inherit; font-size: .85rem; cursor: pointer; color: var(--text);
+}
+
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8px 0 0; }
 footer p { margin: 4px 0; }
+
+/* Desktop layout — the site is responsive: same pages, wider grid.
+ * Below 900px everything stays the single phone column as before. */
+@media (min-width: 900px) {
+  .phone { max-width: 1120px; padding: 0 32px 48px; }
+  .appbar { padding: 24px 2px 18px; }
+  .appname { font-size: 1.2rem; }
+  .balance { font-size: 3.2rem; }
+
+  /* Public site: two columns — balance full width, then Limits +
+   * Allowlist | Pay + Try the guard, then Activity + Price guard full
+   * width. */
+  main:not(.dash-main):not(.login-main) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
+  main:not(.dash-main):not(.login-main) > .balance-card { grid-column: 1 / -1; }
+  main:not(.dash-main):not(.login-main) > section[aria-label="Activity"] { grid-column: 1 / -1; }
+  main:not(.dash-main):not(.login-main) > section[aria-label="Price guard"] { grid-column: 1 / -1; }
+
+  /* Login: narrow centered card, not a full-width stretch. */
+  .login-main { max-width: 520px; margin: 0 auto; }
+
+  /* Dashboard: sidebar menu on the left, pages on the right. */
+  .dash-main { display: grid; grid-template-columns: 220px 1fr; gap: 0 24px; align-items: start; }
+  .dash-main > .vault-pick { grid-column: 1 / -1; }
+  .dash-main > .dash-menu {
+    grid-column: 1; grid-row: 2; flex-direction: column; overflow: visible;
+    position: sticky; top: 16px; margin: 0;
+  }
+  .dash-main > .dash-menu .dash-menu-btn { text-align: left; }
+  .dash-main > .dash-page { grid-column: 2; grid-row: 2; min-width: 0; }
+}
+
+/* Owner login + dashboard */
+.field-label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+.field-input {
+  width: 100%; font-family: var(--font); font-size: 1rem; color: var(--text);
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 4px;
+}
+.field-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.link-btn { background: none; border: none; color: var(--accent); font-size: .85rem; font-family: var(--font); cursor: pointer; padding: 0; }
+.link-btn:hover { text-decoration: underline; }
+
+.dash-menu { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 4px; }
+.dash-menu-btn {
+  flex: none; background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+  border-radius: 999px; padding: 6px 14px; font-size: .85rem; font-weight: 600;
+  cursor: pointer; font-family: var(--font);
+}
+.dash-menu-btn:hover { border-color: var(--accent); color: var(--text); }
+.dash-menu-btn.active { background: var(--black); color: var(--gold-text); border-color: var(--black); }
+
+.dash-page[hidden] { display: none; }
+.dash-tx { border-top: 1px solid var(--border); }
+.dash-tx:first-child { border-top: none; }
+.memo-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 0 12px 46px; }
+.memo-text { font-size: .85rem; color: var(--muted); }
+.memo-text::before { content: "📝 "; }
+.memo-input { flex: 1; min-width: 180px; margin-bottom: 0; }
+.memo-save { padding: 8px 14px; font-size: .85rem; }
+
+.blocked-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.blocked-card p { margin: 4px 0; }
+.blocked-title { font-weight: 700; color: var(--red); }

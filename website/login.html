@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner login — Guard Orbit</title>
+<meta name="description" content="Owner login for the Guard Orbit demo dashboard (judges).">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="phone">
+  <header class="appbar">
+    <div class="appbar-left">
+      <span class="shield" aria-hidden="true">🛡️</span>
+      <span class="appname">Guard Orbit</span>
+    </div>
+    <span class="pill pill-testnet">Stellar testnet</span>
+  </header>
+
+  <main class="login-main">
+    <section class="card" aria-label="Owner login">
+      <h2>Owner login</h2>
+      <p class="muted">Sign in to open the owner dashboard — live balances, activity with memos, agents, blocked payments, allowlist and guard health.</p>
+      <form id="login-form" autocomplete="off">
+        <label class="field-label" for="login-user">Username</label>
+        <input class="field-input" id="login-user" type="text" autocomplete="username" placeholder="Username" required>
+        <label class="field-label" for="login-pass">Password</label>
+        <input class="field-input" id="login-pass" type="password" autocomplete="current-password" placeholder="Password" required>
+        <p class="pay-status error" id="login-error" hidden>Wrong username or password — try again.</p>
+        <div class="pay-actions">
+          <button class="btn-pay primary" id="login-btn" type="submit">Log in</button>
+        </div>
+      </form>
+      <p class="muted">Demo login for judges — username <code>test</code>, password <code>guardorbit</code>. This is a demo gate, not real authentication: the credentials are public in the repo and the check runs in your browser. No real funds are involved (testnet only).</p>
+      <p class="muted"><a href="index.html">← Back to the public site</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Testnet only — no real funds.</p>
+    <p>Built for <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit</a> · <a href="https://github.com/willdinata/guard-orbit" target="_blank" rel="noopener">GitHub ↗</a></p>
+  </footer>
+</div>
+
+<script>
+  // Demo gate for judges only: the check runs entirely in the browser
+  // and the credentials are public by design. Nothing here is real
+  // security — the vault itself is protected by its contract, not by
+  // this page. A successful login only unlocks the dashboard view.
+  (function () {
+    "use strict";
+    var form = document.getElementById("login-form");
+    var userEl = document.getElementById("login-user");
+    var passEl = document.getElementById("login-pass");
+    var errEl = document.getElementById("login-error");
+    if (sessionStorage.getItem("guardorbit:owner") === "test") {
+      window.location.replace("dashboard.html");
+      return;
+    }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (userEl.value.trim() === "test" && passEl.value === "guardorbit") {
+        sessionStorage.setItem("guardorbit:owner", "test");
+        window.location.replace("dashboard.html");
+      } else {
+        errEl.hidden = false;
+        passEl.value = "";
+        passEl.focus();
+      }
+    });
+  })();
+</script>
+</body>
+</html>

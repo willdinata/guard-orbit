@@ -9,12 +9,44 @@
 </head>
 <body>
 <div class="phone">
+  <!-- REGISTER / LOGIN GATE — shown at first entry until the visitor
+       registers or logs in (see auth.js). Accounts live in this browser
+       only; the judges' demo account is test / guardorbit. -->
+  <section class="card auth-gate" id="auth-gate" aria-label="Daftar atau masuk">
+    <h2>Guard Orbit</h2>
+    <p class="muted">Daftar atau masuk untuk memakai platform. Akun tersimpan di browser ini saja (demo) — username dan password saja, tidak ada data lain.</p>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="auth-tab-login" type="button">Masuk</button>
+      <button class="auth-tab" id="auth-tab-register" type="button">Daftar</button>
+    </div>
+    <form id="auth-form-login">
+      <label class="field-label" for="login-username">Username</label>
+      <input class="field-input" id="login-username" type="text" autocomplete="username" placeholder="Username">
+      <label class="field-label" for="login-password">Password</label>
+      <input class="field-input" id="login-password" type="password" autocomplete="current-password" placeholder="Password">
+      <p><button class="btn-pay primary" type="submit">Masuk</button></p>
+    </form>
+    <form id="auth-form-register" hidden>
+      <label class="field-label" for="register-username">Username</label>
+      <input class="field-input" id="register-username" type="text" autocomplete="username" placeholder="Pilih username">
+      <label class="field-label" for="register-password">Password</label>
+      <input class="field-input" id="register-password" type="password" autocomplete="new-password" placeholder="Pilih password">
+      <p><button class="btn-pay primary" type="submit">Daftar</button></p>
+    </form>
+    <p class="pay-status" id="auth-status"></p>
+    <p class="muted">Demo juri — username <code>test</code>, password <code>guardorbit</code>.</p>
+  </section>
+
   <header class="appbar">
     <div class="appbar-left">
       <span class="shield" aria-hidden="true">🛡️</span>
       <span class="appname">Guard Orbit</span>
     </div>
-    <span class="pill pill-testnet">Stellar testnet</span>
+    <div class="appbar-right">
+      <span class="pill pill-testnet">Stellar testnet</span>
+      <span class="auth-user" id="auth-user"></span>
+      <button class="auth-logout" id="logout-btn" type="button">Keluar</button>
+    </div>
   </header>
 
   <main>
@@ -219,10 +251,11 @@
 
   <footer>
     <p>Testnet only — no real funds.</p>
-    <p>Built for <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit</a> · <a href="https://github.com/willdinata/guard-orbit" target="_blank" rel="noopener">GitHub ↗</a></p>
+    <p>Built for <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit" target="_blank" rel="noopener">Stellar Hacks: Full Orbit</a> · <a href="https://github.com/willdinata/guard-orbit" target="_blank" rel="noopener">GitHub ↗</a> · <a href="login.html">Owner dashboard →</a></p>
   </footer>
 </div>
 
+<script src="auth.js"></script>
 <script src="app.js"></script>
 <script type="module" src="soroban.bundle.js"></script>
 <script type="module" src="create-vault.bundle.js"></script>

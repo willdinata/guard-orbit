@@ -191,6 +191,9 @@ check("one-tap demo button exists and logs in without typing", /id="auth-demo-bt
 check("demo account starts empty like any new user (no Vault #2 default)", !appJs.includes('guardedSelectedVaultId = "vault2"') && !appJs.includes('user === "test"'));
 check("demo vault chips hidden for every account", !/currentUser\(\) === "test"/.test(appJs));
 check("demo vault data kept for Try-the-guard", /id: "vault2"/.test(appJs) && /id: "vault9"/.test(appJs));
+check("demo logout + fresh demo login wipe the demo account's stored vaults", /function clearDemoAccountData/.test(authJs) && /localStorage\.removeItem\(DEMO_VAULT_KEY\)/.test(authJs) && /localStorage\.removeItem\(DEMO_VAULTS_KEY\)/.test(authJs));
+check("demo reset touches only the demo username's keys", /DEMO_VAULT_KEY = "guard-orbit-my-vault:" \+ DEMO_USER/.test(authJs) && /if \(user === DEMO_USER\) clearDemoAccountData/.test(authJs));
+check("demo transitions reload so no stale vault survives", /window\.location\.reload\(\)/.test(authJs) && /reloadPage\(\)/.test(authJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

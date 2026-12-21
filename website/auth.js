@@ -12,6 +12,15 @@
  *   (21 Dec 2026): no email, no name, no other field.
  * - The judges' demo account (test / guardorbit) is accepted without
  *   registration, the same credentials as the owner-dashboard login.
+ * - DEMO RESET (Will, 21 Dec 2026 22:41 WIB): the demo account is a
+ *   fresh user every time — on logout, and on every fresh login, its
+ *   stored vaults are wiped, so it always starts empty ("setiap logout
+ *   harus kembali seperti akun awal, dan harus seperti itu terus
+ *   menerus!"). Registered accounts are NEVER touched: their keys are
+ *   per-username and only the demo username's keys are removed. A page
+ *   reload after the wipe guarantees no stale in-memory vault or picker
+ *   chip survives the transition; a plain reload mid-session does NOT
+ *   wipe anything, so a vault being built survives a refresh.
  * - Passwords are hashed with SHA-256 (WebCrypto) before storage; the
  *   plain password is never written anywhere. If WebCrypto is
  *   unavailable the gate fails closed with a plain error.
@@ -47,6 +56,43 @@
   }
   function clearSession() {
     try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function reloadPage() {
+    try { if (window.location && window.location.reload) window.location.reload(); } catch (e) {}
+  }
+
+  // Demo reset (Will, 21 Dec 2026 22:41 WIB): wipe the demo account's
+  // stored vaults — the single key, the list key, and the recipient
+  // notes that belonged to those vaults (notes are keyed by vault
+  // address, not username). Only the demo username's keys are touched;
+  // registered accounts keep everything.
+  var DEMO_VAULT_KEY = "guard-orbit-my-vault:" + DEMO_USER;
+  var DEMO_VAULTS_KEY = "guard-orbit-my-vaults:" + DEMO_USER;
+  function clearDemoAccountData() {
+    var addresses = [];
+    function collect(key) {
+      try {
+        var raw = localStorage.getItem(key);
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        var list = Array.isArray(parsed) ? parsed : [parsed];
+        list.forEach(function (v) { if (v && v.address) addresses.push(v.address); });
+      } catch (e) {}
+    }
+    collect(DEMO_VAULT_KEY);
+    collect(DEMO_VAULTS_KEY);
+    try { localStorage.removeItem(DEMO_VAULT_KEY); } catch (e) {}
+    try { localStorage.removeItem(DEMO_VAULTS_KEY); } catch (e) {}
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        for (var j = 0; j < addresses.length; j++) {
+          if (k.indexOf("guard-orbit-recipient-note:" + addresses[j] + ":") === 0) localStorage.removeItem(k);
+        }
+      }
+    } catch (e) {}
   }
 
   function sha256Hex(text) {
@@ -110,11 +156,14 @@
   // credentials or on a browser's password autofill (21 Dec 2026
   // 22:05–22:07 WIB: Minju's browser kept forcing the saved test5
   // login as a pair and refused manual entry of test / guardorbit).
-  // Same demo check as onLogin — no storage involved.
+  // Same demo check as onLogin — no storage involved. A fresh demo
+  // login always starts empty: any vault a previous demo session left
+  // behind is wiped first (Will, 21 Dec 2026 22:41 WIB), then the page
+  // reloads so the empty state renders from clean state.
   function onDemo() {
+    clearDemoAccountData();
     setSession(DEMO_USER);
-    showApp(DEMO_USER);
-    applyAccount();
+    reloadPage();
   }
 
   function onLogin(e) {
@@ -123,9 +172,9 @@
     var password = $("login-password").value || "";
     if (!username || !password) { setStatus("Isi username dan password.", "error"); return; }
     if (username === DEMO_USER && password === DEMO_PASS) {
+      clearDemoAccountData();
       setSession(username);
-      showApp(username);
-      applyAccount();
+      reloadPage();
       return;
     }
     sha256Hex(password).then(function (hash) {
@@ -182,6 +231,11 @@
   }
 
   function onLogout() {
+    var user = currentUser();
+    // Demo logout resets the demo account to its initial empty state
+    // (Will, 21 Dec 2026 22:41 WIB) — registered accounts log out
+    // untouched and keep their vaults.
+    if (user === DEMO_USER) clearDemoAccountData();
     clearSession();
     var loginPass = $("login-password");
     var registerPass = $("register-password");
@@ -189,6 +243,7 @@
     if (registerPass) registerPass.value = "";
     switchTab("login");
     showGate();
+    if (user === DEMO_USER) reloadPage();
   }
 
   document.addEventListener("DOMContentLoaded", function () {

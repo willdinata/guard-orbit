@@ -39,11 +39,14 @@ function makeEl() {
 }
 function makeStore() {
   const m = new Map();
-  return {
+  const store = {
     getItem: (k) => (m.has(k) ? m.get(k) : null),
     setItem: (k, v) => m.set(k, String(v)),
     removeItem: (k) => m.delete(k),
+    key: (i) => Array.from(m.keys())[i] || null,
   };
+  Object.defineProperty(store, "length", { get: () => m.size });
+  return store;
 }
 
 const ids = ["auth-form-login", "auth-form-register", "auth-tab-login", "auth-tab-register",
@@ -71,6 +74,8 @@ sandbox.window.crypto = {
       Promise.resolve(crypto.createHash("sha256").update(Buffer.from(data)).digest()),
   },
 };
+let reloads = 0;
+sandbox.window.location = { reload: () => { reloads++; } };
 
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox);
@@ -121,6 +126,31 @@ const logout = () => els["logout-btn"]._handlers.click();
   logout();
   els["auth-demo-btn"]._handlers.click();
   check("one-tap demo button logs in with empty storage", session() === "test", "session=" + session());
+
+  // 6. Demo reset (Will 21 Dec 2026 22:41 WIB): every demo logout —
+  // and every fresh demo login — wipes the demo account's stored
+  // vaults, so it always starts empty. Registered accounts are never
+  // touched.
+  const DEMO_ADDR = "C" + "A".repeat(55);
+  const seedDemoVaults = () => {
+    sandbox.localStorage.setItem("guard-orbit-my-vault:test", JSON.stringify({ address: DEMO_ADDR, owner: "G" + "B".repeat(55) }));
+    sandbox.localStorage.setItem("guard-orbit-my-vaults:test", JSON.stringify([{ address: DEMO_ADDR, owner: "G" + "B".repeat(55) }]));
+    sandbox.localStorage.setItem("guard-orbit-recipient-note:" + DEMO_ADDR + ":G" + "C".repeat(55), "Merchant");
+  };
+  const demoKeysGone = () =>
+    sandbox.localStorage.getItem("guard-orbit-my-vault:test") === null &&
+    sandbox.localStorage.getItem("guard-orbit-my-vaults:test") === null &&
+    sandbox.localStorage.getItem("guard-orbit-recipient-note:" + DEMO_ADDR + ":G" + "C".repeat(55)) === null;
+  seedDemoVaults();
+  let r0 = reloads;
+  logout(); // logged in as test here, so this is a demo logout
+  check("demo logout wipes the demo vaults + notes and reloads", session() === null && demoKeysGone() && reloads === r0 + 1, "session=" + session() + " reloads=" + reloads);
+  seedDemoVaults();
+  sandbox.localStorage.setItem("guard-orbit-my-vault:test5", JSON.stringify({ address: "C" + "D".repeat(55), owner: "G" + "B".repeat(55) }));
+  r0 = reloads;
+  els["auth-demo-btn"]._handlers.click(); // fresh demo login
+  check("fresh demo login wipes leftover demo vaults and reloads", session() === "test" && demoKeysGone() && reloads === r0 + 1, "session=" + session() + " reloads=" + reloads);
+  check("demo reset never touches a registered account's vault", sandbox.localStorage.getItem("guard-orbit-my-vault:test5") !== null);
 
   console.log(failures === 0 ? "all auth checks passed" : failures + " auth check(s) FAILED");
   process.exit(failures === 0 ? 0 : 1);

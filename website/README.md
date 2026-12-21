@@ -167,12 +167,12 @@ Verified: `stellar contract build` clean; both bundles rebuild clean
 (no esm.sh); the page serves 200 locally with all sections; the
 upload/create/init/guard transactions build and XDR
 round-trip in Node (16 checks) and the balance-key derivation matches
-Vault #2's stored key; `scripts/test-create-vault.mjs` (87 checks:
+Vault #2's stored key; `scripts/test-create-vault.mjs` (90 checks:
 bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
 ids, faucet links, 4-step list, no auto-allowlist step, live allowlist
 wiring, add-recipient form, remove-recipient flow, demo-vault picker hidden for every account, owner note follows the selected vault,
 contract errors translated into plain words, multi-vault list, deposit
-form + SAC-transfer flow wired in the signing bundle, login distinguishes unknown account from wrong password, one-tap demo button, demo account starts empty like any new user — demo vaults are never offered in the picker) passes, and
+form + SAC-transfer flow wired in the signing bundle, login distinguishes unknown account from wrong password, one-tap demo button, demo account starts empty like any new user — demo vaults are never offered in the picker, demo logout + fresh login wipe the demo vaults (registered accounts untouched)) passes, and
 `scripts/test-app-allowlist.cjs` (29 checks: per-account empty state,
 live allowlist rendering, recipient notes, pay picker, Remove button,
 demo chips hidden / owner note per account, two vaults kept side by

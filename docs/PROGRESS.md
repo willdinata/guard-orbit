@@ -1153,3 +1153,82 @@ proof script; (2) the SDK's `decode_scval` returns a dict for
 check; (3) in the mock test env, `mock_auths` replaces the auth
 manager for that call only, which is how the non-owner grant test
 proves `owner.require_auth()` fails for a stranger.
+
+## Try the guard — no signing (21 Dec 2026 ~16:25–16:40 WIB, Will's word)
+
+Will asked whether the "try the guard without signing" button from the
+15:42 WIB feature list was built yet — it was not (session keys came
+first, at his word). He said "Ya, bangun tombolnya sekarang."
+
+**What it is:** a "Try the guard" card on the website, below Pay — any
+visitor (including a judge with no Freighter) runs a REAL Soroban
+simulation against the selected vault. Scenarios: Pay $1, Pay $5,
+Pay $25 (simulated `pay`, source = vault owner) and Agent pay $1
+(simulated `agent_pay`, source = the agent, Vault #9 only — the button
+hides on vaults with no agent key). Every run re-reads live state
+first (get_config, get_guard, get_spent_today, get_balance, get_agent
++ get_agent_spent_today, Reflector lastprice, RedStone
+read_price_data_for_feed) and shows the live headroom next to the
+verdict, so results are current, never stale. The verdict shows the
+real simulation error in plain words, with the blocked reason read
+from the simulation's own `blocked` event (for the price guard, the
+reason symbol comes from the `blocked:price` event's data — e.g.
+`out_of_band`, `stale`, `deviation`).
+
+**Simulation only, by construction:** the invocation is built exactly
+as a real pay would be (same vault, same source account — the auth the
+contract requires is the source account's own signature, so "would
+pass" means the call would succeed once that account signs it),
+simulated with `server.simulateTransaction()`, and never assembled,
+signed, or submitted. The try-guard code path never calls Freighter
+(no isConnected / requestAccess / getAddress / signTransaction) and
+never calls sendTransaction — asserted by the static check in
+`scripts/test-try-guard.mjs`, and behaviourally by the smoke test
+running every scenario in Node, where no Freighter extension exists.
+
+**The band has NO scenario button, deliberately.** A 2-op simulation
+(set_price_band to $0.90–$0.95, then pay $1) was tried live and the
+RPC refuses it: "Transaction contains more than one operation" —
+Soroban only simulates single-operation transactions. The card links
+the real on-chain Vault #8 band-block proof instead (band tightened
+tx `e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c`,
+ledger 6363519 → pay blocked #12 / out_of_band → band restored tx
+`f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`,
+ledger 6363520). No band-block result was fabricated.
+
+**Live verification — 21 Dec 2026 ~16:27 WIB** (Node, same SDK calls
+as the widget; Reflector $0.99978311, age 175 s; RedStone $0.99979946,
+age 19,765 s; deviation 0 bps; both in band):
+- Vault #9 pay $1 (source=owner) → WOULD PASS (no error; auth
+  source_account — the owner would sign it).
+- Vault #9 pay $25 → BLOCKED `HostError: Error(Contract, #6)` +
+  `blocked`/`per_tx_cap` event (no tx hash).
+- Vault #2 pay $1 (source=Will) → BLOCKED `HostError: Error(Contract,
+  #7)` + `blocked`/`daily_cap` — spent today 19.01/20 USDC, so $1
+  honestly does not fit. (This is the live cap, not a failure.)
+- Vault #9 agent_pay $1 (source=agent) → WOULD PASS (no error; auth
+  source_account — the agent IS the source, so its own signature
+  satisfies it). Agent spent 2.00/5 USDC.
+- Vault #9 state at verification: balance 97.00 USDC, spent 3.00/20;
+  Vault #2: balance 80.99 USDC, spent 19.01/20; Vault #8: balance
+  90.00 USDC, spent 10.00/20. All four simulations recorded in
+  `data/audit.json` (39 entries total) with outcome `simulated`, kind
+  `simulated`, tx_hash null, ledger null, and a note starting
+  "SIMULATION ONLY" — the audit summary counts them separately and
+  the paid total (42.11 USDC) is unchanged.
+
+**Tests:** `scripts/test-try-guard.mjs` — Node DOM-stub smoke test of
+the BUILT bundle against live testnet: 21 checks, all pass (bundle
+loads, agent button shows/hides per vault, the four scenarios above
+with the same verdicts, the static no-Freighter/no-submit check, the
+band-proof links in index.html). Two test-stub lessons: Node 24's
+`navigator` is getter-only (use defineProperty), and freighter-api's
+silent-reconnect handshake prints a caught `window.postMessage is not
+a function` TypeError to stderr in Node — pre-existing behaviour (no
+extension in Node), exit code stays 0; a `postMessage` stub was tried
+and REVERTED because it made the handshake proceed further and dump
+bundle source to stderr. Full suite: **125/125** (cargo 48/48,
+merchant 21/21, dashboard 33/33, agent-connector 23/23) + the 21
+try-guard checks. Website serves 200s with the card present (2 hits
+for "Try the guard" in served index.html). Bundle rebuilt (790,665
+bytes, 0 esm.sh). DoraHacks submission NOT touched — still on hold.

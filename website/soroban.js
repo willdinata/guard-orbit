@@ -414,6 +414,348 @@ async function pay() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// TRY THE GUARD — simulation only. No Freighter, no signing, no submission.
+//
+// Anyone (including a judge with no Freighter installed) can run a real
+// Soroban simulation against the selected vault and see the guard decide:
+//   Pay $1 / Pay $5 / Pay $25 — simulate pay() with the vault OWNER as the
+//     transaction source, exactly as a real pay would be built.
+//   Agent pay $1 — simulate agent_pay() with the AGENT as the source, on
+//     vaults that have a registered agent key (Vault #9). The agent's own
+//     key would sign this — never the owner's.
+// What a simulation proves: server.simulateTransaction() executes the
+// invocation against live chain state and returns the real contract
+// error when the call would revert (e.g. HostError: Error(Contract, #6)).
+// The auth the contract requires is the source account's own signature,
+// and the simulation is built with that account as the source — so a
+// "would pass" means the call would succeed once that account signs it.
+// What it does NOT do: it never calls Freighter (no isConnected /
+// requestAccess / getAddress / signTransaction), never calls
+// sendTransaction, never assembles a submittable transaction, and never
+// changes on-chain state. A blocked simulation has no tx hash — a
+// Soroban revert is never submitted.
+// The absolute band has NO scenario button, deliberately: Soroban only
+// simulates single-operation transactions (a 2-op tx of set_price_band
+// + pay is rejected by the RPC with "Transaction contains more than one
+// operation", verified live 21 Dec 2026), so a band change + pay cannot
+// be simulated together. The card links the real on-chain Vault #8
+// band-block proof instead — never a fabricated band-block result.
+// Every run re-reads live state first (config, guard, spent_today,
+// balance, agent key, both feed prices) so the verdict is current,
+// never stale.
+// ---------------------------------------------------------------------------
+
+const TRY_AMOUNTS = { pay1: 10000000, pay5: 50000000, pay25: 250000000 }; // USDC, 7 decimals
+
+// Plain words for each contract error code (contracts/guarded_wallet/src/lib.rs).
+const TRY_ERROR_WORDS = {
+  1: "the vault is already initialized",
+  2: "the vault is not set up yet",
+  3: "the caller is not the vault owner",
+  4: "the vault is revoked",
+  5: "the merchant is not on the allowlist",
+  6: "the amount exceeds the per-transaction cap (5 USDC)",
+  7: "the amount exceeds the daily cap (20 USDC)",
+  8: "the amount is not positive",
+  9: "the vault balance does not cover the payment",
+  10: "the vault has expired",
+  11: "the cap values are invalid",
+  12: "the price guard blocked it",
+  13: "the agent key is not granted (or was revoked)",
+  14: "the agent key has expired",
+  15: "the amount exceeds the agent's per-transaction cap",
+  16: "the amount exceeds the agent's daily cap",
+};
+
+// Plain words for a blocked reason (the second topic of a `blocked` event,
+// or the data symbol of a `blocked:price` event).
+const TRY_REASON_WORDS = {
+  unconfigured: "the price guard is not configured on this vault",
+  missing: "a price feed returned no price",
+  call_failed: "a price feed call failed",
+  nonpositive: "a feed returned a non-positive price",
+  stale: "a feed's price is too old (past its staleness bound)",
+  deviation: "the two feeds disagree by more than the allowed deviation (200 bps)",
+  out_of_band: "a price is outside the absolute band ($0.95–$1.05)",
+  revoked: "the vault is revoked",
+  expired: "the vault (or agent key) has expired",
+  recipient: "the merchant is not on the allowlist",
+  per_tx_cap: "the amount exceeds the per-transaction cap (5 USDC)",
+  daily_cap: "the amount exceeds the daily cap (20 USDC)",
+  agent_not_authorized: "the agent key is not granted (or was revoked)",
+  agent_expired: "the agent key has expired",
+  agent_per_tx_cap: "the amount exceeds the agent's per-transaction cap",
+  agent_daily_cap: "the amount exceeds the agent's daily cap",
+};
+
+function trySetStatus(text, kind) {
+  const el = $("try-status");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "pay-status" + (kind ? " " + kind : "");
+}
+
+function trySetResult(html) {
+  const el = $("try-result");
+  if (el) el.innerHTML = html;
+}
+
+function trySetState(text) {
+  const el = $("try-state");
+  if (el) el.textContent = text;
+}
+
+// "HostError: Error(Contract, #6)" -> 6; null when the error is not a
+// contract error (e.g. an RPC failure — the simulation itself could not run).
+function tryContractErrorCode(errText) {
+  const m = /Error\(Contract, #(\d+)\)/.exec(errText || "");
+  return m ? Number(m[1]) : null;
+}
+
+// The REAL blocked reason, read from the simulation's contract events
+// (stellar-sdk 17.5.0 returns them already decoded): a `blocked` event
+// has topics ["blocked", "<reason>"], except the price guard, whose
+// topics are ["blocked", "price"] and whose data is the reason symbol
+// (unconfigured / missing / call_failed / nonpositive / stale /
+// deviation / out_of_band). Returns null when no blocked event is
+// present or readable — the caller then falls back to the error code.
+function tryBlockedReason(sim) {
+  try {
+    for (const e of sim.events || []) {
+      const ev = e.event;
+      if (!ev || !ev.body || !ev.body.v0) continue;
+      const typeName = ev.type && ev.type.name;
+      if (typeName && typeName !== "contract") continue;
+      const topics = ev.body.v0.topics || [];
+      const sym = (t) => (t && typeof t.symbol === "string" ? t.symbol : null);
+      if (sym(topics[0]) !== "blocked") continue;
+      const second = sym(topics[1]);
+      if (second === "price") {
+        const data = ev.body.v0.data;
+        return data && typeof data.symbol === "string" ? data.symbol : "price";
+      }
+      return second || null;
+    }
+  } catch (err) {
+    // Fall through — the error code alone still says what blocked it.
+  }
+  return null;
+}
+
+// Live Reflector + RedStone USDC prices (same calls the contract's guard
+// makes, read directly in the browser). Returns { reflector, redstone },
+// each null when its call fails — a missing price is shown as missing,
+// never invented.
+async function tryProbeFeeds(source) {
+  const asset = StellarSdk.xdr.ScVal.scvVec([
+    StellarSdk.xdr.ScVal.scvSymbol("Other"),
+    StellarSdk.xdr.ScVal.scvSymbol("USDC"),
+  ]);
+  let reflector = null;
+  try {
+    const aTx = await buildTx(source, REFLECTOR_EXT, "lastprice", [asset]);
+    const aSim = await server.simulateTransaction(aTx);
+    if (!aSim.error && aSim.result) {
+      const r = StellarSdk.scValToNative(aSim.result.retval);
+      reflector = { price14: r.price, timestamp: r.timestamp };
+    }
+  } catch (err) {
+    reflector = null;
+  }
+  let redstone = null;
+  try {
+    const bTx = await buildTx(source, REDSTONE_ADAPTER, "read_price_data_for_feed", [
+      StellarSdk.nativeToScVal("USDC", { type: "string" }),
+    ]);
+    const bSim = await server.simulateTransaction(bTx);
+    if (!bSim.error && bSim.result) {
+      const r = StellarSdk.scValToNative(bSim.result.retval);
+      redstone = { price8: r.price, packageTsMs: r.package_timestamp };
+    }
+  } catch (err) {
+    redstone = null;
+  }
+  return { reflector, redstone };
+}
+
+// Live vault state, re-read on every run: config, guard, spent_today,
+// balance, agent key + agent spend (Vault #9 only), and both feed
+// prices. All read-only simulations — no signing, no submission.
+async function tryReadState(vault) {
+  const source = vault.owner;
+  const view = async (fn, args) => {
+    const tx = await buildTx(source, vault.address, fn, args || []);
+    const sim = await server.simulateTransaction(tx);
+    if (sim.error) throw new Error(fn + " read failed: " + sim.error);
+    return StellarSdk.scValToNative(sim.result.retval);
+  };
+  const config = await view("get_config");
+  const guard = await view("get_guard");
+  const spent = await view("get_spent_today");
+  const balance = await view("get_balance");
+  let agent = null;
+  let agentSpent = null;
+  if (vault.agent) {
+    const key = await view("get_agent", [new StellarSdk.Address(vault.agent.address).toScVal()]);
+    agent = key && typeof key === "object" ? key : null;
+    agentSpent = await view("get_agent_spent_today", [new StellarSdk.Address(vault.agent.address).toScVal()]);
+  }
+  const feeds = await tryProbeFeeds(source);
+  return { config, guard, spent, balance, agent, agentSpent, feeds };
+}
+
+function tryGuardSummary(state) {
+  const now = Math.floor(Date.now() / 1000);
+  const parts = [];
+  const { reflector, redstone } = state.feeds;
+  if (reflector) {
+    const age = now - Number(reflector.timestamp);
+    const price = Number(reflector.price14) / 1e14;
+    const bound = Number(state.guard.max_staleness_a);
+    parts.push(`Reflector $${price.toFixed(5)} (${age}s old, ${age <= bound ? "fresh" : "STALE"})`);
+  } else {
+    parts.push("Reflector price missing");
+  }
+  if (redstone) {
+    const age = now - Math.floor(Number(redstone.packageTsMs) / 1000);
+    const price = Number(redstone.price8) / 1e8;
+    const bound = Number(state.guard.max_staleness_b);
+    parts.push(`RedStone $${price.toFixed(5)} (${age}s old, ${age <= bound ? "fresh" : "STALE"})`);
+  } else {
+    parts.push("RedStone price missing");
+  }
+  if (reflector && redstone) {
+    const a = reflector.price14 / 1000000n; // Reflector 14 dec -> 8 dec
+    const b = redstone.price8;
+    const mean = (a + b) / 2n;
+    const dev = mean > 0n ? Number(((a > b ? a - b : b - a) * 10000n) / mean) : null;
+    parts.push(`deviation ${dev} bps (max ${state.guard.max_deviation_bps})`);
+  }
+  const min = state.guard.min_price;
+  const max = state.guard.max_price;
+  if (min !== undefined && max !== undefined && BigInt(min) > 0n && BigInt(max) > 0n) {
+    parts.push(`band $${(Number(min) / 1e8).toFixed(2)}–$${(Number(max) / 1e8).toFixed(2)}`);
+  }
+  return parts.join(" · ");
+}
+
+function tryStateLine(state) {
+  const spentUsdc = Number(state.spent) / 1e7;
+  const dailyCap = Number(state.config.daily_cap) / 1e7;
+  const balanceUsdc = Number(state.balance) / 1e7;
+  let line =
+    `Live: vault ${balanceUsdc.toFixed(2)} USDC · spent today ${spentUsdc.toFixed(2)} / ${dailyCap.toFixed(2)} USDC ` +
+    `(${(dailyCap - spentUsdc).toFixed(2)} left) · per-tx cap ${(Number(state.config.per_tx_cap) / 1e7).toFixed(2)} USDC`;
+  if (state.agent) {
+    const aSpent = Number(state.agentSpent) / 1e7;
+    const aCap = Number(state.agent.daily_cap) / 1e7;
+    line += ` · agent spent ${aSpent.toFixed(2)} / ${aCap.toFixed(2)} USDC`;
+  }
+  return line;
+}
+
+function tryVerdict(sim, label, state, vault) {
+  const guardLine = tryGuardSummary(state);
+  const stateLine = tryStateLine(state);
+  const footer =
+    "Simulation only — nothing was signed or submitted. The simulation was built exactly as a real pay " +
+    "would be (same vault, same source account), only the signature and submission were skipped.";
+  if (!sim.error) {
+    return {
+      ok: true,
+      headline: `Would pass — ${label} on ${vault.label} satisfies the guard and the caps (simulation only).`,
+      detail:
+        `<strong>Guard at this moment:</strong> ${guardLine}<br>` +
+        `<strong>Vault at this moment:</strong> ${stateLine}<br>${footer}`,
+    };
+  }
+  const code = tryContractErrorCode(sim.error);
+  const reason = tryBlockedReason(sim);
+  const reasonText = reason && TRY_REASON_WORDS[reason] ? TRY_REASON_WORDS[reason] : null;
+  const codeText = code !== null && TRY_ERROR_WORDS[code] ? TRY_ERROR_WORDS[code] : null;
+  let headline;
+  if (code !== null) {
+    headline = `Would be blocked — ${label}: ${reasonText || codeText || "the contract reverted"} (Error #${code}).`;
+  } else {
+    headline = `Simulation failed — ${label}: ${sim.error}`;
+  }
+  return {
+    ok: false,
+    headline,
+    detail:
+      `<strong>Guard at this moment:</strong> ${guardLine}<br>` +
+      `<strong>Vault at this moment:</strong> ${stateLine}<br>${footer}`,
+  };
+}
+
+function setTryButtonsDisabled(disabled) {
+  document.querySelectorAll("[data-try-scenario]").forEach((btn) => {
+    btn.disabled = disabled;
+  });
+}
+
+async function tryScenario(scenario) {
+  const v = selectedVault();
+  if (!v) return;
+  setTryButtonsDisabled(true);
+  trySetStatus("Reading live vault state and prices…");
+  trySetResult("");
+  try {
+    const state = await tryReadState(v);
+    trySetState(tryStateLine(state));
+    let fn;
+    let args;
+    let source;
+    let label;
+    if (scenario === "agent1") {
+      if (!v.agent) throw new Error("This vault has no agent key.");
+      source = v.agent.address;
+      fn = "agent_pay";
+      args = [
+        new StellarSdk.Address(source).toScVal(),
+        new StellarSdk.Address(MERCHANT).toScVal(),
+        StellarSdk.nativeToScVal(10000000, { type: "i128" }),
+      ];
+      label = "Agent pay $1";
+    } else {
+      source = v.owner;
+      fn = "pay";
+      const units = TRY_AMOUNTS[scenario];
+      if (units === undefined) throw new Error("Unknown scenario: " + scenario);
+      args = [
+        new StellarSdk.Address(MERCHANT).toScVal(),
+        StellarSdk.nativeToScVal(units, { type: "i128" }),
+      ];
+      label = "Pay $" + (units / 1e7);
+    }
+    trySetStatus(`Simulating ${label} on ${v.label}… (nothing signed or submitted)`);
+    // Simulation only: the invocation is built with the account that
+    // would sign it (owner for pay, agent for agent_pay) as the source,
+    // simulated, and never assembled, signed, or submitted.
+    const tx = await buildTx(source, v.address, fn, args);
+    const sim = await server.simulateTransaction(tx);
+    const verdict = tryVerdict(sim, label, state, v);
+    trySetStatus(verdict.headline, verdict.ok ? "ok" : "error");
+    trySetResult(verdict.detail);
+  } catch (err) {
+    trySetStatus("Simulation could not run: " + (err && err.message ? err.message : err), "error");
+  } finally {
+    setTryButtonsDisabled(false);
+  }
+}
+
+// Vault change: the agent scenario only exists on vaults with a
+// registered agent key (Vault #9); clear the old verdict.
+function resetTryState() {
+  const v = selectedVault();
+  const agentBtn = $("try-agent-btn");
+  if (agentBtn) agentBtn.hidden = !v || !v.agent;
+  trySetStatus("Pick a scenario — the guard is simulated live, nothing is signed.");
+  trySetResult("");
+  trySetState("Pick a scenario below — the vault state and prices are re-read live first.");
+}
+
 // Set up Vault #2 (owner only): init + set_guard + add_recipient, each
 // simulated first, then signed in Freighter and submitted. Three separate
 // signatures — Freighter asks once per transaction.
@@ -549,6 +891,11 @@ function init() {
     });
   });
   window.addEventListener("guarded-vault-change", resetPayState);
+  document.querySelectorAll("[data-try-scenario]").forEach((btn) => {
+    btn.addEventListener("click", () => tryScenario(btn.getAttribute("data-try-scenario")));
+  });
+  window.addEventListener("guarded-vault-change", resetTryState);
+  resetTryState();
   setOwnerNote();
   // Freighter presence is only known once the extension answers; the
   // Connect button handles the absent case with a plain message.

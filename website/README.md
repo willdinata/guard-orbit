@@ -61,6 +61,47 @@ ledger 6355093 for Vault #7). The Freighter extension handshake itself
 was NOT testable in this VM (no extension exists there) — try it in a
 real browser with Freighter installed.
 
+## Try the guard — no signing needed (`soroban.js`, "Try the guard" card)
+
+Any visitor — including a judge with no Freighter installed — can run a
+real simulation against the selected vault and see the guard decide.
+Scenarios: **Pay $1**, **Pay $5**, **Pay $25** (simulated `pay` with the
+vault owner as source) and, on Vault #9 only, **Agent pay $1** (simulated
+`agent_pay` with the agent as source). Every run first re-reads live
+state (config, guard, spent_today, balance, agent key, both feed
+prices), so the verdict is current, never stale. The result shows the
+real simulation error in plain words (e.g. `Error(Contract, #6)` +
+`blocked`/`per_tx_cap` → "the amount exceeds the per-transaction cap")
+with the blocked reason read from the simulation's own `blocked` event
+— for the price guard, the reason symbol (`stale`, `deviation`,
+`out_of_band`, …) comes from the `blocked:price` event's data.
+
+Simulation only: the invocation is built exactly as a real pay would
+be (same vault, same source account), simulated with
+`server.simulateTransaction()`, and never assembled, signed, or
+submitted. The try-guard code path never calls Freighter (no
+`isConnected` / `requestAccess` / `getAddress` / `signTransaction`) and
+never calls `sendTransaction` — asserted by `scripts/test-try-guard.mjs`.
+A blocked simulation has no tx hash: a Soroban revert is never
+submitted.
+
+The absolute band has NO scenario button, deliberately: Soroban only
+simulates single-operation transactions (a 2-op `set_price_band` + pay
+is rejected by the RPC with "Transaction contains more than one
+operation", verified live 21 Dec 2026), so a band change + pay cannot
+be simulated together. The card links the real on-chain Vault #8
+band-block proof instead (band tightened to $0.90–$0.95, tx
+`e5b806da…`, ledger 6363519 → pay blocked #12 / `out_of_band` →
+band restored, tx `f79bad86…`, ledger 6363520) — never a fabricated
+band-block result.
+
+Verified live 21 Dec 2026 (~16:27 WIB, Reflector $0.99978311 age 175 s,
+RedStone $0.99979946 age 19,765 s, deviation 0 bps): Vault #9 Pay $1
+would pass; Vault #9 Pay $25 blocked #6; Vault #9 Agent pay $1 would
+pass; Vault #2 Pay $1 blocked #7 (spent 19.01/20 USDC — a $1 pay
+honestly does not fit). See `scripts/test-try-guard.mjs` (Node DOM-stub
+smoke test, 21 checks) and `docs/PROGRESS.md`.
+
 ## Setting up Vault #2 (owner only) — “Set up this vault”
 
 Vault #2 is deployed and funded (100 USDC) but uninitialized: `init`

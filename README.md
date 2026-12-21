@@ -48,6 +48,17 @@ not); the website's Pay stays owner-only via Freighter — Freighter
 holds the owner key, not the agent key — so there is no agent-pay
 button on the page.
 
+**Try the guard — no signing needed:** a card below Pay lets any
+visitor run a real simulation against the selected vault — Pay $1 /
+$5 / $25, plus Agent pay $1 on Vault #9 — with the live guard verdict
+in plain words (e.g. Pay $25 → blocked #6, per-transaction cap).
+Nothing is signed or submitted; every run re-reads live vault state
+and both feed prices first. The band has no scenario button on
+purpose (Soroban only simulates one operation at a time); the card
+links the real on-chain Vault #8 band-block proof instead. See
+[`website/README.md`](website/README.md) and
+[`scripts/test-try-guard.mjs`](scripts/test-try-guard.mjs).
+
 **Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
 
 - **Deploy:** import the repo in Vercel, set **Root Directory** to `website`,

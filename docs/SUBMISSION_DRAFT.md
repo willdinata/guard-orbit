@@ -54,7 +54,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
   4,576 s old — past the old 7,200 s single bound, inside the new
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (35 entries).
+  ages, deviation, guard verdict, and an append-only audit log (39 entries, including 4 clearly-marked simulations with outcome `simulated` and no tx hash).
 - 125/125 tests pass (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23).
 - **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
   (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
@@ -154,6 +154,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Owner pay, 1.00 USDC (Vault #9, owner path untouched) | `bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a`, ledger 6364019 |
 | Re-grant agent (Vault #9, same caps, new 7-day expiry) | `c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b`, ledger 6364028 |
 | Agent pay via MCP (agent mode), 1.00 USDC (Vault #9) | `e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`, ledger 6364053 |
+| **"Try the guard" widget (website, simulation only — no tx hash)** | No wallet needed: any visitor runs a real simulation against the selected vault — Vault #9 Pay $1 would pass, Pay $25 blocked `Error(Contract, #6)`, Agent pay $1 would pass, Vault #2 Pay $1 blocked `Error(Contract, #7)` (spent 19.01/20 USDC). Verified live 21 Dec 2026; nothing signed or submitted, no on-chain receipt exists for a simulation. The band has no scenario button (Soroban simulates one operation at a time) — the card links the real Vault #8 band-block proof instead |
 | Demo agent pay via MCP, 0.01 USDC (Vault #7) | `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`, ledger 6355064 |
 | Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
 | Good pay (Phase 3) | `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280 |

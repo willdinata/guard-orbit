@@ -93,6 +93,23 @@
       <p class="muted" id="owner-note">Only this vault's owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. Selected vault: Vault #2 · Will's vault, owner GCN4…SLZ. No Freighter? <a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> and switch it to Stellar Testnet.</p>
     </section>
 
+    <!-- TRY THE GUARD (simulation only — no signing, no Freighter) -->
+    <section class="card" aria-label="Try the guard">
+      <h2>Try the guard</h2>
+      <p class="muted">No wallet needed — run a real simulation against the selected vault and see the guard decide. Nothing is signed or submitted; no transaction is created.</p>
+      <p class="muted" id="try-state">Pick a scenario below — the vault state and prices are re-read live first.</p>
+      <div class="vault-pick" role="group" aria-label="Try a payment">
+        <button class="vault-pick-btn" type="button" data-try-scenario="pay1">Pay $1</button>
+        <button class="vault-pick-btn" type="button" data-try-scenario="pay5">Pay $5</button>
+        <button class="vault-pick-btn" type="button" data-try-scenario="pay25">Pay $25</button>
+        <button class="vault-pick-btn" type="button" data-try-scenario="agent1" id="try-agent-btn" hidden>Agent pay $1</button>
+      </div>
+      <p class="pay-status" id="try-status">Pick a scenario — the guard is simulated live, nothing is signed.</p>
+      <div class="pay-result" id="try-result"></div>
+      <p class="muted">The simulation is built exactly as a real pay would be — same vault, same source account (the vault owner, or the agent key for the agent scenario), same guard — only the signature and submission are skipped. A blocked simulation has no transaction hash: a Soroban revert is never submitted.</p>
+      <p class="muted">The absolute band cannot be demoed by a simulation: Soroban only simulates one operation at a time, so changing the band and then paying needs two operations. The real on-chain proof is on Vault #8 — the band was tightened to $0.90–$0.95 (<a href="https://stellar.expert/explorer/testnet/tx/e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c" target="_blank" rel="noopener">tx e5b806da… ↗</a> · ledger 6363519), the next pay was blocked with Error #12 / out_of_band, and the band was restored (<a href="https://stellar.expert/explorer/testnet/tx/f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c" target="_blank" rel="noopener">tx f79bad86… ↗</a> · ledger 6363520).</p>
+    </section>
+
     <!-- ACTIVITY -->
     <section class="card" aria-label="Activity">
       <h2>Activity</h2>

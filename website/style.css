@@ -155,11 +155,16 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .phone.no-vault main > section:not([aria-label="Create your own vault"]) { display: none; }
 
 /* Register / login gate (first entry). Hidden by default; the
- * .logged-out class on .phone hides the app and shows the gate. */
+ * .logged-out class on .phone hides the app and shows the gate.
+ * !important: the desktop grid rule below (min-width 900px) has the
+ * same specificity and comes later, so without this it un-hides <main>
+ * on wide viewports — e.g. a phone in "Desktop site" mode showed the
+ * Create-your-own-vault section under the login gate (Will, 21 Dec
+ * 2026 19:56 WIB). Logged out means ONLY the gate, at any width. */
 .auth-gate { display: none; max-width: 520px; margin: 24px auto 0; }
 .phone.logged-out > header,
 .phone.logged-out > main,
-.phone.logged-out > footer { display: none; }
+.phone.logged-out > footer { display: none !important; }
 .phone.logged-out > .auth-gate { display: block; }
 .auth-tabs { display: flex; gap: 8px; margin: 4px 0 8px; }
 .auth-tab {

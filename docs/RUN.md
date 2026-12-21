@@ -1,4 +1,4 @@
-# How to run — Guarded Agent Wallet
+# How to run — Guard Orbit
 
 ## Prerequisites
 

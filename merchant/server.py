@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo merchant for the Guarded Agent Wallet (Stellar testnet) — stdlib only.
+"""Demo merchant for the Guard Orbit (Stellar testnet) — stdlib only.
 
 One command to start:
 
@@ -58,7 +58,7 @@ MAX_STALENESS_A = 3600         # Reflector bound (s) — Phase 7 per-feed guard
 MAX_STALENESS_B = 43200        # RedStone bound (s) — Phase 7, final, measured
 MAX_DEVIATION_BPS = 200
 
-ITEM_NAME = "Guarded Wallet demo item"
+ITEM_NAME = "Guard Orbit demo item"
 ITEM_DESCRIPTION = "One demo download — 0.01 testnet USDC, paid through the guarded vault."
 
 HORIZON = "https://horizon-testnet.stellar.org"
@@ -362,7 +362,7 @@ USDC contract (testnet): <code>{USDC}</code></p>
 def main():
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("127.0.0.1", port), MerchantHandler)
-    print(f"Guarded Wallet demo merchant on http://127.0.0.1:{port}/")
+    print(f"Guard Orbit demo merchant on http://127.0.0.1:{port}/")
     print(f"Item: {ITEM_NAME} — {PRICE_USDC} USDC ({PRICE_UNITS} units)")
     print(f"Vault: {VAULT}")
     print(f"Merchant: {MERCHANT}")

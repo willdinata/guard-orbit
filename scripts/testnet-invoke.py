@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Invoke Guarded Wallet functions on Stellar TESTNET via the Python SDK.
+"""Invoke Guard Orbit functions on Stellar TESTNET via the Python SDK.
 
 Usage:
     /tmp/stellar-venv/bin/python scripts/testnet-invoke.py <contract-id> <fn> [args...]

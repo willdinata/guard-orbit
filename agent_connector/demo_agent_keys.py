@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo agent for the Guarded Agent Wallet — Phase 4 session keys (MCP).
+"""Demo agent for the Guard Orbit — Phase 4 session keys (MCP).
 
 A scripted agent that talks to agent_connector/server.py over MCP stdio
 in AGENT mode (AGENT_IDENTITY=agent-demo, GUARDED_VAULT_ID=Vault #9) and:
@@ -55,7 +55,7 @@ def _tool_text(result) -> str:
 
 
 async def main() -> int:
-    print("Guarded Agent Wallet — demo agent keys (MCP agent mode, testnet)")
+    print("Guard Orbit — demo agent keys (MCP agent mode, testnet)")
     print(f"server: {SERVER}")
     print(f"vault: {VAULT9}")
     print(f"agent: {AGENT}")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 3 testnet proof for the Guarded Agent Wallet (Stellar TESTNET).
+"""Phase 3 testnet proof for the Guard Orbit (Stellar TESTNET).
 
 Deploys a NEW vault with the Phase 3 code (fail-closed price guard), inits
 it (per-tx cap 0.05 USDC, daily cap 0.10 USDC, expiry now + 365d), installs

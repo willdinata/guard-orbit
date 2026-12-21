@@ -1,4 +1,4 @@
-# Agent Connector — how an agent connects to the Guarded Agent Wallet
+# Agent Connector — how an agent connects to the Guard Orbit
 
 > **There is no API key.** There is no API server and no API key system in
 > this project. An agent connects by running the MCP server in

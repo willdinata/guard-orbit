@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the Guarded Agent Wallet agent connector.
+"""Unit tests for the Guard Orbit agent connector.
 
 Run with the repo venv:
     ~/workspace/.stellar-venv/bin/python -m unittest agent_connector.test_agent_connector -v

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit-log CLI for the Guarded Agent Wallet (Phase 4).
+"""Audit-log CLI for the Guard Orbit (Phase 4).
 
 Format: JSON Lines — one JSON object per line, append-only, at
 data/audit.json. Every payment attempt (good, blocked, recovery) is one

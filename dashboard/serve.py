@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarded Agent Wallet dashboard — regenerate from LIVE data and serve it.
+"""Guard Orbit dashboard — regenerate from LIVE data and serve it.
 
     python3 dashboard/serve.py [--port 8123] [--once]
 
@@ -109,7 +109,7 @@ def render(data: dict) -> str:
                      note=esc(e.get("note") or "")))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Guarded Agent Wallet — testnet dashboard</title>
+<title>Guard Orbit — testnet dashboard</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:960px;margin:2em auto;padding:0 1em;color:#111}}
 h1{{font-size:1.5em}} h2{{margin-top:1.5em;border-top:1px solid #ccc;padding-top:.5em}}
@@ -120,7 +120,7 @@ code{{font-size:.9em}} .muted{{color:#666;font-size:.85em}}
 .bar{{background:#eee;height:14px;border-radius:7px;overflow:hidden}}
 .bar>div{{background:#0a7d2c;height:100%}}
 </style></head><body>
-<h1>Guarded Agent Wallet — Stellar testnet dashboard</h1>
+<h1>Guard Orbit — Stellar testnet dashboard</h1>
 <p class="muted">Vault <code>{esc(v["vault"])}</code> · generated {esc(data["generated_at"])} (live data, not hardcoded) · <a href="https://stellar.expert/explorer/testnet/contract/{esc(v["vault"])}">StellarExpert</a></p>
 
 <h2>Vault</h2>

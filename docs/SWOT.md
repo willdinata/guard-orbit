@@ -1,4 +1,4 @@
-# SWOT — Guarded Agent Wallet (for the user)
+# SWOT — Guard Orbit (for the user)
 
 Written 21 Dec 2026, from the product as proven live on Stellar testnet.
 The user here is the wallet owner: someone who lets an AI agent spend

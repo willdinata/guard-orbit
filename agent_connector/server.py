@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP server for the Guarded Agent Wallet (stdio, testnet only).
+"""MCP server for the Guard Orbit (stdio, testnet only).
 
 Exposes the real Vault #7 on Stellar testnet as MCP tools, so any MCP
 client (Claude Desktop, an agent harness, a scripted agent) can use the
@@ -43,7 +43,7 @@ import vault as vault_core  # noqa: E402
 from vault import VaultError  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, stream=sys.stderr)
-log = logging.getLogger("guarded-agent-wallet-mcp")
+log = logging.getLogger("guard-orbit-mcp")
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -51,9 +51,9 @@ except ImportError:  # pragma: no cover - mcp<2 fallback
     from mcp.server.fastmcp import FastMCP as MCPServer
 
 mcp = MCPServer(
-    "guarded-agent-wallet",
+    "guard-orbit",
     instructions=(
-        "Guarded Agent Wallet tools for Stellar testnet. Every payment goes "
+        "Guard Orbit tools for Stellar testnet. Every payment goes "
         "through Vault #7's guarded pay: policy caps, recipient allowlist, "
         "and a fail-closed price guard (Reflector + RedStone). A missing, "
         "stale, or disputed price blocks the payment — it never skips the "
@@ -131,7 +131,7 @@ def pay(recipient: str, amount_usdc: str) -> str:
 
 
 def main() -> None:
-    log.info("guarded-agent-wallet MCP server starting (stdio, testnet)")
+    log.info("guard-orbit MCP server starting (stdio, testnet)")
     mcp.run(transport="stdio")
 
 

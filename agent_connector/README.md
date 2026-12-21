@@ -1,4 +1,4 @@
-# Agent Connector — Guarded Agent Wallet (MCP, testnet)
+# Agent Connector — Guard Orbit (MCP, testnet)
 
 The vault is a smart contract. This is how an agent actually connects to
 it: **not with an API key** — there is no API server and no API key system
@@ -58,9 +58,9 @@ Add to your Claude Desktop MCP settings (adjust the paths to your machine):
 ```json
 {
   "mcpServers": {
-    "guarded-agent-wallet": {
+    "guard-orbit": {
       "command": "/home/hatch/workspace/.stellar-venv/bin/python",
-      "args": ["/home/hatch/workspace/goals/stellar-full-orbit-guarded-agent-wallet/files/guarded-agent-wallet/agent_connector/server.py"]
+      "args": ["/home/hatch/workspace/goals/stellar-full-orbit-guard-orbit/files/guard-orbit/agent_connector/server.py"]
     }
   }
 }

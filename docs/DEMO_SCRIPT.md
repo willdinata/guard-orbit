@@ -1,4 +1,4 @@
-# Demo script — Guarded Agent Wallet (2 minutes)
+# Demo script — Guard Orbit (2 minutes)
 
 > **Do not record a video from this file without checking the live state
 > first.** Run the preflight below. Total target: ~2 minutes of footage.

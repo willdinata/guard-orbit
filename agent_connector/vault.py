@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Core vault operations for the Guarded Agent Wallet agent connector.
+"""Core vault operations for the Guard Orbit agent connector.
 
 Everything here talks to the REAL Vault #7 on Stellar TESTNET — no mocks,
 no fake results. The patterns (signing from the local Stellar CLI identity,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the Guarded Wallet to Stellar TESTNET via the Python stellar-sdk.
+"""Deploy the Guard Orbit to Stellar TESTNET via the Python stellar-sdk.
 
 Why Python and not `stellar contract deploy`? The Stellar CLI's HTTP client
 does not reach soroban-testnet.stellar.org from this VM (egress proxy), while

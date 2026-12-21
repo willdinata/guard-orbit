@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real-USDC flow for vault #1 (Guarded Agent Wallet, Stellar TESTNET).
+"""Real-USDC flow for vault #1 (Guard Orbit, Stellar TESTNET).
 
 Prerequisites (done 17 Dec):
   - Owner + merchant both hold a USDC trustline (scripts/add-usdc-trustlines.py).

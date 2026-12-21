@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared live-data + audit-log helpers for the Guarded Agent Wallet (Phase 4).
+"""Shared live-data + audit-log helpers for the Guard Orbit (Phase 4).
 
 Used by scripts/demo-replay.py, scripts/audit-log.py and dashboard/serve.py
 (the dashboard calls this file with ``--json`` through the stellar venv,

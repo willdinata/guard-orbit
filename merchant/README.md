@@ -1,4 +1,4 @@
-# Demo merchant — Guarded Agent Wallet (Phase 4a)
+# Demo merchant — Guard Orbit (Phase 4a)
 
 A demo HTTP merchant that sells one item for **0.01 testnet USDC** and settles
 each sale through vault #7's guarded `pay` on Stellar testnet. Python stdlib

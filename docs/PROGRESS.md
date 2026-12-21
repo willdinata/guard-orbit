@@ -1,4 +1,8 @@
-# Progress log — Guarded Agent Wallet
+# Progress log — Guard Orbit
+
+## 21 Dec 2026 — Product renamed Guarded Agent Wallet → Guard Orbit
+
+- **Rename (Will, 17:40 WIB):** product is now **Guard Orbit**. Website title/header/meta, README, submission draft, Vercel project (`lumenpay` → `guardorbit`), GitHub repo (`guarded-agent-wallet` → `guard-orbit`), merchant/demo/dashboard/agent-connector branding all updated to Guard Orbit; live at https://guardorbit.vercel.app. Deliberately NOT renamed: Rust contract identifiers (`GuardedWallet` struct, `guarded-wallet` crate, `guarded_wallet.wasm`, on-chain `version()` string) and the `guarded-owner` Stellar identity — internal, deployed vaults unaffected, renaming them would risk the 125-test suite 9 days before the deadline. Dated entries below keep the old name as a record of what the product was called then.
 
 ## 17 Dec 2026 (Day 1–2) — DONE, except real-USDC funding (see blocker)
 

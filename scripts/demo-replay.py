@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command demo replay for the Guarded Agent Wallet (Phase 7, testnet).
+"""One-command demo replay for the Guard Orbit (Phase 7, testnet).
 
 Reuses Vault #7 (per-feed guard, upscaled caps per-tx 5 / daily 20 USDC)
 — it does NOT deploy a new vault. The vault ID comes from

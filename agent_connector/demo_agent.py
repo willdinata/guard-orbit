@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo agent for the Guarded Agent Wallet — drives the MCP server for real.
+"""Demo agent for the Guard Orbit — drives the MCP server for real.
 
 A scripted agent that talks to agent_connector/server.py over MCP stdio
 (the same way Claude Desktop or any MCP client would) and:
@@ -43,7 +43,7 @@ def _tool_text(result) -> str:
 
 
 async def main() -> int:
-    print("Guarded Agent Wallet — demo agent (MCP, testnet)")
+    print("Guard Orbit — demo agent (MCP, testnet)")
     print(f"server: {SERVER}")
     params = StdioServerParameters(
         command=sys.executable,

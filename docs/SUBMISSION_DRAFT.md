@@ -50,7 +50,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
   4,576 s old — past the old 7,200 s single bound, inside the new
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (21 entries).
+  ages, deviation, guard verdict, and an append-only audit log (24 entries).
 - 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
 
 **Product surface (added 21 Dec 2026, after Will put the submission on
@@ -104,6 +104,9 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | First $5 pay (Vault #2, Will via website Freighter, $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
 | Pay $3 (Vault #2, Will via website Freighter, $3 amount button) | `fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114 |
 | Pay $1 (Vault #2, Will via website Freighter, $1 amount button) | `812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209 |
+| Pay $5 (Vault #2, Will via website Freighter, cap test 1 of 3) | `ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384 |
+| Pay $5 (Vault #2, Will via website Freighter, cap test 2 of 3) | `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388 |
+| **Blocked $5 (Vault #2, daily cap — no tx, simulation only)** | `Error(Contract, #7)` `OverDailyCap` — 19.01 + 5 = 24.01 > 20 USDC; no Freighter popup, nothing signed or submitted |
 | Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
 | Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |
 | Recovery pay, 5.00 USDC (Vault #7) | `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516 |

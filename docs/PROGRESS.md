@@ -894,3 +894,24 @@ success path contains the re-enable. Recorded: $1 pay in audit.json
 (21 entries), the draft, and the static Activity fallback.
 Cap-test position after this pay: spent 9.01/20 USDC, headroom 10.99 —
 $5 → 14.01, $5 → 19.01, $5 → 24.01 BLOCKED (#7 OverDailyCap).
+
+## Daily-cap test PROVEN by Will — 21 Dec 2026 ~15:10 WIB
+
+After the Pay-button fix, Will ran the cap test on Vault #2 exactly as
+planned: $5 (tx ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b,
+ledger 6363384, 15:09:36 WIB) → spent 14.01/20; $5
+(5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9, ledger
+6363388, 15:09:56 WIB) → spent 19.01/20; third $5 → BLOCKED with the
+exact predicted error: "Pay failed: Pay simulation failed — nothing was
+signed or submitted: HostError: Error(Contract, #7)" (OverDailyCap,
+event blocked:daily_cap). No Freighter popup, no tx hash, no USDC
+moved. The guard was PASS at the time (RedStone age ~15,087s, inside
+the 43,200s bound), so the block is unambiguously the daily cap.
+Balances verified live: Vault #2 80.99 USDC, spent_today 19.01/20
+USDC, merchant 29.14 USDC (19.14 + 10.00 exactly). The Pay-button fix
+is also proven by Will's second screenshot: the button is bright and
+enabled after the failed pay. Recorded: both pays + the blocked attempt
+in audit.json (24 entries), the draft, and the static Activity fallback.
+Vault #2 cannot pay again until the cap resets at 07:00 WIB tomorrow
+(UTC midnight); Vault #7 is untouched (0.00/20 USDC today) if more
+pays need demoing.

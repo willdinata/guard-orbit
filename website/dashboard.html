@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner dashboard — Guard Orbit</title>
+<meta name="description" content="Owner dashboard for Guard Orbit: live balances, activity with memos, agents, blocked payments, allowlist and guard health.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="phone">
+  <header class="appbar">
+    <div class="appbar-left">
+      <span class="shield" aria-hidden="true">🛡️</span>
+      <span class="appname">Guard Orbit</span>
+    </div>
+    <span class="pill pill-testnet">Owner · test</span>
+  </header>
+
+  <main>
+    <!-- Vault switcher -->
+    <div class="vault-pick" role="group" aria-label="Choose vault">
+      <button class="vault-pick-btn active" type="button" data-dash-vault="vault2">Vault #2 · yours</button>
+      <button class="vault-pick-btn" type="button" data-dash-vault="vault7">Vault #7 · demo</button>
+      <button class="vault-pick-btn" type="button" data-dash-vault="vault8">Vault #8 · demo</button>
+      <button class="vault-pick-btn" type="button" data-dash-vault="vault9">Vault #9 · agent keys</button>
+    </div>
+
+    <!-- Main menu -->
+    <nav class="dash-menu" aria-label="Dashboard menu">
+      <button class="dash-menu-btn active" type="button" data-dash-page="overview">Overview</button>
+      <button class="dash-menu-btn" type="button" data-dash-page="activity">Activity</button>
+      <button class="dash-menu-btn" type="button" data-dash-page="agents">Agents</button>
+      <button class="dash-menu-btn" type="button" data-dash-page="blocked">Blocked</button>
+      <button class="dash-menu-btn" type="button" data-dash-page="allowlist">Allowlist</button>
+      <button class="dash-menu-btn" type="button" data-dash-page="guard">Guard</button>
+    </nav>
+
+    <!-- OVERVIEW -->
+    <section class="dash-page" id="page-overview" aria-label="Overview">
+      <div class="balance-card">
+        <div class="balance-top">
+          <span class="balance-label" id="dash-vault-label">Vault #2 · Will's vault · USDC</span>
+          <span class="pill pill-guard">Guard config</span>
+        </div>
+        <p class="balance" id="dash-balance">—</p>
+        <p class="balance-sub" id="dash-live-state">Loading live data…</p>
+        <div class="balance-meta">
+          <span>Owner <strong id="dash-owner-usdc">—</strong></span>
+          <span>Merchant <strong id="dash-merchant-usdc">—</strong></span>
+          <button class="btn-refresh" id="dash-refresh-btn" type="button">↻ Refresh</button>
+        </div>
+        <p class="guard-config" id="dash-guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
+        <p class="vault-id">Vault <button class="copy" type="button" id="dash-vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · <span id="dash-vault-version">guarded-wallet 0.4.0</span></p>
+      </div>
+
+      <section class="card" aria-label="Spent today">
+        <h2>Spent today</h2>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>Daily cap usage</span><span id="dash-spent-label">0.00 / 20 USDC</span></div>
+          <div class="progress"><div class="progress-fill" id="dash-spent-fill" style="width:0%"></div></div>
+          <p class="muted" id="dash-spent-note">Live from the owner's Horizon operations.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Totals">
+        <h2>Totals — this vault</h2>
+        <div class="limit-row"><span>Paid out</span><strong id="dash-total-out">—</strong></div>
+        <div class="limit-row"><span>Funded in</span><strong id="dash-total-in">—</strong></div>
+        <div class="limit-row"><span>Payments with a memo</span><strong id="dash-memo-count">—</strong></div>
+        <div class="limit-row"><span>Blocked attempts on record</span><strong id="dash-blocked-count">—</strong></div>
+      </section>
+
+      <section class="card" aria-label="Recent activity">
+        <h2>Recent activity</h2>
+        <ul class="tx-list" id="dash-recent-list"></ul>
+        <p class="muted">Full history with memos is on the Activity page.</p>
+      </section>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section class="dash-page" id="page-activity" aria-label="Activity" hidden>
+      <section class="card">
+        <h2>Activity — what the funds were used for</h2>
+        <p class="muted">Live from Horizon testnet, merged with the verified record. Add a memo to any payment — a short note saying what it was for. Memos are saved in this browser only (localStorage), never on-chain: the chain knows who, when and how much, the memo is what makes it "for what".</p>
+        <div class="limit-row"><span>Paid out</span><strong id="act-total-out">—</strong></div>
+        <div class="limit-row"><span>Funded in</span><strong id="act-total-in">—</strong></div>
+        <div class="limit-row"><span>Agent pays</span><strong id="act-agent-count">—</strong></div>
+        <div class="limit-row"><span>With a memo</span><strong id="act-memo-count">—</strong></div>
+        <ul class="tx-list dash-activity" id="dash-tx-list"></ul>
+        <p class="muted" id="dash-activity-note">A blocked pay has no transaction hash: a Soroban revert is never submitted. Blocked attempts are listed on the Blocked page.</p>
+      </section>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="dash-page" id="page-agents" aria-label="Agents" hidden>
+      <section class="card">
+        <h2>Agents — who spends</h2>
+        <p class="muted">Session keys let an agent pay with its own key, inside limits the owner sets. The owner key never leaves the owner, and a key can be revoked instantly.</p>
+        <div id="dash-agent-list"></div>
+      </section>
+      <section class="card">
+        <h2>Agent pays</h2>
+        <ul class="tx-list" id="dash-agent-pays"></ul>
+        <p class="muted" id="dash-agent-pays-note">No agent pays on this vault yet.</p>
+      </section>
+    </section>
+
+    <!-- BLOCKED -->
+    <section class="dash-page" id="page-blocked" aria-label="Blocked" hidden>
+      <section class="card">
+        <h2>Blocked — the guard working</h2>
+        <p class="muted">Payments the vault refused, and why. A blocked pay has no transaction hash by design — a Soroban revert is never submitted — so the proof is the error code plus the follow-up transaction (recovery pay, band restore, re-grant).</p>
+        <div id="dash-blocked-list"></div>
+      </section>
+    </section>
+
+    <!-- ALLOWLIST -->
+    <section class="dash-page" id="page-allowlist" aria-label="Allowlist" hidden>
+      <section class="card">
+        <h2>Allowlist — who can be paid</h2>
+        <p class="muted">Only approved recipients can be paid. Adding a recipient needs the owner's signature (init / set_guard / add_recipient) — that is the vault setup flow on the main site.</p>
+        <div id="dash-allowlist-list"></div>
+      </section>
+    </section>
+
+    <!-- GUARD -->
+    <section class="dash-page" id="page-guard" aria-label="Guard" hidden>
+      <section class="card">
+        <h2>Guard — price health</h2>
+        <p class="guard-line">No price, no payment — a missing or stale price blocks the payment, it never skips the check.</p>
+        <div class="oracle-row">
+          <span class="oracle-name">Reflector <span class="muted">(SEP-40)</span></span>
+          <span class="oracle-bound">stale after 3,600 s</span>
+        </div>
+        <div class="oracle-row">
+          <span class="oracle-name">RedStone</span>
+          <span class="oracle-bound">stale after 43,200 s</span>
+        </div>
+        <div class="oracle-row">
+          <span class="oracle-name">Absolute band <span class="muted">(Vault #8, 0.5.0)</span></span>
+          <span class="oracle-bound">$0.95 – $1.05</span>
+        </div>
+        <p class="muted">A payment also blocks if either price is non-positive, or the two feeds disagree by more than 200 bps (2%). Vault #8 (0.5.0) adds an absolute band: a price outside $0.95–$1.05 blocks even when both feeds agree — the check that catches two feeds wrong together. The RedStone bound is measured, not guessed: two real testnet tick gaps (30,200 s and 12,470 s) were observed on 17 Dec 2026.</p>
+        <p class="muted" id="dash-guard-note">Guard config for the selected vault: <span id="dash-guard-config-2">—</span></p>
+        <p class="muted">Proof the band works — Vault #8: the band was tightened to $0.90–$0.95 (<a href="https://stellar.expert/explorer/testnet/tx/e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c" target="_blank" rel="noopener">tx e5b806da… ↗</a> · ledger 6363519), the next pay was blocked with Error #12 / out_of_band, and the band was restored (<a href="https://stellar.expert/explorer/testnet/tx/f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c" target="_blank" rel="noopener">tx f79bad86… ↗</a> · ledger 6363520).</p>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Testnet only — no real funds. Memos are stored in this browser only.</p>
+    <p><a href="index.html">← Public site</a> · <button class="link-btn" id="logout-btn" type="button">Log out</button></p>
+  </footer>
+</div>
+
+<script src="dashboard.js"></script>
+</body>
+</html>

@@ -146,3 +146,36 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 
 footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8px 0 0; }
 footer p { margin: 4px 0; }
+
+/* Owner login + dashboard */
+.field-label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+.field-input {
+  width: 100%; font-family: var(--font); font-size: 1rem; color: var(--text);
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 4px;
+}
+.field-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.link-btn { background: none; border: none; color: var(--accent); font-size: .85rem; font-family: var(--font); cursor: pointer; padding: 0; }
+.link-btn:hover { text-decoration: underline; }
+
+.dash-menu { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 14px; padding-bottom: 4px; }
+.dash-menu-btn {
+  flex: none; background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+  border-radius: 999px; padding: 6px 14px; font-size: .85rem; font-weight: 600;
+  cursor: pointer; font-family: var(--font);
+}
+.dash-menu-btn:hover { border-color: var(--accent); color: var(--text); }
+.dash-menu-btn.active { background: var(--black); color: var(--gold-text); border-color: var(--black); }
+
+.dash-page[hidden] { display: none; }
+.dash-tx { border-top: 1px solid var(--border); }
+.dash-tx:first-child { border-top: none; }
+.memo-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 0 12px 46px; }
+.memo-text { font-size: .85rem; color: var(--muted); }
+.memo-text::before { content: "📝 "; }
+.memo-input { flex: 1; min-width: 180px; margin-bottom: 0; }
+.memo-save { padding: 8px 14px; font-size: .85rem; }
+
+.blocked-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.blocked-card p { margin: 4px 0; }
+.blocked-title { font-weight: 700; color: var(--red); }

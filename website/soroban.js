@@ -11,7 +11,10 @@
  *   never leaves the extension), and submitted to Soroban testnet RPC.
  *   The result is the real tx hash (or the real revert/auth error) — a
  *   blocked pay is shown as blocked, never as a success.
- * - Fixed demo amount: 0.01 USDC to the allowlisted merchant.
+ * - Pay amounts: $1 / $3 / $5 USDC, chosen on the page (21 Dec 2026,
+ *   Will: 0.01 USDC was too small). $5 is the per-tx cap, so every
+ *   choice fits the policy; anything above the cap is blocked by the
+ *   contract, not by the UI.
  * - Vault #2 (Will's vault) is deployed but UNINITIALIZED: `init` calls
  *   `owner.require_auth()`, so only Will himself can initialize it. The
  *   "Set up this vault" button below does exactly that — init +
@@ -66,7 +69,18 @@ const USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
 const REFLECTOR_EXT = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const REDSTONE_ADAPTER = "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3";
-const PAY_UNITS = 100000; // 0.01 USDC
+const PAY_AMOUNTS = { 1: 10000000, 3: 30000000, 5: 50000000 }; // USDC, 7 decimals
+let selectedPayUsdc = 1; // default $1
+function selectedPayUnits() {
+  return PAY_AMOUNTS[selectedPayUsdc];
+}
+function selectedPayLabel() {
+  return "$" + selectedPayUsdc + " USDC";
+}
+function refreshPayButton() {
+  const payBtn = $("pay-btn");
+  if (payBtn) payBtn.textContent = "Pay " + selectedPayLabel();
+}
 const PER_TX_CAP = 50000000; // 5 USDC
 const DAILY_CAP = 200000000; // 20 USDC
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
@@ -290,7 +304,7 @@ async function connect() {
       setStatus(
         `Connected as ${short(address)}. ${v.label} only pays when its owner (${short(v.owner)}) signs ` +
           `(the contract requires the owner's signature), so a pay from ${short(address)} would fail auth. ` +
-          `Connect Freighter with the owner's key to try a live 0.01 USDC testnet pay.`,
+          `Connect Freighter with the owner's key to try a live testnet pay.`,
         "error"
       );
       connectBtn.textContent = "Connected: " + short(address);
@@ -309,7 +323,7 @@ async function connect() {
       return;
     }
     payBtn.disabled = false;
-    setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay 0.01 USDC to the merchant.`, "ok");
+    setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to the merchant.`, "ok");
   } catch (err) {
     setStatus("Could not talk to Freighter: " + (err && err.message ? err.message : err), "error");
   }
@@ -337,7 +351,7 @@ async function pay() {
     setStatus("Building the vault pay transaction…");
     const tx = await buildTx(addr.address, v.address, "pay", [
       new StellarSdk.Address(MERCHANT).toScVal(),
-      StellarSdk.nativeToScVal(PAY_UNITS, { type: "i128" }),
+      StellarSdk.nativeToScVal(selectedPayUnits(), { type: "i128" }),
     ]);
     setStatus("Simulating (the guard + policy are checked before anything is signed)…");
     const sim = await simulateOrThrow(tx, "Pay");
@@ -350,7 +364,7 @@ async function pay() {
     const hash = await signAndSubmit(readyTx, addr.address, "Pay");
     setStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
-    setStatus("Paid 0.01 USDC to the merchant. Vault balance updated below.", "ok");
+    setStatus("Paid " + selectedPayLabel() + " to the merchant. Vault balance updated below.", "ok");
     setResult(
       `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`
     );
@@ -460,6 +474,7 @@ function resetPayState() {
   setOwnerNote();
   setResult("");
   setStatus("Connect Freighter to try a live testnet pay.");
+  refreshPayButton();
 }
 
 function init() {
@@ -470,6 +485,15 @@ function init() {
   connectBtn.addEventListener("click", connect);
   payBtn.addEventListener("click", pay);
   if (initBtn) initBtn.addEventListener("click", initializeVault);
+  document.querySelectorAll("[data-pay-amount]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-pay-amount]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedPayUsdc = Number(btn.getAttribute("data-pay-amount"));
+      refreshPayButton();
+    });
+  });
+  refreshPayButton();
   document.querySelectorAll("[data-vault-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (window.guardedSelectVault) window.guardedSelectVault(btn.getAttribute("data-vault-pick"));

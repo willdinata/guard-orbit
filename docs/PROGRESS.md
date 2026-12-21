@@ -800,3 +800,14 @@ per Will's word). Two website bugs found and fixed along the way by live
 testing with Will: the fail-closed network check (commit edd4332) and
 assemble-before-signing (commit 6188906). Tests still 90/90 (cargo 25,
 merchant 21, dashboard 30, agent-connector 14).
+
+## Pay amount choices $1 / $3 / $5 — 21 Dec 2026 ~14:40 WIB
+
+Will: 0.01 USDC is too small; make amount buttons $1, $3, $5. Website
+Pay section now has three amount buttons (default $1) and the Pay
+button follows the selection; soroban.js builds the pay with the
+chosen units (10,000,000 / 30,000,000 / 50,000,000). $5 is the per-tx
+cap, so every choice fits the policy. Simulated live on Vault #2 with
+source=Will before pushing: $1, $3 and $5 all WOULD PASS (1 auth entry
+each, minResourceFee 14,481). Bundle rebuilt (680,961 bytes, no
+esm.sh); served 200 locally with all three buttons present.

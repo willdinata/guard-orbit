@@ -33,12 +33,14 @@ and serves 200 from a local server with all other site files.
 
 ## Pay (Freighter, testnet, owner only) — `soroban.js`
 
-The page has a real Pay flow: connect Freighter, and if the connected
-address is the selected vault's owner, pay 0.01 USDC to the merchant
-through the vault's guarded `pay` — built with `@stellar/stellar-sdk`,
-simulated first, signed in Freighter (`@stellar/freighter-api` 6.0.2),
-submitted to Soroban testnet RPC, with the real tx hash or the real
-revert/auth error shown.
+The page has a real Pay flow: connect Freighter, pick an amount
+($1 / $3 / $5 USDC — 0.01 USDC was too small, changed 21 Dec 2026 at
+Will's word), and if the connected address is the selected vault's
+owner, pay that amount to the merchant through the vault's guarded
+`pay` — built with `@stellar/stellar-sdk`, simulated first, signed in
+Freighter (`@stellar/freighter-api` 6.0.2), submitted to Soroban
+testnet RPC, with the real tx hash or the real revert/auth error
+shown. $5 is the per-tx cap, so every choice fits the policy.
 
 Owner-only is not a UI choice — the contract requires the owner's
 signature (`owner.require_auth()`), so a visitor's Freighter address

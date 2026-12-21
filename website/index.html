@@ -72,11 +72,16 @@
         <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
         <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
       </div>
-      <p class="muted">Pay 0.01 USDC to the merchant through the selected vault's guarded pay — the price guard and caps are checked before anything is signed.</p>
+      <p class="muted">Pay the merchant through the selected vault's guarded pay — choose an amount below; the price guard and caps are checked before anything is signed.</p>
+      <div class="vault-pick" role="group" aria-label="Choose amount">
+        <button class="vault-pick-btn active" type="button" data-pay-amount="1">$1</button>
+        <button class="vault-pick-btn" type="button" data-pay-amount="3">$3</button>
+        <button class="vault-pick-btn" type="button" data-pay-amount="5">$5</button>
+      </div>
       <p class="pay-status" id="pay-status">Connect Freighter to try a live testnet pay.</p>
       <div class="pay-actions">
         <button class="btn-pay" id="connect-btn" type="button">Connect Freighter</button>
-        <button class="btn-pay primary" id="pay-btn" type="button" disabled>Pay 0.01 USDC</button>
+        <button class="btn-pay primary" id="pay-btn" type="button" disabled>Pay $1 USDC</button>
       </div>
       <div class="pay-actions">
         <button class="btn-pay" id="init-btn" type="button" hidden>Set up this vault (3 signatures)</button>

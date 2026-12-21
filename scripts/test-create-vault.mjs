@@ -120,7 +120,7 @@ const html = readFileSync(join(ROOT, "website", "index.html"), "utf8");
 for (const id of ["cv-status", "cv-result", "cv-balance", "cv-connect-btn", "cv-create-btn", "cv-friendbot", "cv-friendbot-label", "cv-mine", "cv-picker-group", "cv-step-1", "cv-step-2", "cv-step-3", "cv-step-4", "cv-step-5"]) {
   check("index.html has #" + id, html.includes('id="' + id + '"'));
 }
-check("index.html loads create-vault.bundle.js", html.includes('src="create-vault.bundle.js"'));
+check("index.html loads create-vault.bundle.js (versioned ?v= so phones never run a cached copy)", html.includes('src="create-vault.bundle.js?v='));
 check("index.html links the Circle faucet", html.includes("https://faucet.circle.com/"));
 check("index.html links the friendbot", html.includes("https://friendbot.stellar.org/"));
 check("index.html notes the USDC trustline + issuer", html.includes("GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"));

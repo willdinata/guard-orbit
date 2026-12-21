@@ -989,6 +989,86 @@ async function addRecipient(e) {
   }
 }
 
+// Remove a recipient from the selected vault's allowlist (owner only).
+// Mirrors addRecipient: simulated first, signed in Freighter. The
+// stored note for that recipient is deleted with it, so a later re-add
+// starts with a fresh note.
+async function removeRecipient(recipient) {
+  const statusEl = $("add-recipient-status");
+  const setAddStatus = (text, kind) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = "pay-status" + (kind ? " " + kind : "");
+  };
+  const v = selectedVault();
+  if (!v) {
+    setAddStatus("No vault selected.", "error");
+    return;
+  }
+  let valid = false;
+  try {
+    valid =
+      StellarSdk.StrKey.isValidEd25519PublicKey(recipient) ||
+      StellarSdk.StrKey.isValidContract(recipient);
+  } catch (err) {
+    valid = false;
+  }
+  if (!valid) {
+    setAddStatus("That recipient address is not a valid Stellar address.", "error");
+    return;
+  }
+  var note = "";
+  try {
+    note = localStorage.getItem("guard-orbit-recipient-note:" + v.address + ":" + recipient) || "";
+  } catch (err) {
+    note = "";
+  }
+  const label = note || (recipient === MERCHANT ? "Merchant" : short(recipient));
+  setAddStatus("");
+  try {
+    const addr = await getAddress();
+    if (addr.error || !addr.address || addr.address !== v.owner) {
+      setAddStatus(
+        "Removing a recipient needs the vault owner's Freighter account — connect as the owner first (Connect Freighter in the Pay section).",
+        "error"
+      );
+      return;
+    }
+    try {
+      await requireTestnet();
+    } catch (err) {
+      setAddStatus(err.message, "error");
+      return;
+    }
+    setAddStatus("Building the remove-recipient transaction…");
+    const tx = await buildTx(addr.address, v.address, "remove_recipient", [
+      new StellarSdk.Address(recipient).toScVal(),
+    ]);
+    setAddStatus("Simulating (the call is checked before anything is signed)…");
+    const sim = await simulateOrThrow(tx, "remove_recipient");
+    const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
+    setAddStatus("Approve the transaction in Freighter…");
+    const hash = await signAndSubmit(readyTx, addr.address, "remove_recipient");
+    setAddStatus("Submitted — waiting for confirmation…");
+    const confirmed = await waitForTx(hash);
+    try {
+      localStorage.removeItem("guard-orbit-recipient-note:" + v.address + ":" + recipient);
+    } catch (err) {
+      // The recipient is off-chain either way; only the note may linger.
+    }
+    setAddStatus(
+      `Recipient removed — ${label} (${short(recipient)}), ledger ${confirmed.ledger}. The allowlist above is re-read live.`,
+      "ok"
+    );
+    if (window.guardedRefresh) window.guardedRefresh();
+    if (window.guardedRefreshAllowlist) window.guardedRefreshAllowlist();
+    if (window.guardedRefreshActivity) window.guardedRefreshActivity();
+  } catch (err) {
+    setAddStatus("Remove recipient failed: " + (err && err.message ? err.message : err), "error");
+  }
+}
+window.guardedRemoveRecipient = removeRecipient;
+
 // Whether the selected vault's allowlist was empty the last time it
 // rendered (null = not rendered yet). The listener below only acts on
 // a CHANGE, so a re-render never overwrites the Pay status line.

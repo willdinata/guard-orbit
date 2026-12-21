@@ -469,9 +469,28 @@
         copyBtn.textContent = "Copy";
         copyBtn.setAttribute("data-copy", recipient);
         copyBtn.addEventListener("click", function () { copyText(recipient, copyBtn); });
+        // Remove: the owner manages their own allowlist — add AND
+        // remove (Will, 21 Dec 2026: his test5 vault still showed the
+        // merchant the old create flow had auto-added). Owner-only,
+        // signed in Freighter; the browser confirm is the first gate.
+        var removeBtn = document.createElement("button");
+        removeBtn.className = "btn-copy";
+        removeBtn.type = "button";
+        removeBtn.textContent = "Remove";
+        removeBtn.addEventListener("click", function () {
+          var ok = window.confirm("Remove " + name + " (" + shortAddr(recipient) + ") from this vault's allowlist? This is an owner-only contract call — Freighter will ask you to sign it.");
+          if (!ok) return;
+          if (typeof window.guardedRemoveRecipient === "function") {
+            window.guardedRemoveRecipient(recipient);
+          } else {
+            var st = $("add-recipient-status");
+            if (st) st.textContent = "Could not remove — the signing module did not load. Check your connection and tap Refresh.";
+          }
+        });
         row.appendChild(icon);
         row.appendChild(body);
         row.appendChild(copyBtn);
+        row.appendChild(removeBtn);
         list.appendChild(row);
       });
     }
@@ -664,7 +683,7 @@
   // agent_pay params: [contract, fn, agent, recipient, amount] — the
   // amount is params[4], not params[3] as for pay. grant/revoke are
   // key-lifecycle events, shown as "in" rows with no amount.
-  var LIVE_FN_LABELS = { pay: "Pay", agent_pay: "Agent pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", set_price_band: "Price band set", set_guard_params: "Guard params set", grant_agent: "Agent key granted", revoke_agent: "Agent key revoked" };
+  var LIVE_FN_LABELS = { pay: "Pay", agent_pay: "Agent pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", remove_recipient: "Recipient removed", set_price_band: "Price band set", set_guard_params: "Guard params set", grant_agent: "Agent key granted", revoke_agent: "Agent key revoked" };
 
   function liveActivityEntries(vault, ops) {
     var entries = [];

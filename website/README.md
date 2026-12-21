@@ -164,12 +164,13 @@ Verified: `stellar contract build` clean; both bundles rebuild clean
 (no esm.sh); the page serves 200 locally with all sections; the
 upload/create/init/guard transactions build and XDR
 round-trip in Node (16 checks) and the balance-key derivation matches
-Vault #2's stored key; `scripts/test-create-vault.mjs` (52 checks:
+Vault #2's stored key; `scripts/test-create-vault.mjs` (55 checks:
 bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
 ids, faucet links, 4-step list, no auto-allowlist step, live allowlist
-wiring, add-recipient form) passes, and
-`scripts/test-app-allowlist.cjs` (15 checks: per-account empty state,
-live allowlist rendering, recipient notes, pay picker) passes. The
+wiring, add-recipient form, remove-recipient flow) passes, and
+`scripts/test-app-allowlist.cjs` (16 checks: per-account empty state,
+live allowlist rendering, recipient notes, pay picker, Remove button)
+passes. The
 first real vault creation is proven live — Will created his own vault
 from his phone on 21 Dec 2026 (~20:22 WIB, ledger 6367138). NOT
 verified yet: adding a recipient from the phone (the new

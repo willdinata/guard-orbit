@@ -143,6 +143,9 @@ const sorobanJs = readFileSync(join(ROOT, "website", "soroban.js"), "utf8");
 check("soroban.js exposes a live get_allowlist read", /window\.guardedReadAllowlist/.test(sorobanJs) && /get_allowlist/.test(sorobanJs));
 check("soroban.js pays the chosen recipient, not a hard-coded merchant", /selectedRecipient\(\)/.test(sorobanJs));
 check("soroban.js has an owner-only add-recipient flow", /async function addRecipient/.test(sorobanJs));
+check("soroban.js has an owner-only remove-recipient flow", /async function removeRecipient/.test(sorobanJs) && /window\.guardedRemoveRecipient/.test(sorobanJs));
+check("app.js renders a Remove button per recipient", /textContent = "Remove"/.test(appJs));
+check("app.js labels a remove_recipient op", /Recipient removed/.test(appJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

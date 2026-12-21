@@ -310,7 +310,7 @@
     } catch (e) { return iso; }
   }
 
-  var LIVE_FN_LABELS = { pay: "Pay", agent_pay: "Agent pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", set_price_band: "Price band set", set_guard_params: "Guard params set", grant_agent: "Agent key granted", revoke_agent: "Agent key revoked" };
+  var LIVE_FN_LABELS = { pay: "Pay", agent_pay: "Agent pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", remove_recipient: "Recipient removed", set_price_band: "Price band set", set_guard_params: "Guard params set", grant_agent: "Agent key granted", revoke_agent: "Agent key revoked" };
 
   function liveActivityEntries(vault, ops) {
     var entries = [];

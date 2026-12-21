@@ -115,6 +115,7 @@ function check(name, ok, extra) {
   check("test3+myvault: My vault selected", sandbox.window.guardedSelectedVaultId === "myvault");
   const t = texts(el("allowlist-list"));
   check("test3+myvault: allowlist shows Merchant + Langganan note", t.includes("Merchant") && t.includes("Langganan"), t.slice(0, 120));
+  check("test3+myvault: each row has a Remove button", t.includes("Remove"), t.slice(0, 120));
   check("test3+myvault: pay select has 2 options", el("pay-recipient").options.length === 2, String(el("pay-recipient").options.length));
   check("test3+myvault: pay select prefers merchant", el("pay-recipient").value === MERCHANT);
   check("test3+myvault: label for other is the note", sandbox.window.guardedPayRecipientLabel() === "Merchant");

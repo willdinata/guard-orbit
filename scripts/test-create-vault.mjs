@@ -163,8 +163,8 @@ check("soroban.js has an owner-only add-recipient flow", /async function addReci
 check("soroban.js has an owner-only remove-recipient flow", /async function removeRecipient/.test(sorobanJs) && /window\.guardedRemoveRecipient/.test(sorobanJs));
 check("app.js renders a Remove button per recipient", /textContent = "Remove"/.test(appJs));
 check("app.js labels a remove_recipient op", /Recipient removed/.test(appJs));
-check("app.js hides demo vault chips for non-demo accounts", /function applyVaultPickerVisibility/.test(appJs) && /btn\.hidden = !demo/.test(appJs));
-check("app.js refuses switching a real user onto a demo vault", /currentUser\(\) !== "test" && id !== "myvault"/.test(appJs));
+check("app.js hides demo vault chips for every account (demo included)", /function applyVaultPickerVisibility/.test(appJs) && /btn\.hidden = true/.test(appJs));
+check("app.js refuses switching anyone onto a demo vault", /if \(id !== "myvault" && id\.indexOf\("myvault-"\) !== 0\) return;/.test(appJs));
 check("app.js updates the owner note with the selected vault", /function updateOwnerNote/.test(appJs));
 check("soroban.js translates contract errors into plain words", /function friendlyContractError/.test(sorobanJs) && /friendlyContractError\(sim\.error\)/.test(sorobanJs));
 check("index.html has the deposit form in the balance card", ["deposit-form", "deposit-amount", "deposit-btn", "deposit-status", "deposit-result"].every((id) => html.includes('id="' + id + '"')));
@@ -188,6 +188,9 @@ check("single column caps at 680px, not a 430px strip", /\.phone \{[^}]*max-widt
 check("login distinguishes unknown account from wrong password", /tidak ada di browser ini/.test(authJs) && /Password salah untuk/.test(authJs) && !/if \(!acc \|\| acc\.hash !== hash\)/.test(authJs));
 check("demo account test / guardorbit is a plain code check, not a stored account", /username === DEMO_USER && password === DEMO_PASS/.test(authJs));
 check("one-tap demo button exists and logs in without typing", /id="auth-demo-btn"/.test(html) && /auth-demo-btn/.test(authJs) && /function onDemo\(\)/.test(authJs));
+check("demo account starts empty like any new user (no Vault #2 default)", !appJs.includes('guardedSelectedVaultId = "vault2"') && !appJs.includes('user === "test"'));
+check("demo vault chips hidden for every account", !/currentUser\(\) === "test"/.test(appJs));
+check("demo vault data kept for Try-the-guard", /id: "vault2"/.test(appJs) && /id: "vault9"/.test(appJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

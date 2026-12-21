@@ -315,15 +315,15 @@
   // the logged-in account, and the auth gate calls it again after a
   // fresh login/register in the same page lifetime.
   window.guardedSelectedVaultId = null;
-  // Demo vaults are the judges' showcase — only the demo account
-  // ("test") sees them. Any other account sees only its own vault,
-  // so it can never pick (or be shown) someone else's vault (Will,
-  // 21 Dec 2026: "vault-vault yang bukan milik user dihidangkan!").
+  // Demo vaults are proof vaults (Try-the-guard reads their data), but
+  // they are NEVER offered in the picker — every account, demo included,
+  // starts as a new user with its own vault (Will, 21 Dec 2026 22:28 WIB:
+  // "Pas masuk akun demo dashboardnya bukan pengguna baru, jadikan
+  // pengguna baru, kosong dari awal!").
   function applyVaultPickerVisibility() {
-    var demo = currentUser() === "test";
     ["vault2", "vault7", "vault8", "vault9"].forEach(function (id) {
       var btn = $("pick-" + id);
-      if (btn) btn.hidden = !demo;
+      if (btn) btn.hidden = true;
     });
   }
   // The Pay section's owner note is static HTML ("Selected vault:
@@ -351,13 +351,12 @@
       var label = idx === 0 ? "My vault · yours" : "My vault · " + v.address.slice(0, 4) + "…" + v.address.slice(-4);
       if (!VAULTS.some(function (x) { return x.id === id; })) VAULTS.push(myVaultEntry(v, id, label));
     });
-    var user = currentUser();
     if (storedList.length) {
       window.guardedSelectedVaultId = "myvault";
-    } else if (user === "test") {
-      window.guardedSelectedVaultId = "vault2";
     } else {
-      window.guardedSelectedVaultId = null; // empty state: create a vault first
+      // Empty state: create a vault first — the demo account too (Will,
+      // 21 Dec 2026 22:28 WIB). No account starts on someone else's vault.
+      window.guardedSelectedVaultId = null;
     }
     applyVaultPickerVisibility();
     renderVault(selectedVault());
@@ -365,10 +364,11 @@
     refreshLiveActivity(selectedVault());
   };
   window.guardedSelectVault = function (id) {
-    // A real user can never switch onto a demo vault, even by tapping
-    // a stale chip — the demo vaults belong to the demo account only.
-    // Their own vaults (myvault, myvault-1, ...) are always allowed.
-    if (currentUser() !== "test" && id !== "myvault" && id.indexOf("myvault-") !== 0) return;
+    // Nobody can switch onto a demo vault — the demo vaults are proof
+    // data for Try-the-guard, not vaults to use. Every account uses
+    // only its own vaults (myvault, myvault-1, ...). (Will, 21 Dec 2026
+    // 22:28 WIB: demo account starts as a new user, empty.)
+    if (id !== "myvault" && id.indexOf("myvault-") !== 0) return;
     var found = null;
     VAULTS.forEach(function (v) { if (v.id === id) found = v; });
     if (!found) return;

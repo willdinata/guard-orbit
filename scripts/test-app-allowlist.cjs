@@ -122,15 +122,18 @@ function check(name, ok, extra) {
   check("test3+2 vaults: still cannot switch onto a demo vault", sandbox.window.guardedSelectedVaultId === "myvault-1");
   localStorage.removeItem("guard-orbit-my-vaults:test3");
 
-  // CASE B: demo account test -> Vault #2, allowlist [merchant].
+  // CASE B: demo account test starts EMPTY like any new user (Will,
+  // 21 Dec 2026 22:28 WIB) — no Vault #2, no demo chips, no switching
+  // onto a demo vault.
   allowlistStub = async () => [MERCHANT];
   sessionStorage.setItem("guard-orbit-session", "test");
   sandbox.window.guardedApplyAccount();
   await tick(); await tick();
-  check("test: Vault #2 selected", sandbox.window.guardedSelectedVaultId === "vault2");
-  check("test: allowlist shows Merchant", texts(el("allowlist-list")).includes("Merchant"));
-  check("test: pay select defaults to merchant", el("pay-recipient").value === MERCHANT, el("pay-recipient").value);
-  check("test: guardedPayRecipient() is merchant", sandbox.window.guardedPayRecipient() === MERCHANT);
+  check("test: no vault selected (empty state)", sandbox.window.guardedSelectedVaultId === null);
+  check("test: demo chips hidden", el("pick-vault2").hidden === true && el("pick-vault7").hidden === true && el("pick-vault8").hidden === true && el("pick-vault9").hidden === true);
+  check("test: owner note says no vault selected", texts(el("owner-note")).includes("No vault selected yet"), texts(el("owner-note")).slice(0, 120));
+  sandbox.window.guardedSelectVault("vault2");
+  check("test: cannot switch onto a demo vault", sandbox.window.guardedSelectedVaultId === null);
 
   // CASE C: test3 + own vault, allowlist [merchant, other w/ note].
   localStorage.setItem("guard-orbit-my-vault:test3", JSON.stringify({
@@ -155,14 +158,17 @@ function check(name, ok, extra) {
   sandbox.window.guardedSelectVault("vault2");
   check("test3+myvault: cannot switch onto a demo vault", sandbox.window.guardedSelectedVaultId === "myvault");
   check("test3+myvault: owner note names My vault", el("owner-note").innerHTML.includes("My vault · yours") && el("owner-note").innerHTML.includes("GBBB…BBBB"), el("owner-note").innerHTML.slice(0, 120));
-  // Demo account still sees the showcase vaults.
+  // Demo account is a new user too: no showcase vaults, no demo chips.
   sessionStorage.setItem("guard-orbit-session", "test");
   sandbox.window.guardedApplyAccount();
   await tick(); await tick();
-  check("test: demo chips visible", el("pick-vault2").hidden === false && el("pick-vault7").hidden === false);
-  check("test: owner note names Vault #2", el("owner-note").innerHTML.includes("Vault #2 · Will's vault"), el("owner-note").innerHTML.slice(0, 120));
+  check("test: demo chips hidden", el("pick-vault2").hidden === true && el("pick-vault7").hidden === true);
+  check("test: owner note says no vault selected", texts(el("owner-note")).includes("No vault selected yet"), texts(el("owner-note")).slice(0, 120));
 
   // CASE D: empty allowlist -> empty message, no pay recipient.
+  // (Runs as test3, which has a stored vault from CASE C — the demo
+  // account has no vault, so there is no allowlist to read there.)
+  sessionStorage.setItem("guard-orbit-session", "test3");
   allowlistStub = async () => [];
   sandbox.window.guardedApplyAccount();
   await tick(); await tick();

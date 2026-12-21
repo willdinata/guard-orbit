@@ -23,6 +23,13 @@
  *   The page loads only that bundle — no esm.sh at runtime. (On 21 Dec
  *   2026 the esm.sh imports failed to load on Will's phone over slow
  *   LTE within the page's 10s watchdog, so Connect was dead.)
+ * - NETWORK CHECK IS FAIL-CLOSED (fixed 21 Dec 2026): Freighter must
+ *   provably report Stellar Testnet before any signing. The old check
+ *   passed silently when getNetwork() errored or returned nothing (mobile
+ *   Varial), so Connect succeeded as owner on Mainnet and the signing
+ *   popup then refused with "insufficient funds for fee" — the account
+ *   does not exist on Mainnet. Signing also times out after 120s now,
+ *   instead of waiting on "approve in Freighter…" forever.
  * - What was verified, and what was NOT: the tx-construction +
  *   simulation path was proven in Node with the same SDK calls
  *   (tx builds, simulate returns no error, ledger 6355093 for Vault #7;
@@ -100,6 +107,46 @@ function short(addr) {
   return addr ? addr.slice(0, 4) + "…" + addr.slice(-4) : addr;
 }
 
+// Fail-closed network check: Freighter must provably be on Stellar
+// Testnet before any signing. The old check only blocked when
+// getNetwork() returned a non-empty non-testnet name — if it errored or
+// returned nothing (seen on mobile Varial on 21 Dec 2026), connect
+// succeeded as owner even on Mainnet, and the signing popup then refused
+// with "insufficient funds for fee", because the account does not exist
+// on Mainnet. An unknown network now blocks instead of passing silently.
+async function requireTestnet() {
+  let net = {};
+  try {
+    net = await getNetwork();
+  } catch (err) {
+    throw new Error(
+      "Could not read Freighter's network (" +
+        (err && err.message ? err.message : err) +
+        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+    );
+  }
+  if (net.error) {
+    throw new Error(
+      "Could not read Freighter's network (" +
+        net.error +
+        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+    );
+  }
+  const netName = net.network || "";
+  const netPass = net.networkPassphrase || "";
+  if (netPass === StellarSdk.Networks.TESTNET || /testnet/i.test(netName)) {
+    return netName || "Testnet";
+  }
+  if (!netName && !netPass) {
+    throw new Error(
+      "Freighter did not report a network — cannot confirm it is on Stellar Testnet. Unlock Freighter, switch it to Testnet, reconnect, and retry."
+    );
+  }
+  throw new Error(
+    `Freighter is on "${netName}" — switch it to Stellar Testnet to pay from this vault.`
+  );
+}
+
 async function buildTx(sourceAddress, vaultAddress, fn, args) {
   const account = await server.getAccount(sourceAddress);
   return new StellarSdk.TransactionBuilder(account, {
@@ -126,10 +173,26 @@ async function simulateOrThrow(tx, what) {
 }
 
 async function signAndSubmit(tx, address, what) {
-  const signed = await signTransaction(tx.toXDR(), {
-    networkPassphrase: StellarSdk.Networks.TESTNET,
-    address,
-  });
+  // Freighter's popup can sit unanswered forever (seen on mobile Varial:
+  // the page stuck on "approve in Freighter…" with no error). Time out
+  // so the user gets a real message instead of a frozen status.
+  const signed = await Promise.race([
+    signTransaction(tx.toXDR(), {
+      networkPassphrase: StellarSdk.Networks.TESTNET,
+      address,
+    }),
+    new Promise((_, reject) =>
+      setTimeout(
+        () =>
+          reject(
+            new Error(
+              "Freighter did not answer within 120s — check the Freighter popup (it may be behind this tab), make sure Freighter is on Stellar Testnet, then retry."
+            )
+          ),
+        120000
+      )
+    ),
+  ]);
   if (signed.error || !signed.signedTxXdr) {
     throw new Error("Freighter did not sign " + what + ": " + (signed.error || "no signed transaction returned"));
   }
@@ -206,18 +269,11 @@ async function connect() {
       return;
     }
     const address = access.address;
-    let net = await getNetwork().catch(() => ({}));
-    const netName = net.network || "";
-    const netPass = net.networkPassphrase || "";
-    if (
-      netName &&
-      !/testnet/i.test(netName) &&
-      netPass !== StellarSdk.Networks.TESTNET
-    ) {
-      setStatus(
-        `Freighter is on "${netName}" — switch it to Stellar Testnet to pay from this vault.`,
-        "error"
-      );
+    let netLabel;
+    try {
+      netLabel = await requireTestnet();
+    } catch (err) {
+      setStatus(err.message, "error");
       return;
     }
     if (!v) {
@@ -247,7 +303,7 @@ async function connect() {
       return;
     }
     payBtn.disabled = false;
-    setStatus("Connected as the vault owner. Ready to pay 0.01 USDC to the merchant.", "ok");
+    setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay 0.01 USDC to the merchant.`, "ok");
   } catch (err) {
     setStatus("Could not talk to Freighter: " + (err && err.message ? err.message : err), "error");
   }
@@ -262,6 +318,13 @@ async function pay() {
     const addr = await getAddress();
     if (addr.error || !addr.address || !v || addr.address !== v.owner) {
       setStatus("Pay requires the selected vault owner's Freighter account — reconnect as the owner.", "error");
+      payBtn.disabled = false;
+      return;
+    }
+    try {
+      await requireTestnet();
+    } catch (err) {
+      setStatus(err.message, "error");
       payBtn.disabled = false;
       return;
     }
@@ -304,6 +367,13 @@ async function initializeVault() {
       return;
     }
     const address = addr.address;
+    try {
+      await requireTestnet();
+    } catch (err) {
+      setStatus(err.message, "error");
+      initBtn.disabled = false;
+      return;
+    }
     const expiry = Math.floor(Date.now() / 1000) + 365 * 86400;
     const steps = [
       {

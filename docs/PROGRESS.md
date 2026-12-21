@@ -740,3 +740,21 @@ honest: the vault had no agent connection and no user-facing way to pay.
   and the over-cap #6 proof on Vault #2 (needs init first). Vault #7
   is untouched. Tests still 90/90 (cargo 25, merchant 21, dashboard 30,
   agent-connector 14).
+
+## Fail-closed network check — 21 Dec 2026 ~14:25 WIB
+
+Will's setup stuck at "Setup step 1/3 … approve in Freighter…" and the
+Varial popup refused with "INSUFFICIENT FUNDS FOR FEE". On-chain re-check:
+his testnet balance still exactly 10,000 XLM, only the Friendbot funding
+tx in history, Vault #2 still uninitialized — no setup tx ever landed.
+Root cause in website/soroban.js: the connect() network check only
+blocked when getNetwork() returned a non-empty non-testnet name. On
+mobile Varial getNetwork() returns nothing, so the check passed silently
+and Connect succeeded as owner even on Mainnet — where his account does
+not exist at all (Horizon mainnet: Resource Missing), hence the fee
+error at signing time. Fix: requireTestnet() now fail-closes (unknown
+network blocks, with a plain message), is re-checked in pay() and
+initializeVault(), the connected status shows the detected network, and
+signTransaction times out after 120s instead of hanging forever.
+Bundle rebuilt (680,466 bytes, no esm.sh). Still waiting on Will: switch
+Freighter to Testnet, refresh the page, retry setup.

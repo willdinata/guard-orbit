@@ -1,0 +1,106 @@
+# SWOT — Guarded Agent Wallet (for the user)
+
+Written 21 Dec 2026, from the product as proven live on Stellar testnet.
+The user here is the wallet owner: someone who lets an AI agent spend
+from their vault. Every claim below is tied to something built and
+verified in this repo; nothing is assumed.
+
+## Strengths — what protects the user today
+
+1. **Fail-closed price guard.** A pay only goes through when the price
+   is fresh and both oracles (Reflector + RedStone) agree within 200
+   bps. A missing, stale, or disputed price BLOCKS the pay — it never
+   skips the check. This is the exact failure mode Will already proved
+   on Exponent (S38: a missing price entry skipping NAV-drift checks).
+2. **Hard policy bounds.** Per-transaction cap 5 USDC, daily cap 20
+   USDC, recipient allowlist, expiry, instant revoke. Even if the
+   agent is compromised or hallucinates an amount, the loss is capped
+   per day and the owner can revoke instantly.
+3. **Cap raises take 24 hours.** An attacker holding the key cannot
+   raise the limits and drain the vault in the same move.
+4. **Proven live, not a slide.** Will himself set up Vault #2 in
+   Freighter and paid 0.01 / $5 / $3 USDC from the website; every pay,
+   block, and recovery is on-chain with real tx hashes.
+5. **Transparent.** Balance, spent-today, guard status, and Activity
+   are live on the website from Soroban RPC + Horizon — the user sees
+   exactly what the agent spent.
+6. **No custodian, no API key.** The user holds their own key in
+   Freighter; no server holds funds or can move them.
+
+## Weaknesses — where the user is still exposed
+
+1. **The agent holds the owner's full key.** The vault bounds what the
+   agent can do *with the vault*, but the key itself is a full Stellar
+   account. If it leaks, the attacker can do anything else with that
+   account. There are no per-agent / session keys yet.
+2. **Testnet only.** No mainnet, no real money flows — the user cannot
+   use it for real payments today.
+3. **Oracle dependence.** RedStone testnet ticks are slow (measured
+   gaps up to ~8.4 h; bound is 12 h). If both feeds go stale past the
+   bound, the wallet correctly blocks — but the user cannot pay at all
+   until a fresh tick arrives.
+4. **Two feeds only.** The deviation check compares two sources. If
+   both are wrong in the same direction, the guard passes a bad price.
+   Three or more independent sources would be stronger.
+5. **Low default caps (5 / 20 USDC).** Right for a demo, too small for
+   real agent commerce without a deliberate raise — and a raise takes
+   24 h to take effect.
+6. **Single owner, no recovery.** Lose the Freighter key and the vault
+   is lost with it. No multisig, no social recovery.
+7. **Freighter-only, no hosted backend.** The merchant and dashboard
+   run locally; the website is a showcase + owner tool, not a consumer
+   app a stranger can sign up for.
+
+## Opportunities — what this can become
+
+1. **Agent payments are Stellar's 2026 push.** x402 and MPP payments
+   are live on mainnet; a guarded wallet fits the agent-economy story
+   the ecosystem is actively funding.
+2. **The MCP connector already exists.** Claude Desktop agents can
+   call `get_balance` / `get_guard_status` / `get_limits` / `pay`
+   against the real vault — the product is one step from being usable
+   by real agents.
+3. **Mainnet path is direct.** Same contract, real USDC, real
+   merchants — the testnet proof transfers without a redesign.
+4. **Session / per-agent keys.** The obvious next feature: scoped keys
+   that can only pay from the vault and never hold the owner key. It
+   removes Weakness 1 entirely.
+5. **Cross-chain deposits + yield.** Circle CCTP (deposit from any
+   chain) and Blend (put idle USDC to work) turn the wallet from a
+   spender into a treasury.
+6. **The hackathon itself.** $10,000 in XLM, top 10 — the submission
+   is ready (repo + website + on-chain proofs).
+7. **Fleet dashboard.** One owner, many agents, many vaults — limits,
+   spend, and guard status in one place.
+
+## Threats — what can hurt the user
+
+1. **Competitors building the same thing.** Stellar-Policy-Pay and
+   Soneso's agent wallet are in this same hackathon with the same
+   policy idea. The edge is the price guard; if they add one, the
+   differentiation narrows.
+2. **Oracle blind spot.** If Reflector and RedStone both report a
+   wrong-but-agreeing price, the guard passes it. Simultaneous outage
+   or manipulation is the guard's weakest point.
+3. **Smart-contract risk.** The vault is hand-rolled and unaudited. A
+   bug in the guard or policy code could lock funds or allow over-cap
+   pays. OpenZeppelin's audited `stellar-accounts` exists as an
+   alternative signing layer (evaluated, not yet adopted).
+4. **Key compromise.** The owner key is the single point of failure;
+   a compromised agent host leaks it.
+5. **Regulation.** Agent-held funds and crypto payments are treated
+   differently per country; some jurisdictions require licences for
+   anything that looks custodial.
+6. **Testnet ≠ mainnet.** Mainnet oracle cadence, fees, and x402/MPP
+   behaviour may differ from what was proven on testnet.
+7. **Adoption friction.** There is no hosted app — judges and users
+   must run the merchant/dashboard themselves, which costs the
+   hackathon and real users.
+
+## Bottom line
+
+The product's honest position: it solves one real, proven failure
+(the missing-price skip) with a working, owner-tested vault — and its
+biggest remaining risk is the owner key itself (no session keys yet).
+The next feature that matters most for the user is per-agent keys,
+then mainnet.

@@ -150,6 +150,10 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .pay-result { font-size: .85rem; margin: 12px 0 0; word-break: break-all; }
 .pay-result:empty { display: none; }
 
+/* New account, no vault yet: the page IS the create-vault onboarding.
+ * Every vault-dependent section is hidden until a vault exists. */
+.phone.no-vault main > section:not([aria-label="Create your own vault"]) { display: none; }
+
 /* Register / login gate (first entry). Hidden by default; the
  * .logged-out class on .phone hides the app and shows the gate. */
 .auth-gate { display: none; max-width: 520px; margin: 24px auto 0; }

@@ -193,6 +193,24 @@
     },
   ];
   // --- Per-account vault (see the header note) ---
+  // New account, no vault yet: the page IS the create-vault onboarding
+  // (Will, 21 Dec 2026: "Buat kayak gini untuk akun baru!"). Every
+  // vault-dependent section is hidden and the Create section moves to
+  // the top; once a vault exists it moves back under Pay and the vault
+  // sections come back.
+  function createSection() {
+    return document.querySelector('main > section[aria-label="Create your own vault"]');
+  }
+  function moveCreateSectionToTop() {
+    var main = document.querySelector(".phone > main");
+    var create = createSection();
+    if (main && create) main.prepend(create);
+  }
+  function moveCreateSectionBack() {
+    var pay = document.querySelector('main > section[aria-label="Pay"]');
+    var create = createSection();
+    if (pay && create) pay.after(create);
+  }
   function storageGet(key) {
     try {
       if (typeof localStorage === "undefined") return null;
@@ -379,9 +397,13 @@
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
   function renderVault(vault) {
-    // Empty state: a new account with no vault yet. Nothing of Vault #2
-    // is shown — no balance, no spent, no activity.
+    var phone = document.querySelector(".phone");
+    // Empty state: a new account with no vault yet. The page becomes
+    // the create-vault onboarding only — nothing of Vault #2 is shown,
+    // no balance, no spent, no activity.
     if (!vault) {
+      if (phone) phone.classList.add("no-vault");
+      moveCreateSectionToTop();
       setText("vault-label", "No vault yet · USDC");
       var copyBtn0 = $("vault-copy-btn");
       if (copyBtn0) {
@@ -402,6 +424,8 @@
       if (list0) list0.innerHTML = '<li><span class="muted">No activity yet — create your first vault below.</span></li>';
       return;
     }
+    if (phone) phone.classList.remove("no-vault");
+    moveCreateSectionBack();
     setText("vault-label", vault.label + " · USDC");
     var copyBtn = $("vault-copy-btn");
     if (copyBtn) {

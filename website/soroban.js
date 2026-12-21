@@ -364,7 +364,7 @@ async function pay() {
     const hash = await signAndSubmit(readyTx, addr.address, "Pay");
     setStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
-    setStatus("Paid " + selectedPayLabel() + " to the merchant. Vault balance updated below.", "ok");
+    setStatus("Paid " + selectedPayLabel() + " to the merchant. Vault balance updated above — tap Refresh if it still shows the old number.", "ok");
     setResult(
       `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`
     );

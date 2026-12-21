@@ -811,3 +811,20 @@ cap, so every choice fits the policy. Simulated live on Vault #2 with
 source=Will before pushing: $1, $3 and $5 all WOULD PASS (1 auth entry
 each, minResourceFee 14,481). Bundle rebuilt (680,961 bytes, no
 esm.sh); served 200 locally with all three buttons present.
+
+## First $5 pay + "updated below" fix — 21 Dec 2026 ~14:42 WIB
+
+Will paid $5 USDC from Vault #2 via the website ($5 amount button):
+tx 486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f,
+ledger 6363037, successful. Merchant USDC 10.14 → 15.14, Vault #2
+99.99 → 94.99 USDC, spent_today 5.01/20 USDC. Recorded in audit.json
+(19 entries), website Activity, and the submission draft.
+Will spotted a real UX bug: the pay status said "Vault balance updated
+below", but the balance card is ABOVE the Pay section — below it is the
+Activity list, which is a fixed list that had no $5 entry yet, so he
+correctly saw nothing new. Fixed: status now says "updated above — tap
+Refresh if it still shows the old number", and the Activity list now
+includes the $5 pay. (The balance card itself does re-fetch live via
+guardedRefresh after a pay; the stale part was the static "last
+verified" line and the fixed Activity list.) A fully live Activity feed
+(fetched from Horizon) is a possible next step, not done here.

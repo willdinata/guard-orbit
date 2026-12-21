@@ -50,7 +50,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
   4,576 s old — past the old 7,200 s single bound, inside the new
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (18 entries).
+  ages, deviation, guard verdict, and an append-only audit log (19 entries).
 - 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
 
 **Product surface (added 21 Dec 2026, after Will put the submission on
@@ -101,6 +101,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Vault #2 set_guard (by Will, Freighter) | `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877 |
 | Vault #2 add_recipient (by Will, Freighter) | `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
 | First pay, 0.01 USDC (Vault #2, Will via website Freighter) | `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
+| First $5 pay (Vault #2, Will via website Freighter, $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
 | Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
 | Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |
 | Recovery pay, 5.00 USDC (Vault #7) | `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516 |

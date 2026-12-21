@@ -31,8 +31,8 @@
         <span>Merchant <strong id="merchant-usdc">—</strong></span>
         <button class="btn-refresh" id="refresh-btn" type="button">↻ Refresh</button>
       </div>
-      <p class="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
-      <p class="vault-id">Vault <button class="copy" type="button" id="vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · guarded-wallet 0.4.0</p>
+      <p class="guard-config" id="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
+      <p class="vault-id">Vault <button class="copy" type="button" id="vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · <span id="vault-version">guarded-wallet 0.4.0</span></p>
     </section>
 
     <!-- LIMITS -->
@@ -71,6 +71,7 @@
       <div class="vault-pick" role="group" aria-label="Choose vault">
         <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
         <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
+        <button class="vault-pick-btn" id="pick-vault8" type="button" data-vault-pick="vault8">Vault #8 · demo</button>
       </div>
       <p class="muted">Pay the merchant through the selected vault's guarded pay — choose an amount below; the price guard and caps are checked before anything is signed.</p>
       <div class="vault-pick" role="group" aria-label="Choose amount">
@@ -159,7 +160,11 @@
         <span class="oracle-name">RedStone</span>
         <span class="oracle-bound">stale after 43,200 s</span>
       </div>
-      <p class="muted">A payment also blocks if either price is non-positive, or the two feeds disagree by more than 200 bps (2%). The RedStone bound is measured, not guessed: two real testnet tick gaps (30,200 s and 12,470 s) were observed on 17 Dec 2026. Built after a real bug in another protocol, where a missing price let a vault skip its checks.</p>
+      <div class="oracle-row">
+        <span class="oracle-name">Absolute band <span class="muted">(Vault #8, 0.5.0)</span></span>
+        <span class="oracle-bound">$0.95 – $1.05</span>
+      </div>
+      <p class="muted">A payment also blocks if either price is non-positive, or the two feeds disagree by more than 200 bps (2%). Vault #8 (0.5.0) adds an absolute band: a price outside $0.95–$1.05 blocks even when both feeds agree — the check that catches two feeds wrong together. The RedStone bound is measured, not guessed: two real testnet tick gaps (30,200 s and 12,470 s) were observed on 17 Dec 2026. Built after a real bug in another protocol, where a missing price let a vault skip its checks.</p>
     </section>
   </main>
 

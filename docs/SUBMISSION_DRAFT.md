@@ -33,7 +33,11 @@ holds testnet USDC and enforces two layers before any payment settles:
   entry blocks the payment; it never skips the check. Each feed has its own
   staleness bound, set from its measured testnet cadence: Reflector 3,600 s
   (ticks every ~5 min), RedStone 43,200 s (12 h, final — two transitions
-  measured 17 Dec 2026, gaps 30,200 s and 12,470 s).
+  measured 17 Dec 2026, gaps 30,200 s and 12,470 s). **Vault #8
+  (`guarded-wallet 0.5.0`) adds an absolute price band, $0.95–$1.05:**
+  either price outside the band blocks with reason `out_of_band`, even
+  when both feeds agree — the check that catches two feeds wrong
+  together.
 
 This targets a real failure mode: in Exponent's S38 bug, a missing price
 entry caused a vault to skip its NAV-drift checks and mint at a cached
@@ -50,8 +54,13 @@ What is proven live on Stellar testnet (all verified on Horizon):
   4,576 s old — past the old 7,200 s single bound, inside the new
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
-  ages, deviation, guard verdict, and an append-only audit log (24 entries).
-- 76/76 tests pass (cargo 25/25, merchant 21/21, dashboard 30/30).
+  ages, deviation, guard verdict, and an append-only audit log (27 entries).
+- 101/101 tests pass (cargo 33/33, merchant 21/21, dashboard 33/33, agent-connector 14/14).
+- **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
+  (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
+  band; forced block by tightening the band to $0.90–$0.95
+  (`Error(Contract, #12)` + `blocked:price`/`out_of_band`, no tx hash);
+  band restored; recovery pay $5 (`5848fd29…`, ledger 6363521).
 
 **Product surface (added 21 Dec 2026, after Will put the submission on
 hold to build the product first):** an MCP server (`agent_connector/`)
@@ -85,11 +94,13 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Item | Value |
 |---|---|
 | Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
-| Vault #7 (current demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
+| Owner (Vault #8, same guarded-owner) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
 | Owner (Vault #2, Will's Freighter) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
@@ -113,6 +124,14 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 | Good pay, 0.01 USDC (Vault #7 demo replay) | `4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6`, ledger 6353541 |
 | Recovery pay, 0.01 USDC (Vault #7 demo replay) | `32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08`, ledger 6353546 |
 | Merchant live buy, 0.01 USDC (Vault #7) | `dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9`, ledger 6353553 |
+| Vault #8 init | `776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d`, ledger 6363513 |
+| Vault #8 set_guard (band defaults $0.95–$1.05) | `927c2d26ce90ebac11c6d5870061ad47b7fcd1531747c47e8aae1b630d708544`, ledger 6363514 |
+| Vault #8 add_recipient | `eea1bfbe9d747c28377be11b10607e82b820993a4b36da53eb9360e9a4fad65a`, ledger 6363515 |
+| Vault #8 fund 100 USDC | `ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6`, ledger 6363516 |
+| Good pay, 5.00 USDC (Vault #8, band proof) | `976b9bc24f0ba60c6333ef99285fdaa61b07f68c6ee01dd56c85501ba7cb03f5`, ledger 6363518 |
+| **Blocked $5 (Vault #8, out-of-band — no tx, simulation only)** | `Error(Contract, #12)` `PriceGuardBlocked` + `blocked:price`/`out_of_band` — band tightened to $0.90–$0.95, live price ~$0.9998 outside it while both feeds agreed; nothing signed or submitted |
+| Vault #8 set_price_band restore ($0.95–$1.05) | `f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`, ledger 6363520 |
+| Recovery pay, 5.00 USDC (Vault #8, band proof) | `5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55`, ledger 6363521 |
 | Demo agent pay via MCP, 0.01 USDC (Vault #7) | `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`, ledger 6355064 |
 | Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
 | Good pay (Phase 3) | `f38c3945f9666dd67d564209cd0491bc34b7a5dfca9166272ffe8dac697070c2`, ledger 6285280 |
@@ -132,7 +151,7 @@ Python 3.12 with `stellar-sdk` 17.0.2
 (`python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`).
 
 ```sh
-cargo test            # 25/25 unit tests (verified live 21 Dec 2026)
+cargo test            # 33/33 unit tests (verified live 21 Dec 2026)
 stellar contract build
 
 # One-command demo (good pay → forced block → recovery pay, audit-logged):

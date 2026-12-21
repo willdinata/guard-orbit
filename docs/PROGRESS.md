@@ -915,3 +915,95 @@ in audit.json (24 entries), the draft, and the static Activity fallback.
 Vault #2 cannot pay again until the cap resets at 07:00 WIB tomorrow
 (UTC midnight); Vault #7 is untouched (0.00/20 USDC today) if more
 pays need demoing.
+
+## Phase 3c — absolute price band + Chainlink research — 21 Dec 2026 ~15:15–15:45 WIB
+
+Will asked what the SWOT weakness meant ("both feeds wrong together")
+and said to fix it. The fix is an ABSOLUTE band, not a third feed:
+`GuardConfig` gains `min_price` / `max_price` (8-decimal fixed point),
+defaults $0.95–$1.05 (`DEFAULT_MIN_PRICE` 95_000_000 /
+`DEFAULT_MAX_PRICE` 105_000_000), installed by `set_guard`; new
+owner-only `set_price_band(min, max)` — (0, 0) disables the band, any
+other pair must satisfy 0 < min < max (`BadCap` otherwise).
+`check_price_guard` blocks with reason `out_of_band` (same error #12,
+same `blocked:price` event) if EITHER normalised price is outside the
+band, checked after the deviation check; bounds are inclusive.
+`init` / `set_guard` / `set_guard_params` signatures are UNCHANGED, so
+the website's setup flow keeps working. Version
+`guarded-wallet 0.5.0 phase-3c-price-band`, wasm sha256
+`0b6c6720bccb3aa50cb979daa3a290a5f186fbf5576490eacc95f6242eb240f3`
+(20,176 bytes). Old vaults run old wasm — no migration, Vault #2 and
+Vault #7 untouched.
+
+Tests: cargo 33/33 (25 prior + 8 new band tests: both-wrong-together
+blocks, defaults $0.95–$1.05, one feed above/below blocks while
+deviation passes, boundaries pass, just-outside blocks, disabled band
+passes, set_price_band validation); dashboard 33/33 (30 prior + 3 new
+band tests in `guard_would_block`, which now takes the band as optional
+params — old vaults pass None and the check is skipped, exactly as the
+contract does); merchant 21/21; agent-connector 14/14. Full suite
+101/101. The MCP `get_guard_status` / `get_limits` / `validate_pay`
+also carry the band (verdict `out_of_band` added).
+
+**Chainlink research (NOT implemented — research only).** Chainlink Data
+Feeds ARE live on Stellar testnet behind one proxy,
+`CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4`,
+`latest_round(data_id, decimals)` -> `Round { answer: I256, round_id,
+timestamp }`. USDC/USD data_id
+`01a80ff216000332000000000000000000000000000000000000000000000000`,
+read live 21 Dec 2026 08:16 UTC: **$0.99983542, round 96, age 44,009 s
+(~12.2 h)** — agrees with Reflector/RedStone to ~1 bp, so the feed is
+live and correct, but SLOW (24 h heartbeat per Stellar's Chainlink
+guide; round 96 = roughly daily ticks). Median-of-3 is therefore a real
+follow-up — but stated honestly before anyone builds it: a median does
+NOT fix two feeds wrong together (median of [0.85, 0.85, 1.00] is
+0.85); it would buy availability (pay on with 2 good feeds when 1 is
+bad), not this correctness. Full detail in `docs/PRICE_GUARD.md`
+(Phase 3c addendum). Probe scripts: `/tmp/chainlink-probe.py`
+(ephemeral; the verified numbers are in PRICE_GUARD.md).
+
+**Vault #8 deployed and proven — 21 Dec 2026 ~15:20–15:21 WIB**
+(`CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB`,
+0.5.0, caps 5/20 USDC, guard (3600, 43200, 200) + band $0.95–$1.05,
+owner guarded-owner, merchant allowlisted). Swap first: 100 USDC for
+45.6953385 XLM (0.456953 XLM/USDC), tx
+`ebb153f647894a581242739854db0a47d41411c4236fac8ea7334f0a8356acf9`,
+ledger 6363509. Then, all Horizon-verified successful: init
+`776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d`
+(6363513); set_guard `927c2d26ce90ebac11c6d5870061ad47b7fcd1531747c47e8aae1b630d708544`
+(6363514, `get_guard` re-read on-chain: min 95,000,000 / max
+105,000,000, version `guarded-wallet 0.5.0 phase-3c-price-band`);
+add_recipient `eea1bfbe9d747c28377be11b10607e82b820993a4b36da53eb9360e9a4fad65a`
+(6363515); fund 100 USDC
+`ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6`
+(6363516); **good pay $5
+`976b9bc24f0ba60c6333ef99285fdaa61b07f68c6ee01dd56c85501ba7cb03f5`
+(6363518)** — Reflector $0.99979315 (38 s old), RedStone $0.99979946
+(15,728 s old), both inside the band; **forced block**: set_price_band
+(0.90, 0.95) `e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c`
+(6363519), pay simulation reverts `HostError: Error(Contract, #12)` +
+diagnostic event words `blocked`, `price`, `out_of_band` (no tx hash
+for a revert) — the live ~$0.9998 price was outside the tight band
+while both feeds agreed, so the block is unambiguously the band;
+restore set_price_band (0.95, 1.05)
+`f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`
+(6363520); **recovery pay $5
+`5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55`
+(6363521)**. Final live balances: Vault #8 90.00 USDC (verified via
+Soroban RPC ledger key, ledger 6363535), spent_today 10.00/20 USDC,
+merchant 39.14 USDC, owner 2.00 USDC. Proof script:
+`scripts/phase8-price-band-proof.py`.
+
+**Website:** Vault #8 added to the selector (default stays Vault #2);
+the guard line and contract version are now per-vault
+(`guardNote`/`version` in `website/app.js`, rendered by
+`renderVault`); the Price guard section shows the band row
+("$0.95 – $1.05", Vault #8, 0.5.0); the live Activity feed now labels
+`set_price_band` calls ("Price band set" — verified against real
+Horizon data: 7 Vault #8 entries matched, both pays + both band sets).
+Vault #8's SAC balance key was derived from Vault #7's known key and
+verified live (90.00 USDC, ledger 6363535). Bundle rebuilt (681,622
+bytes, 0 esm.sh); all site files serve 200. Recorded: 3 new audit
+entries (27 total), draft, README, PRICE_GUARD.md, SWOT.md
+(weakness #4 → mitigated; Threats #2 narrowed; bottom line updated).
+DoraHacks submission NOT touched — still on hold.

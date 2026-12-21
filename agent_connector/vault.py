@@ -101,12 +101,16 @@ def _tx_hash_of(assembled) -> str:
 
 
 def _guard_params(state: dict):
-    """(max_a, max_b, max_dev) from a vault state dict, or (None, ...) if
-    the guard is not installed — an unconfigured vault blocks every pay."""
+    """(max_a, max_b, max_dev, min_price, max_price) from a vault state
+    dict, or (None, ...) if the guard is not installed — an unconfigured
+    vault blocks every pay. min_price / max_price are None on old vaults
+    (<= 0.4.0) that have no absolute band."""
     guard = state.get("guard") or {}
     return (guard.get("max_staleness_a", guard.get("max_staleness")),
             guard.get("max_staleness_b", guard.get("max_staleness")),
-            guard.get("max_deviation_bps"))
+            guard.get("max_deviation_bps"),
+            guard.get("min_price"),
+            guard.get("max_price"))
 
 
 def get_balance() -> dict:
@@ -131,15 +135,17 @@ def get_guard_status() -> dict:
 
     ``verdict`` is None when a pay would clear the guard, else a reason
     symbol ('missing' / 'nonpositive' / 'stale' / 'deviation' /
-    'unconfigured'). A blocked verdict means the vault would fail-closed.
+    'out_of_band' / 'unconfigured'). A blocked verdict means the vault
+    would fail-closed.
     """
     state = guard_data.fetch_vault_state()
     feed = probe_feeds()
-    max_a, max_b, max_dev = _guard_params(state)
+    max_a, max_b, max_dev, min_price, max_price = _guard_params(state)
     if max_a is None or max_b is None or max_dev is None:
         verdict, status = "unconfigured", None
     else:
-        verdict = guard_would_block(feed, max_a, max_b, max_dev)
+        verdict = guard_would_block(feed, max_a, max_b, max_dev,
+                                    min_price, max_price)
         status = per_feed_status(feed, max_a, max_b)
     return {
         "network": "testnet",
@@ -152,7 +158,9 @@ def get_guard_status() -> dict:
         "deviation_bps": feed.get("deviation_bps"),
         "guard_params": {"max_staleness_a": max_a,
                          "max_staleness_b": max_b,
-                         "max_deviation_bps": max_dev},
+                         "max_deviation_bps": max_dev,
+                         "min_price": min_price,
+                         "max_price": max_price},
         "feed_status": status,
     }
 
@@ -160,7 +168,7 @@ def get_guard_status() -> dict:
 def get_limits() -> dict:
     """Live caps, spent_today, headroom, allowlist, expiry, revoke state."""
     state = guard_data.fetch_vault_state()
-    max_a, max_b, max_dev = _guard_params(state)
+    max_a, max_b, max_dev, min_price, max_price = _guard_params(state)
     return {
         "network": "testnet",
         "vault": VAULT,
@@ -181,7 +189,9 @@ def get_limits() -> dict:
             "get_pending_caps"),
         "guard_params": {"max_staleness_a": max_a,
                          "max_staleness_b": max_b,
-                         "max_deviation_bps": max_dev},
+                         "max_deviation_bps": max_dev,
+                         "min_price": min_price,
+                         "max_price": max_price},
     }
 
 
@@ -194,10 +204,11 @@ def validate_pay(state: dict, feed: dict, recipient: str, amount_units: int) -> 
     expiry = state.get("expiry") or 0
     if expiry and int(time.time()) > expiry:
         raise VaultError("expired", "vault is expired")
-    max_a, max_b, max_dev = _guard_params(state)
+    max_a, max_b, max_dev, min_price, max_price = _guard_params(state)
     if max_a is None or max_b is None or max_dev is None:
         raise VaultError("unconfigured", "price guard is not configured; pay is blocked")
-    verdict = guard_would_block(feed, max_a, max_b, max_dev)
+    verdict = guard_would_block(feed, max_a, max_b, max_dev,
+                                min_price, max_price)
     if verdict is not None:
         raise VaultError(verdict, f"price guard would block this pay: {verdict}")
     if recipient not in (state.get("allowlist") or []):

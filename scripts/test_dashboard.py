@@ -97,6 +97,37 @@ class TestGuardVerdict(unittest.TestCase):
         self.assertEqual(guard_data.guard_would_block(
             self._feed(a=0), 3600, 14400, 200), "nonpositive")
 
+    def test_band_both_feeds_wrong_together_blocks(self):
+        # Phase 3c: both feeds at $0.85 — deviation is 0, so only the
+        # absolute band ($0.95-$1.05) can catch this.
+        self.assertEqual(guard_data.guard_would_block(
+            self._feed(a=85_000_000, b=85_000_000), 3600, 14400, 200,
+            95_000_000, 105_000_000), "out_of_band")
+
+    def test_band_in_band_passes_and_disabled_band_skips(self):
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(), 3600, 14400, 200, 95_000_000, 105_000_000))
+        # No band (old vaults, None) or a disabled band (0, 0): the
+        # both-wrong case passes the mirror — exactly as the contract does.
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(a=85_000_000, b=85_000_000), 3600, 14400, 200))
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(a=85_000_000, b=85_000_000), 3600, 14400, 200, 0, 0))
+
+    def test_band_boundaries_pass_just_outside_blocks(self):
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(a=95_000_000, b=95_000_000), 3600, 14400, 200,
+            95_000_000, 105_000_000))
+        self.assertIsNone(guard_data.guard_would_block(
+            self._feed(a=105_000_000, b=105_000_000), 3600, 14400, 200,
+            95_000_000, 105_000_000))
+        self.assertEqual(guard_data.guard_would_block(
+            self._feed(a=94_999_999, b=94_999_999), 3600, 14400, 200,
+            95_000_000, 105_000_000), "out_of_band")
+        self.assertEqual(guard_data.guard_would_block(
+            self._feed(a=105_000_001, b=105_000_001), 3600, 14400, 200,
+            95_000_000, 105_000_000), "out_of_band")
+
     def test_per_feed_status(self):
         # Reflector fresh with margin, RedStone slow but inside its bound.
         st = guard_data.per_feed_status(self._feed(a_age=300, b_age=8000),

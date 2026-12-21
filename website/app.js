@@ -5,10 +5,11 @@
  * contract. Owner / merchant USDC: live from Horizon testnet (G-accounts
  * only — Horizon rejects contract IDs, so a vault cannot be read that way).
  *
- * Two vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ) and
- * Vault #7 (the demo vault, owner GAFT…SJ3). The selector lives in the Pay
- * section; this module renders the balance card, limits, and activity for
- * the selected vault. Vault #2 is the default.
+ * Three vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ),
+ * Vault #7 (the demo vault, owner GAFT…SJ3) and Vault #8 (the price-band
+ * demo vault, guarded-wallet 0.5.0, owner GAFT…SJ3). The selector lives in
+ * the Pay section; this module renders the balance card, limits, and
+ * activity for the selected vault. Vault #2 is the default.
  *
  * On ANY failure a field shows "unavailable" — never a stale or invented
  * number. An account with no USDC balance line shows 0.00 USDC (it holds
@@ -46,6 +47,8 @@
       contractScValB64:
         "AAAAEgAAAAFe07BBUn4eMySP8vBJtqiKnLSlPtjSMJqt28vBSMewJg==",
       needsSetup: false,
+      version: "guarded-wallet 0.4.0",
+      guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · no price band (0.4.0)",
       spentLabel: "19.01 / 20 USDC",
       spentPct: 95,
       dailyCapUsdc: 20,
@@ -76,6 +79,8 @@
       contractScValB64:
         "AAAAEgAAAAHNLGf6O8lCiSfVvltRvFblzGbzob2M6aXmIVifpTuhig==",
       needsSetup: false,
+      version: "guarded-wallet 0.4.0",
+      guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · no price band (0.4.0)",
       spentLabel: "0.00 / 20 USDC",
       spentPct: 0,
       dailyCapUsdc: 20,
@@ -89,6 +94,35 @@
         { kind: "out", label: "Demo replay — recovery pay", sub: "Ledger 6353546", amount: "−0.01 USDC", hash: "32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6353512", amount: "+100.00 USDC", hash: "117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52" },
         { kind: "in", label: "Vault created", sub: "Ledger 6353509", amount: "—", hash: "005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2" },
+      ],
+    },
+    {
+      id: "vault8",
+      label: "Vault #8 · price-band demo vault",
+      shortLabel: "Vault #8 · demo",
+      address: "CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB",
+      addressShort: "CBXT…NVIB",
+      owner: "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3",
+      ownerShort: "GAFT…SJ3",
+      balanceKeyB64:
+        "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAW8yydA9hMBgylVQtaIsw5aUH1ns/eZgFXNNu5ohIMZ2AAAAAQ==",
+      // Address ScVal (base64) for this vault — see the Vault #2 note.
+      // Balance key verified live 21 Dec 2026: 90.00 USDC, ledger 6363535.
+      contractScValB64:
+        "AAAAEgAAAAFvMsnQPYTAYMpVULWiLMOWlB9Z7P3mYBVzTbuaISDGdg==",
+      needsSetup: false,
+      version: "guarded-wallet 0.5.0",
+      guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · band $0.95–$1.05",
+      spentLabel: "10.00 / 20 USDC",
+      spentPct: 50,
+      dailyCapUsdc: 20,
+      spentNote: "Price-band demo vault (0.5.0) — good pay, forced out-of-band block (Error #12), recovery pay, all 21 Dec 2026. Spent today is live from the owner's Horizon operations.",
+      lastVerified: "Last verified vault balance: 90.00 USDC (21 Dec 2026, ledger 6363535).",
+      activity: [
+        { kind: "out", label: "Good pay", sub: "Ledger 6363518", amount: "−5.00 USDC", hash: "976b9bc24f0ba60c6333ef99285fdaa61b07f68c6ee01dd56c85501ba7cb03f5" },
+        { kind: "out", label: "Recovery pay", sub: "Ledger 6363521 · after a forced out-of-band block", amount: "−5.00 USDC", hash: "5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55" },
+        { kind: "in", label: "Vault funded", sub: "Ledger 6363516", amount: "+100.00 USDC", hash: "ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6" },
+        { kind: "in", label: "Vault initialized", sub: "Ledger 6363513", amount: "—", hash: "776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d" },
       ],
     },
   ];
@@ -201,6 +235,8 @@
       copyBtn.setAttribute("data-copy", vault.address);
       copyBtn.textContent = vault.addressShort + " 📋";
     }
+    setText("guard-config", vault.guardNote);
+    setText("vault-version", vault.version);
     setText("spent-label", vault.spentLabel);
     var fill = $("spent-fill");
     if (fill) fill.style.width = vault.spentPct + "%";
@@ -294,7 +330,7 @@
     } catch (e) { return iso; }
   }
 
-  var LIVE_FN_LABELS = { pay: "Pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted" };
+  var LIVE_FN_LABELS = { pay: "Pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted", set_price_band: "Price band set", set_guard_params: "Guard params set" };
 
   function liveActivityEntries(vault, ops) {
     var entries = [];

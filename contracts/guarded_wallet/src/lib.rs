@@ -27,7 +27,13 @@
 //! missing, unreadable, stale, non-positive, or the two disagree beyond
 //! `max_deviation_bps`. A missing price entry BLOCKS; it never skips the
 //! check — that skip is the Exponent S38 failure mode this guard exists
-//! to prevent. The guard lives inside this contract (not a separate
+//! to prevent.
+//!
+//! Phase 3c absolute price band (this version): the deviation check is
+//! relative, so two feeds that are wrong TOGETHER pass it with deviation
+//! 0. The band adds an absolute check — either normalised price outside
+//! $0.95–$1.05 blocks with reason `out_of_band` (owner-tunable via
+//! `set_price_band`; (0, 0) disables it). The guard lives inside this contract (not a separate
 //! `price_guard` contract): one deploy, one auth/storage/events surface,
 //! and the guard's only external calls are vault -> oracle reads either
 //! way (see `docs/PRICE_GUARD.md` for the justification).
@@ -113,6 +119,16 @@ pub struct RedStonePriceData {
 /// RedStone tick. Each feed is judged against its own bound; a
 /// missing/stale/non-positive/divergent price still BLOCKS — the bound is
 /// looser, the check is never skipped (the Exponent S38 mode).
+///
+/// Absolute price band (Phase 3c, 21 Dec 2026): the deviation check is
+/// RELATIVE — it only sees the two feeds disagreeing. If BOTH feeds
+/// report the same wrong price (e.g. both $0.85 while the true price is
+/// $1.00), deviation is 0 and the guard would pass it (SWOT weakness
+/// #4). The band is an ABSOLUTE check against the known truth that the
+/// vault's token is a dollar stablecoin: either normalised feed price
+/// outside [`min_price`, `max_price`] blocks with reason `out_of_band`.
+/// Defaults $0.95–$1.05 — 5x wider than the observed stablecoin wobble,
+/// far tighter than any real depeg the guard must catch.
 #[contracttype]
 #[derive(Clone)]
 pub struct GuardConfig {
@@ -124,6 +140,13 @@ pub struct GuardConfig {
     pub max_staleness_b: u64,
     /// Max disagreement between the two feeds, in basis points.
     pub max_deviation_bps: u32,
+    /// Absolute price band, 8-decimal fixed point (same scale as the
+    /// normalised feed prices). A normalised feed price outside
+    /// [`min_price`, `max_price`] blocks the pay (`out_of_band`).
+    /// (0, 0) disables the band.
+    pub min_price: i128,
+    /// Upper end of the absolute price band (8 decimals). See `min_price`.
+    pub max_price: i128,
 }
 
 /// Default max staleness for Reflector (1 h = 12 missed 5-min ticks).
@@ -142,6 +165,14 @@ pub const DEFAULT_MAX_STALENESS_A: u64 = 3600;
 pub const DEFAULT_MAX_STALENESS_B: u64 = 43200;
 /// Default max deviation between the two feeds (200 bps = 2%).
 pub const DEFAULT_MAX_DEVIATION_BPS: u32 = 200;
+/// Default absolute price band (8-decimal fixed point): $0.95–$1.05.
+/// USDC is a dollar stablecoin; the live feeds agreed to ~2 bps at every
+/// probe, so $0.95–$1.05 is 25x wider than normal wobble and still
+/// catches any real depeg or a pair of feeds that are wrong together.
+/// See `GuardConfig::min_price` / `max_price`.
+pub const DEFAULT_MIN_PRICE: i128 = 95_000_000;
+/// Upper end of the default absolute price band ($1.05, 8 decimals).
+pub const DEFAULT_MAX_PRICE: i128 = 105_000_000;
 /// Reflector quotes 14 decimals; the guard normalises to 8 (RedStone's
 /// scale) by dividing by 10^6.
 const REFLECTOR_TO_8_DECIMALS: i128 = 1_000_000;
@@ -343,6 +374,23 @@ fn check_price_guard(env: &Env) -> Result<(), Error> {
         emit_blocked_price(env, "deviation");
         return Err(Error::PriceGuardBlocked);
     }
+
+    // Absolute price band (Phase 3c): the deviation check above is
+    // relative — two feeds that are wrong TOGETHER pass it with deviation
+    // 0. USDC is a dollar stablecoin, so either normalised price outside
+    // [min_price, max_price] blocks. The band is disabled when both ends
+    // are 0 (set_price_band(0, 0)). Bounds are inclusive: exactly
+    // $0.95 or exactly $1.05 passes.
+    if guard.min_price > 0 && guard.max_price > 0 {
+        if a8 < guard.min_price
+            || a8 > guard.max_price
+            || b8 < guard.min_price
+            || b8 > guard.max_price
+        {
+            emit_blocked_price(env, "out_of_band");
+            return Err(Error::PriceGuardBlocked);
+        }
+    }
     Ok(())
 }
 
@@ -521,8 +569,9 @@ impl GuardedWallet {
     /// `lastprice(Other("USDC"))`; `feed_b` is a RedStone-style adapter
     /// queried with `read_price_data_for_feed("USDC")`. Installs the
     /// default parameters (per-feed `max_staleness_a` 3600 s,
-    /// `max_staleness_b` 43200 s, `max_deviation_bps` 200);
-    /// tune them with `set_guard_params`. Until the guard is configured,
+    /// `max_staleness_b` 43200 s, `max_deviation_bps` 200, absolute price
+    /// band $0.95–$1.05);
+    /// tune them with `set_guard_params` / `set_price_band`. Until the guard is configured,
     /// `pay` is blocked (fail-closed). A payment made while the guard is
     /// unconfigured can never happen — there is no "guard off" state that
     /// pays.
@@ -540,6 +589,8 @@ impl GuardedWallet {
                 max_staleness_a: DEFAULT_MAX_STALENESS_A,
                 max_staleness_b: DEFAULT_MAX_STALENESS_B,
                 max_deviation_bps: DEFAULT_MAX_DEVIATION_BPS,
+                min_price: DEFAULT_MIN_PRICE,
+                max_price: DEFAULT_MAX_PRICE,
             },
         );
         env.events().publish(
@@ -586,6 +637,46 @@ impl GuardedWallet {
         Ok(())
     }
 
+    /// Owner-only: set the absolute price band (8-decimal fixed point,
+    /// same scale as the normalised feed prices). Either normalised feed
+    /// price outside [`min_price`, `max_price`] blocks the pay with
+    /// reason `out_of_band` (error #12). Pass (0, 0) to DISABLE the band
+    /// — the deviation check still applies. Any other pair must satisfy
+    /// `0 < min_price < max_price`, else `BadCap`. The band is what
+    /// catches two feeds that are wrong TOGETHER (deviation 0, price
+    /// still wrong); it only makes sense for a stablecoin whose true
+    /// price is known to sit near $1.
+    pub fn set_price_band(
+        env: Env,
+        min_price: i128,
+        max_price: i128,
+    ) -> Result<(), Error> {
+        let cfg = config(&env);
+        cfg.owner.require_auth();
+        if cfg.revoked {
+            return Err(Error::Revoked);
+        }
+        if !((min_price == 0 && max_price == 0)
+            || (min_price > 0 && max_price > min_price))
+        {
+            return Err(Error::BadCap);
+        }
+        let mut guard = match guard_config(&env) {
+            Some(g) => g,
+            None => {
+                return Err(Error::PriceGuardBlocked);
+            }
+        };
+        guard.min_price = min_price;
+        guard.max_price = max_price;
+        env.storage().instance().set(&GUARD, &guard);
+        env.events().publish(
+            (Symbol::new(&env, "price_band"),),
+            (min_price, max_price),
+        );
+        Ok(())
+    }
+
     /// The guard configuration (feeds + parameters). Panics if the guard
     /// has not been configured yet.
     pub fn get_guard(env: Env) -> GuardConfig {
@@ -596,9 +687,11 @@ impl GuardedWallet {
     ///
     /// Checks, in order (fail-closed: any failure reverts, no payment):
     /// 0. price guard — both oracle feeds fresh, positive, and agreeing
-    ///    within `max_deviation_bps` (emits `blocked:price` with the
-    ///    reason, reverts with `PriceGuardBlocked`); a missing price
-    ///    blocks, it never skips the check.
+    ///    within `max_deviation_bps`, AND either normalised price inside
+    ///    the absolute band [`min_price`, `max_price`] (emits
+    ///    `blocked:price` with the reason, reverts with
+    ///    `PriceGuardBlocked`); a missing price blocks, it never skips
+    ///    the check.
     /// 1. vault initialised and not revoked (emits `blocked:revoked`)
     /// 2. vault not expired (emits `blocked:expired`)
     /// 3. caller is the owner (the agent acts with the owner's key)
@@ -713,7 +806,7 @@ impl GuardedWallet {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "guarded-wallet 0.4.0 phase-3b-per-feed-guard")
+        String::from_str(&env, "guarded-wallet 0.5.0 phase-3c-price-band")
     }
 }
 

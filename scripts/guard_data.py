@@ -75,13 +75,20 @@ def feed_status(age_s, max_staleness_s: int):
 
 
 def guard_would_block(feed: dict, max_staleness_a: int, max_staleness_b: int,
-                      max_deviation_bps: int):
+                      max_deviation_bps: int, min_price=None, max_price=None):
     """Pure guard verdict from a probe dict. Returns None (pass) or a reason.
 
     Per-feed bounds (Phase 7): Reflector (feed A) is judged against
     ``max_staleness_a`` (3600 s default), RedStone (feed B) against
     ``max_staleness_b`` (43200 s default, final — measured). A stale feed still blocks —
     the bounds differ, the check never disappears.
+
+    Absolute band (Phase 3c): ``min_price`` / ``max_price`` are the
+    8-decimal band ends from the vault's guard config (None on old vaults
+    that have no band — the check is then skipped, exactly as the
+    contract does). Either normalised price outside the band blocks with
+    ``out_of_band`` — this is what catches two feeds that are wrong
+    TOGETHER (deviation 0, price still wrong).
     """
     if feed.get("reflector_price") is None or feed.get("redstone_price") is None:
         return "missing"
@@ -99,6 +106,10 @@ def guard_would_block(feed: dict, max_staleness_a: int, max_staleness_b: int,
     mean = (a + b) // 2
     if abs(a - b) * 10_000 > max_deviation_bps * mean:
         return "deviation"
+    if (min_price is not None and max_price is not None
+            and min_price > 0 and max_price > 0):
+        if a < min_price or a > max_price or b < min_price or b > max_price:
+            return "out_of_band"
     return None
 
 
@@ -304,10 +315,15 @@ def fetch_dashboard_data() -> dict:
     max_a = guard.get("max_staleness_a", guard.get("max_staleness"))
     max_b = guard.get("max_staleness_b", guard.get("max_staleness"))
     max_dev = guard.get("max_deviation_bps")
+    # Absolute band (Phase 3c): None on old vaults (<= 0.4.0) that have no
+    # band — guard_would_block skips the check then, as the contract does.
+    min_price = guard.get("min_price")
+    max_price = guard.get("max_price")
     verdict = None
     status_per_feed = None
     if max_a is not None and max_b is not None and max_dev is not None:
-        verdict = guard_would_block(feed, max_a, max_b, max_dev)
+        verdict = guard_would_block(feed, max_a, max_b, max_dev,
+                                    min_price, max_price)
         status_per_feed = per_feed_status(feed, max_a, max_b)
     else:
         # No usable bounds on-chain (guard not installed yet): an
@@ -322,7 +338,9 @@ def fetch_dashboard_data() -> dict:
         "guard_params": {"max_staleness_a": max_a,
                          "max_staleness_b": max_b,
                          "max_staleness": max_a if max_a == max_b else None,
-                         "max_deviation_bps": max_dev},
+                         "max_deviation_bps": max_dev,
+                         "min_price": min_price,
+                         "max_price": max_price},
         "guard_verdict": verdict,  # None = would pass, else reason symbol
         "feed_status": status_per_feed,  # per-feed fresh/stale + margin
         "balances": {

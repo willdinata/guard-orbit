@@ -504,6 +504,14 @@
                           },
                           {
                             "key": {
+                              "symbol": "max_price"
+                            },
+                            "val": {
+                              "i128": "105000000"
+                            }
+                          },
+                          {
+                            "key": {
                               "symbol": "max_staleness_a"
                             },
                             "val": {
@@ -516,6 +524,14 @@
                             },
                             "val": {
                               "u64": "14400"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "min_price"
+                            },
+                            "val": {
+                              "i128": "95000000"
                             }
                           }
                         ]

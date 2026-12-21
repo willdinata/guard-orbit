@@ -2,12 +2,14 @@
 
 Static wallet-style page for the project: one centered wallet card with the
 live vault balance, limits, allowlist, activity, and the price guard.
-Plain HTML + CSS + JS, no backend, no secrets, no keys. Two vaults, with a
+Plain HTML + CSS + JS, no backend, no secrets, no keys. Three vaults, with a
 selector in the Pay section (default: Vault #2, Will's own Freighter vault):
 Vault #2 (`CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
-owner `GCN4…SLZ`) and Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`,
-owner `GAFT…SJ3`). The balance card, limits, and activity all follow the
-selected vault.
+owner `GCN4…SLZ`), Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`,
+owner `GAFT…SJ3`) and Vault #8 (`CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB`,
+owner `GAFT…SJ3`, `guarded-wallet 0.5.0` with the absolute price band
+$0.95–$1.05). The balance card, limits, activity, guard line, and contract
+version all follow the selected vault.
 
 ## Signing bundle — no CDN at runtime
 

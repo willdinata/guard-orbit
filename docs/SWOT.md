@@ -39,9 +39,18 @@ verified in this repo; nothing is assumed.
    gaps up to ~8.4 h; bound is 12 h). If both feeds go stale past the
    bound, the wallet correctly blocks — but the user cannot pay at all
    until a fresh tick arrives.
-4. **Two feeds only.** The deviation check compares two sources. If
-   both are wrong in the same direction, the guard passes a bad price.
-   Three or more independent sources would be stronger.
+4. **Two feeds only — MITIGATED by the absolute band (Phase 3c,
+   21 Dec 2026).** The deviation check compares two sources. If both
+   are wrong in the same direction, the guard used to pass a bad price.
+   Now either normalised price outside the $0.95–$1.05 band blocks with
+   `out_of_band` — proven on Vault #8 with a forced tight-band block.
+   Remaining gap: a third feed (median-of-3) is still a real follow-up —
+   Chainlink USDC/USD is live on testnet (proxy
+   `CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4`, read live
+   21 Dec 2026: $0.99983542, ~12.2 h old, 24 h heartbeat) — but note
+   honestly that a median does NOT fix two feeds wrong together (median
+   of [0.85, 0.85, 1.00] is 0.85); it would buy availability, not this
+   correctness. See `docs/PRICE_GUARD.md` (Phase 3c addendum).
 5. **Low default caps (5 / 20 USDC).** Right for a demo, too small for
    real agent commerce without a deliberate raise — and a raise takes
    24 h to take effect.
@@ -79,9 +88,12 @@ verified in this repo; nothing is assumed.
    Soneso's agent wallet are in this same hackathon with the same
    policy idea. The edge is the price guard; if they add one, the
    differentiation narrows.
-2. **Oracle blind spot.** If Reflector and RedStone both report a
-   wrong-but-agreeing price, the guard passes it. Simultaneous outage
-   or manipulation is the guard's weakest point.
+2. **Oracle blind spot — narrowed by the band (Phase 3c).** If Reflector
+   and RedStone both report a wrong-but-agreeing price *inside* $0.95–
+   $1.05, the guard still passes it — the band only catches joint error
+   outside that range. A simultaneous outage or manipulation inside the
+   band remains the guard's weakest point; a third feed (Chainlink, live
+   on testnet) would add one more independent source.
 3. **Smart-contract risk.** The vault is hand-rolled and unaudited. A
    bug in the guard or policy code could lock funds or allow over-cap
    pays. OpenZeppelin's audited `stellar-accounts` exists as an
@@ -100,7 +112,9 @@ verified in this repo; nothing is assumed.
 ## Bottom line
 
 The product's honest position: it solves one real, proven failure
-(the missing-price skip) with a working, owner-tested vault — and its
-biggest remaining risk is the owner key itself (no session keys yet).
-The next feature that matters most for the user is per-agent keys,
-then mainnet.
+(the missing-price skip) with a working, owner-tested vault, and the
+both-feeds-wrong-together hole now has an absolute band proven on
+Vault #8 — and its biggest remaining risk is the owner key itself (no
+session keys yet). The next feature that matters most for the user is
+per-agent keys, then mainnet; a Chainlink third feed is a real but
+smaller follow-up (it buys availability, not joint-error correctness).

@@ -516,6 +516,156 @@ fn guard_and_policy_together() {
     assert_eq!(token.balance(&merchant), 100_000);
 }
 
+// --- Phase 3c: absolute price band ($0.95–$1.05) ---
+//
+// The deviation check is relative: two feeds that are wrong TOGETHER
+// pass it with deviation 0. The band is the absolute check that catches
+// that case. Mock prices are set in USD: Reflector takes a 14-decimal
+// price, RedStone an 8-decimal one.
+
+fn set_both_prices(env: &Env, client: &GuardedWalletClient, usd_8: i128) {
+    // usd_8 is the price at 8 decimals ($0.85 = 85_000_000).
+    mock_reflector(env, client).set(&(usd_8 * 1_000_000), &0, &true);
+    mock_redstone(env, client).set(&(usd_8 as u128), &0);
+}
+
+#[test]
+fn guard_band_both_feeds_wrong_together_blocks() {
+    // THE SWOT scenario: both feeds report $0.85 while the true price is
+    // $1.00. Deviation is 0, so the relative check passes — only the
+    // absolute band can catch this. The pay must block.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    set_both_prices(&env, &client, 85_000_000);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    // Restoring the true price unblocks the same payment.
+    set_both_prices(&env, &client, 99_984_383);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_band_defaults_are_95_to_105() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    assert_eq!(client.get_guard().min_price, 95_000_000);
+    assert_eq!(client.get_guard().max_price, 105_000_000);
+    // The default mocks (~$0.99986 / ~$0.99984) sit inside the band.
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_band_one_feed_above_blocks() {
+    // Reflector $1.06, RedStone $1.05: deviation ~0.95% passes the 2%
+    // relative check, so only the band blocks (on the $1.06 feed).
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    mock_reflector(&env, &client).set(&106_000_000_000_000, &0, &true);
+    mock_redstone(&env, &client).set(&105_000_000, &0);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_band_one_feed_below_blocks() {
+    // Reflector $0.94, RedStone $0.945: deviation ~0.53% passes, but
+    // $0.94 is below the $0.95 floor — the band blocks.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    mock_reflector(&env, &client).set(&94_000_000_000_000, &0, &true);
+    mock_redstone(&env, &client).set(&94_500_000, &0);
+    let res = client.try_pay(&merchant, &100_000);
+    assert!(res.is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_band_boundaries_pass() {
+    // Bounds are inclusive: exactly $0.95 and exactly $1.05 both pay.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    set_both_prices(&env, &client, 95_000_000);
+    client.pay(&merchant, &100_000);
+    set_both_prices(&env, &client, 105_000_000);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 200_000);
+}
+
+#[test]
+fn guard_band_just_outside_blocks() {
+    // One unit (10^-8 USD) outside either bound blocks.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    set_both_prices(&env, &client, 94_999_999);
+    assert!(client.try_pay(&merchant, &100_000).is_err());
+    set_both_prices(&env, &client, 105_000_001);
+    assert!(client.try_pay(&merchant, &100_000).is_err());
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+}
+
+#[test]
+fn guard_band_disabled_does_not_block() {
+    // set_price_band(0, 0) disables the band: both feeds at $0.85 pay
+    // (deviation is still 0, and there is no band to catch it — the
+    // owner opted out explicitly).
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    client.set_price_band(&0, &0);
+    assert_eq!(client.get_guard().min_price, 0);
+    assert_eq!(client.get_guard().max_price, 0);
+    set_both_prices(&env, &client, 85_000_000);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_band_set_price_band_validation() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    // min > max, min == max, and a half-disabled band are all rejected.
+    assert!(client.try_set_price_band(&105_000_000, &95_000_000).is_err());
+    assert!(client.try_set_price_band(&95_000_000, &95_000_000).is_err());
+    assert!(client.try_set_price_band(&0, &105_000_000).is_err());
+    assert!(client.try_set_price_band(&95_000_000, &0).is_err());
+    // A valid wider band takes effect: both feeds at $0.85 now pay.
+    client.set_price_band(&90_000_000, &110_000_000);
+    assert_eq!(client.get_guard().min_price, 90_000_000);
+    assert_eq!(client.get_guard().max_price, 110_000_000);
+    set_both_prices(&env, &client, 85_000_000);
+    assert!(client.try_pay(&merchant, &100_000).is_err());
+    set_both_prices(&env, &client, 90_000_000);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
 // --- Phase 7: per-feed staleness bounds (RedStone is slow, Reflector fast) ---
 
 #[test]

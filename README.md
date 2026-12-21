@@ -39,7 +39,8 @@ transaction-construction + simulation path was proven in Node.
 A simple wallet-style page lives in [`website/`](website/) — one centered
 wallet card with the live vault balance, limits, allowlist, activity,
 and the price guard. It has a **vault selector: Vault #2 (Will's own
-Freighter vault, default) and Vault #7 (demo vault)**. Plain HTML/CSS/JS,
+Freighter vault, default), Vault #7 (demo vault) and Vault #8 (price-band
+demo vault, 0.5.0)**. Plain HTML/CSS/JS,
 no backend; the signing code is bundled locally (`soroban.bundle.js`,
 built from `soroban.js` with esbuild — no CDN at runtime).
 
@@ -58,7 +59,11 @@ built from `soroban.js` with esbuild — no CDN at runtime).
    the two disagree by more than 200 bps (2%). Staleness is judged per
    feed, not with one bound for both: Reflector must be under 3,600 s old,
    RedStone under 43,200 s (12 h) (their testnet push cadences differ by an order
-   of magnitude). A missing price entry **blocks the payment — it never
+   of magnitude). Vault #8 (`guarded-wallet 0.5.0`) adds an **absolute price
+   band, $0.95–$1.05**: either price outside the band blocks with reason
+   `out_of_band`, even when both feeds agree — the check that catches two
+   feeds wrong together (see `docs/PRICE_GUARD.md`, Phase 3c).
+   A missing price entry **blocks the payment — it never
    skips the check.**
 
 Every attempt — allowed, over-cap, wrong recipient, stale price — is recorded
@@ -72,7 +77,7 @@ anyone can replay it.
 | Working product (30) | Run the one-command demo below, or open the dashboard | Real testnet pays + blocks, tx hashes in the table below |
 | Innovation (25) | The fail-closed price guard — no price, no payment | Exponent S38 story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
 | Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
-| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 76/76 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
+| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 101/101 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
 ## Why it matters
 
@@ -126,10 +131,11 @@ python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
 # on each feed. A block here is the guard working, not a broken demo.
 /tmp/stellar-venv/bin/python scripts/guard-health.py
 
-# Tests — 76/76 total (cargo 25/25, merchant 21/21, dashboard 30/30)
+# Tests — 101/101 total (cargo 33/33, merchant 21/21, dashboard 33/33, agent-connector 14/14)
 cargo test
 python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
+/tmp/stellar-venv/bin/python -m unittest discover -s agent_connector -v
 ```
 
 ## If the guard blocks
@@ -189,8 +195,9 @@ Full detail in the manifest.
 
 | Item | Address / hash |
 |---|---|
-| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **not yet initialized**: `init` requires the owner's signature, so only Will can set it up (via “Set up this vault” on the website) |
-| Vault #7 (current demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
+| Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
+| Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
@@ -201,7 +208,8 @@ Full detail in the manifest.
 
 Key transactions (Stellar testnet):
 
-- **Vault #2 created: `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578** (same wasm as Vault #7, sha256 `909dd437…61ea`); fund 100 USDC: `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 (swap 100 USDC for 45.68 XLM, tx `2be91c7e3c7a5ed048b6e0aee78f9de6c143115d3d8aa69900629319d059f491`, ledger 6362581). Vault #2 init/set_guard/add_recipient are **pending Will's signatures** (see above); until then every Vault #2 pay fails closed with `Error(Contract, #12)`, proven by simulation.
+- **Vault #2 created: `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578** (same wasm as Vault #7, sha256 `909dd437…61ea`); fund 100 USDC: `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 (swap 100 USDC for 45.68 XLM, tx `2be91c7e3c7a5ed048b6e0aee78f9de6c143115d3d8aa69900629319d059f491`, ledger 6362581). Vault #2 was **initialized by Will himself on 21 Dec 2026** (init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879); first owner-signed website pays: 0.01 USDC (`24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892), $5 (`486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037), $3 (`fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114), $1 (`812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209); cap test: two $5 pays (`ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384; `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388) then a third $5 blocked by the daily cap (`Error(Contract, #7)`, no tx hash).
+- **Vault #8 (price-band demo, `guarded-wallet 0.5.0`, wasm sha256 `0b6c6720…240f3`): good pay 5.00 USDC `976b9bc24f0ba60c6333ef99285fdaa61b07f68c6ee01dd56c85501ba7cb03f5`, ledger 6363518** — Reflector $0.99979315 (38 s old), RedStone $0.99979946 (15,728 s old), both inside the $0.95–$1.05 band; **forced out-of-band block**: band tightened to $0.90–$0.95 (`e5b806da9e83b2e3efc9ac55aed178f026ea1dd0b26cf6acc14e52bd96522d0c`, ledger 6363519), pay simulation reverts `HostError: Error(Contract, #12)` + `blocked:price`/`out_of_band` (no tx hash); band restored to $0.95–$1.05 (`f79bad8661c301a073591a9f9b81d12101a9eced44f99d845323c0087831619c`, ledger 6363520); **recovery pay 5.00 USDC `5848fd29cf62961f33d98c788884bd833ead69ae4e42427255a72b6340b21d55`, ledger 6363521**. Vault #8 init: `776158750c4c3bdf010f17e83d33f536737e804f02ba62f3565c37035785149d`, ledger 6363513; fund 100 USDC: `ad18cd33bba24d38534fe6233bc3ed0d729f166dc34ea67902c79b5952111eb6`, ledger 6363516 (swap 100 USDC for 45.6953385 XLM, tx `ebb153f647894a581242739854db0a47d41411c4236fac8ea7334f0a8356acf9`, ledger 6363509). Vault #8 state after the proof: balance 90.00 USDC, `spent_today` 10.00 / 20 USDC, merchant USDC 39.14.
 - **Good pay, 5.00 USDC (Vault #7): `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513** — RedStone tick 4,576 s old at pay time (past the old 7,200 s single bound, inside the new 43,200 s bound), Reflector 116 s old
 - **Recovery pay, 5.00 USDC (Vault #7): `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516**
 - Vault #7 init: `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509; fund 100 USDC: `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512
@@ -248,6 +256,22 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   (#12), recovery pay 5.00 USDC, demo replay, and a merchant buy all
   settled. See [`docs/PROGRESS.md`](docs/PROGRESS.md) and the vault
   table above. Vault #5 is kept as history; Vault #6 is superseded.
+- **Phase 3c (21 Dec): done.** Absolute price band in `guarded-wallet
+  0.5.0` — either feed price outside $0.95–$1.05 blocks with reason
+  `out_of_band` (error #12), owner-tunable via `set_price_band`. **Vault
+  #8 is deployed and proven on testnet 21 Dec 2026** (caps per-tx 5 /
+  daily 20 USDC): good pay 5.00 USDC with both feeds inside the band,
+  forced out-of-band block by tightening the band to $0.90–$0.95, band
+  restored, recovery pay 5.00 USDC. The website now lists Vault #8
+  alongside Vault #2 and Vault #7. Chainlink USDC/USD was verified live
+  on testnet as a possible third feed (proxy
+  `CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4`,
+  $0.99983542, ~12.2 h old, 24 h heartbeat) — median-of-3 is a real
+  follow-up, not implemented; note it would NOT fix two feeds wrong
+  together (median of [0.85, 0.85, 1.00] is 0.85). See
+  [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) (Phase 3c addendum).
+  **Tests: 101/101** (cargo 33/33, merchant 21/21, dashboard 33/33,
+  agent-connector 14/14).
 - **Next:** smart-account identity layer (see below) and DoraHacks
   submission (draft: [`docs/SUBMISSION_DRAFT.md`](docs/SUBMISSION_DRAFT.md)).
 

@@ -21,7 +21,7 @@
     <!-- BALANCE CARD -->
     <section class="balance-card" aria-label="Vault balance">
       <div class="balance-top">
-        <span class="balance-label">Vault #7 · USDC</span>
+        <span class="balance-label" id="vault-label">Vault #2 · Will's vault · USDC</span>
         <span class="pill pill-guard" id="guard-pill">Guard config</span>
       </div>
       <p class="balance" id="vault-balance">—</p>
@@ -32,7 +32,7 @@
         <button class="btn-refresh" id="refresh-btn" type="button">↻ Refresh</button>
       </div>
       <p class="guard-config">Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps</p>
-      <p class="vault-id">Vault <button class="copy" type="button" data-copy="CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP">CDGS…VVOP 📋</button> · guarded-wallet 0.4.0</p>
+      <p class="vault-id">Vault <button class="copy" type="button" id="vault-copy-btn" data-copy="CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z">CBPN…NC2Z 📋</button> · guarded-wallet 0.4.0</p>
     </section>
 
     <!-- LIMITS -->
@@ -41,9 +41,9 @@
       <div class="limit-row"><span>Per transaction</span><strong>5 USDC</strong></div>
       <div class="limit-row"><span>Daily cap</span><strong>20 USDC</strong></div>
       <div class="progress-wrap">
-        <div class="progress-label"><span>Spent today</span><span>10.03 / 20 USDC</span></div>
-        <div class="progress"><div class="progress-fill" style="width:50%"></div></div>
-        <p class="muted">Last verified 21 Dec 2026 — the vault balance above is live; spent-today is not re-fetched here.</p>
+        <div class="progress-label"><span>Spent today</span><span id="spent-label">0.00 / 20 USDC</span></div>
+        <div class="progress"><div class="progress-fill" id="spent-fill" style="width:0%"></div></div>
+        <p class="muted" id="spent-note">No spends yet — this vault is deployed and funded (100 USDC) but not set up yet; use “Set up this vault” in the Pay section.</p>
       </div>
       <ul class="fine">
         <li>Instant revoke · expiry supported</li>
@@ -68,20 +68,27 @@
     <!-- PAY (testnet, Freighter, owner only) -->
     <section class="card" aria-label="Pay">
       <h2>Pay</h2>
-      <p class="muted">Pay 0.01 USDC to the merchant through the vault's guarded pay — the price guard and caps are checked before anything is signed.</p>
+      <div class="vault-pick" role="group" aria-label="Choose vault">
+        <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
+        <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
+      </div>
+      <p class="muted">Pay 0.01 USDC to the merchant through the selected vault's guarded pay — the price guard and caps are checked before anything is signed.</p>
       <p class="pay-status" id="pay-status">Connect Freighter to try a live testnet pay.</p>
       <div class="pay-actions">
         <button class="btn-pay" id="connect-btn" type="button">Connect Freighter</button>
         <button class="btn-pay primary" id="pay-btn" type="button" disabled>Pay 0.01 USDC</button>
       </div>
+      <div class="pay-actions">
+        <button class="btn-pay" id="init-btn" type="button" hidden>Set up this vault (3 signatures)</button>
+      </div>
       <p class="pay-result" id="pay-result"></p>
-      <p class="muted">Only the vault owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. No Freighter? <a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> and switch it to Stellar Testnet.</p>
+      <p class="muted" id="owner-note">Only this vault's owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. Selected vault: Vault #2 · Will's vault, owner GCN4…SLZ. No Freighter? <a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> and switch it to Stellar Testnet.</p>
     </section>
 
     <!-- ACTIVITY -->
     <section class="card" aria-label="Activity">
       <h2>Activity</h2>
-      <ul class="tx-list">
+      <ul class="tx-list" id="tx-list">
         <li>
           <a href="https://stellar.expert/explorer/testnet/tx/97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b" target="_blank" rel="noopener">
             <span class="tx-icon out" aria-hidden="true">↑</span>
@@ -158,10 +165,21 @@
 </div>
 
 <script src="app.js"></script>
-<script type="module" src="soroban.js"></script>
+<script type="module" src="soroban.bundle.js"></script>
 <script>
-  // If the signing module (soroban.js, incl. its CDN imports) fails to load,
-  // say so plainly instead of leaving a dead Connect button.
+  // If the signing bundle (soroban.bundle.js, all local code — no CDN)
+  // fails to load, say so plainly instead of leaving a dead Connect button.
+  // Two stages, because on a slow connection the bundle (which includes the
+  // Stellar SDK) can legitimately take a while to download: at 60s it is
+  // still loading, not failed; only at 180s do we call it a failure.
+  setTimeout(function () {
+    if (!window.__guardedPayReady) {
+      var el = document.getElementById("pay-status");
+      if (el) {
+        el.textContent = "Signing module is still loading — slow connection, please wait. The rest of this page (live balances, activity) still works.";
+      }
+    }
+  }, 60000);
   setTimeout(function () {
     if (!window.__guardedPayReady) {
       var el = document.getElementById("pay-status");
@@ -170,7 +188,7 @@
         el.className = "pay-status error";
       }
     }
-  }, 10000);
+  }, 180000);
 </script>
 </body>
 </html>

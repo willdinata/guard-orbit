@@ -80,15 +80,19 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 
 | Item | Value |
 |---|---|
-| Vault #7 (current), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **not yet initialized**: only Will can init it (his signature), via “Set up this vault” on the website |
+| Vault #7 (current demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Owner | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
+| Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
+| Owner (Vault #2, Will's Freighter) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
 | Vault #7 init | `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509 |
+| Vault #2 created | `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578 |
+| Vault #2 fund 100 USDC | `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 — init/set_guard/add_recipient pending Will's signatures |
 | Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
 | Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |
 | Recovery pay, 5.00 USDC (Vault #7) | `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516 |

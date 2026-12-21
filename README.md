@@ -28,7 +28,7 @@ ledger 6355064, verified on Horizon.
 
 The website also has a real Pay flow (Freighter, testnet, **owner only**):
 the contract requires the owner's signature, so a visitor's Freighter
-address cannot pay from this vault — the page says so plainly. The owner
+address cannot pay from the selected vault — the page says so plainly. The owner
 connects Freighter, the page builds a real Soroban `pay`, simulates it,
 asks Freighter to sign, and submits it. The Freighter handshake itself
 was not testable in this VM (no extension exists there); the
@@ -37,8 +37,11 @@ transaction-construction + simulation path was proven in Node.
 ## Website
 
 A simple wallet-style page lives in [`website/`](website/) — one centered
-wallet card with the live Vault #7 balance, limits, allowlist, activity,
-and the price guard. Plain HTML/CSS/JS, no build step, no backend.
+wallet card with the live vault balance, limits, allowlist, activity,
+and the price guard. It has a **vault selector: Vault #2 (Will's own
+Freighter vault, default) and Vault #7 (demo vault)**. Plain HTML/CSS/JS,
+no backend; the signing code is bundled locally (`soroban.bundle.js`,
+built from `soroban.js` with esbuild — no CDN at runtime).
 
 **Live: https://guarded-agent-wallet-website.vercel.app** (deployed 21 Dec 2026, Vercel project `guarded-agent-wallet-website`).
 
@@ -186,16 +189,19 @@ Full detail in the manifest.
 
 | Item | Address / hash |
 |---|---|
-| Vault #7 (current), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
+| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **not yet initialized**: `init` requires the owner's signature, so only Will can set it up (via “Set up this vault” on the website) |
+| Vault #7 (current demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
-| Owner | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
+| Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
+| Owner (Vault #2, Will's Freighter) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
 
 Key transactions (Stellar testnet):
 
+- **Vault #2 created: `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578** (same wasm as Vault #7, sha256 `909dd437…61ea`); fund 100 USDC: `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 (swap 100 USDC for 45.68 XLM, tx `2be91c7e3c7a5ed048b6e0aee78f9de6c143115d3d8aa69900629319d059f491`, ledger 6362581). Vault #2 init/set_guard/add_recipient are **pending Will's signatures** (see above); until then every Vault #2 pay fails closed with `Error(Contract, #12)`, proven by simulation.
 - **Good pay, 5.00 USDC (Vault #7): `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513** — RedStone tick 4,576 s old at pay time (past the old 7,200 s single bound, inside the new 43,200 s bound), Reflector 116 s old
 - **Recovery pay, 5.00 USDC (Vault #7): `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516**
 - Vault #7 init: `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509; fund 100 USDC: `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512

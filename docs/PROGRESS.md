@@ -686,3 +686,57 @@ honest: the vault had no agent connection and no user-facing way to pay.
   `@stellar/varial-sdk` (bug fixes continue); pinned 6.0.2, revisit later.
 - Website still wallet-style (single centered card); nothing reverted to
   a landing page. Vercel auto-deploys on push.
+
+### Vault #2 (Will's Freighter vault) + bundled signing module, 21 Dec 2026
+- **Ownership fact found by reading the contract first:** `init(owner, ...)`
+  takes an arbitrary owner BUT calls `owner.require_auth()`. So a vault
+  owned by Will can ONLY be initialized by Will himself, signing in
+  Freighter — the deployer cannot init it for him. There is no
+  ownership-transfer function. The work was shaped around that fact
+  instead of pretending otherwise.
+- **Vault #2 deployed** (same 0.4.0 wasm as Vault #7, sha256
+  `909dd437…61ea`): `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
+  create tx `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`,
+  ledger 6362578 (upload tx `77613356a6a503e704f3459f6ab96403b67a2cb6ff001adb7a1671621e6a1d16`,
+  ledger 6362577). Owner-to-be: Will's Freighter address
+  `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ`
+  (verified live: 10,000 XLM Friendbot-funded, no USDC).
+- **Funded 100 USDC:** DEX swap 100 USDC for 45.68 XLM (0.4568 XLM/USDC),
+  tx `2be91c7e3c7a5ed048b6e0aee78f9de6c143115d3d8aa69900629319d059f491`,
+  ledger 6362581; fund tx
+  `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`,
+  ledger 6362583; Vault #2 balance verified live via Soroban RPC
+  (1,000,000,000 units = 100 USDC, ledger 6362594). The funds sit in the
+  vault's SAC balance and can only move once Will initializes it.
+- **Simulations (read-only, Node, same SDK calls as the website):**
+  init(owner=Will) with source=Will → no error, auth `source_account`
+  (his signature suffices); the same init with source=guarded-owner →
+  no error BUT auth entry `address_v2` for Will's address — decisive
+  proof the deployer cannot init it. Pay 0.01 USDC on the uninitialized
+  Vault #2 → `HostError: Error(Contract, #12)` (guard unconfigured) —
+  fail-closed, correct. The over-cap #6 proof cannot run until the vault
+  is initialized (the guard check runs before the cap check).
+- **Website signing-module fix:** the esm.sh imports in `soroban.js`
+  failed to load on Will's phone over slow LTE within the page's 10s
+  watchdog ("Could not load the signing module"). Fixed by bundling:
+  `website/soroban.js` now imports bare package names and is bundled
+  with esbuild (`website/build-bundle.sh`) into `website/soroban.bundle.js`
+  (679,483 bytes, 0 esm.sh references). The watchdog now says "still
+  loading" at 60s and only reports failure at 180s. Bundle verified:
+  imports cleanly in Node with DOM stubs (`__guardedPayReady === true`),
+  all site files serve 200 locally.
+- **Vault selector + setup flow:** Pay section now selects Vault #2
+  (default, Will's) or Vault #7 (demo); balance card, limits, and
+  activity follow the selection (Vault #2's SAC balance key derived and
+  verified live; its activity shows created + funded). New "Set up this
+  vault" button (Vault #2 only, owner only, shown when the vault probes
+  uninitialized): runs init + set_guard + add_recipient, each simulated
+  first and signed in Freighter (3 signatures). The "only the owner can
+  pay" note now names the selected vault's owner. Missing USDC balance
+  now shows 0.00 USDC instead of "unavailable".
+- **Still NOT done / not verifiable here:** Will's init/set_guard/
+  add_recipient signatures (only he can sign them), the first Vault #2
+  pay, the Freighter extension handshake (no extension in this VM),
+  and the over-cap #6 proof on Vault #2 (needs init first). Vault #7
+  is untouched. Tests still 90/90 (cargo 25, merchant 21, dashboard 30,
+  agent-connector 14).

@@ -1,25 +1,98 @@
 /* Live balances — Guarded Wallet (Stellar testnet).
  *
- * Vault #7 USDC balance: read live from Soroban RPC (getLedgerEntries) with
- * the precomputed ledger key for the USDC SAC balance of the vault contract.
- * Owner / merchant USDC: live from Horizon testnet (G-accounts only —
- * Horizon rejects contract IDs, so the vault cannot be read that way).
+ * Vault USDC balances: read live from Soroban RPC (getLedgerEntries) with
+ * the precomputed ledger key for the USDC SAC balance of each vault
+ * contract. Owner / merchant USDC: live from Horizon testnet (G-accounts
+ * only — Horizon rejects contract IDs, so a vault cannot be read that way).
+ *
+ * Two vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ) and
+ * Vault #7 (the demo vault, owner GAFT…SJ3). The selector lives in the Pay
+ * section; this module renders the balance card, limits, and activity for
+ * the selected vault. Vault #2 is the default.
  *
  * On ANY failure a field shows "unavailable" — never a stale or invented
- * number. Last verified vault balance (89.97 USDC, 21 Dec 2026, ledger
- * 6354622) is stated in the page only as a fallback note, not as live data.
+ * number. An account with no USDC balance line shows 0.00 USDC (it holds
+ * none), not "unavailable". Last verified balances are stated in the page
+ * only as fallback notes, not as live data.
  */
 (function () {
   "use strict";
 
   var RPC_URL = "https://soroban-testnet.stellar.org";
   var HORIZON_URL = "https://horizon-testnet.stellar.org";
-  var VAULT_KEY_B64 =
-    "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAc0sZ/o7yUKJJ9W+W1G8VuXMZvOhvYzppeYhWJ+lO6GKAAAAAQ==";
-  var OWNER = "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3";
   var MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
   var USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
   var USDC_DECIMALS = 7;
+  var EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx/";
+
+  // SAC balance ledger keys (contract-data entries for ("Balance", vault)
+  // under the USDC token contract). Vault #7's key was verified against
+  // the value already live on the page; Vault #2's was derived the same
+  // way and verified live (100 USDC, ledger 6362594).
+  var VAULTS = [
+    {
+      id: "vault2",
+      label: "Vault #2 · Will's vault",
+      shortLabel: "Vault #2 · yours",
+      address: "CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z",
+      addressShort: "CBPN…NC2Z",
+      owner: "GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ",
+      ownerShort: "GCN4…SLZ",
+      balanceKeyB64:
+        "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAV7TsEFSfh4zJI/y8Em2qIqctKU+2NIwmq3by8FIx7AmAAAAAQ==",
+      needsSetup: true,
+      spentLabel: "0.00 / 20 USDC",
+      spentPct: 0,
+      spentNote: "No spends yet — this vault is deployed and funded (100 USDC) but not set up yet; use “Set up this vault” in the Pay section.",
+      lastVerified: "Last verified vault balance: 100.00 USDC (21 Dec 2026, ledger 6362594).",
+      activity: [
+        { kind: "in", label: "Vault funded", sub: "Ledger 6362583", amount: "+100.00 USDC", hash: "77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c" },
+        { kind: "in", label: "Vault created", sub: "Ledger 6362578", amount: "—", hash: "2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a" },
+      ],
+    },
+    {
+      id: "vault7",
+      label: "Vault #7 · demo vault",
+      shortLabel: "Vault #7 · demo",
+      address: "CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP",
+      addressShort: "CDGS…VVOP",
+      owner: "GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3",
+      ownerShort: "GAFT…SJ3",
+      balanceKeyB64:
+        "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAc0sZ/o7yUKJJ9W+W1G8VuXMZvOhvYzppeYhWJ+lO6GKAAAAAQ==",
+      needsSetup: false,
+      spentLabel: "10.03 / 20 USDC",
+      spentPct: 50,
+      spentNote: "Last verified 21 Dec 2026 — the vault balance above is live; spent-today is not re-fetched here.",
+      lastVerified: "Last verified vault balance: 89.97 USDC (21 Dec 2026, ledger 6354622).",
+      activity: [
+        { kind: "out", label: "Good pay", sub: "Ledger 6353513", amount: "−5.00 USDC", hash: "97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b" },
+        { kind: "out", label: "Recovery pay", sub: "Ledger 6353516 · after a forced block", amount: "−5.00 USDC", hash: "b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72" },
+        { kind: "out", label: "Merchant buy", sub: "Ledger 6353553", amount: "−0.01 USDC", hash: "dca4224dcee2f23e223507eac529080d971db6f612db2f0d162101d74717a4a9" },
+        { kind: "out", label: "Demo replay — good pay", sub: "Ledger 6353541", amount: "−0.01 USDC", hash: "4f9d69f778e88b0eb335ae829f9fd77cc69fb796805f8c87b1fc6be35fffefd6" },
+        { kind: "out", label: "Demo replay — recovery pay", sub: "Ledger 6353546", amount: "−0.01 USDC", hash: "32fae2385d2052466f8adc622d73056544a943f53670679ba5b86ef132bb0a08" },
+        { kind: "in", label: "Vault funded", sub: "Ledger 6353512", amount: "+100.00 USDC", hash: "117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52" },
+        { kind: "in", label: "Vault created", sub: "Ledger 6353509", amount: "—", hash: "005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2" },
+      ],
+    },
+  ];
+  window.GUARDED_VAULTS = VAULTS;
+  window.guardedSelectedVaultId = "vault2";
+  window.guardedSelectVault = function (id) {
+    var found = null;
+    VAULTS.forEach(function (v) { if (v.id === id) found = v; });
+    if (!found) return;
+    window.guardedSelectedVaultId = id;
+    renderVault(found);
+    refresh();
+    window.dispatchEvent(new Event("guarded-vault-change"));
+  };
+
+  function selectedVault() {
+    var found = null;
+    VAULTS.forEach(function (v) { if (v.id === window.guardedSelectedVaultId) found = v; });
+    return found || VAULTS[0];
+  }
 
   var $ = function (id) { return document.getElementById(id); };
   var TIMEOUT_MS = 15000;
@@ -70,7 +143,7 @@
     return whole.toString() + "." + fracStr + " USDC";
   }
 
-  function getVaultBalance() {
+  function getVaultBalance(vault) {
     return fetchJson(RPC_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,7 +151,7 @@
         jsonrpc: "2.0",
         id: 1,
         method: "getLedgerEntries",
-        params: { keys: [VAULT_KEY_B64] }
+        params: { keys: [vault.balanceKeyB64] }
       })
     }).then(function (resp) {
       var entries = resp && resp.result && resp.result.entries;
@@ -89,20 +162,72 @@
     });
   }
 
+  // An account with no USDC balance line holds 0 USDC — show that, not
+  // "unavailable" (which means the fetch itself failed).
   function getUsdcBalance(accountId) {
     return fetchJson(HORIZON_URL + "/accounts/" + accountId).then(function (data) {
       var usdc = null;
       (data.balances || []).forEach(function (b) {
         if (b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER) usdc = b.balance;
       });
-      if (usdc === null) throw new Error("no USDC balance for " + accountId);
+      if (usdc === null) return formatUsdc(0n);
       return formatUsdc(BigInt(Math.round(parseFloat(usdc) * 1e7)));
     });
   }
 
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
+  function renderVault(vault) {
+    setText("vault-label", vault.label + " · USDC");
+    var copyBtn = $("vault-copy-btn");
+    if (copyBtn) {
+      copyBtn.setAttribute("data-copy", vault.address);
+      copyBtn.textContent = vault.addressShort + " 📋";
+    }
+    setText("spent-label", vault.spentLabel);
+    var fill = $("spent-fill");
+    if (fill) fill.style.width = vault.spentPct + "%";
+    setText("spent-note", vault.spentNote);
+    document.querySelectorAll("[data-vault-pick]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-vault-pick") === vault.id);
+    });
+    var list = $("tx-list");
+    if (list) {
+      list.innerHTML = "";
+      vault.activity.forEach(function (tx) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = EXPLORER_TX + tx.hash;
+        a.target = "_blank";
+        a.rel = "noopener";
+        var icon = document.createElement("span");
+        icon.className = "tx-icon " + tx.kind;
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = tx.kind === "in" ? "↓" : "↑";
+        var body = document.createElement("span");
+        body.className = "tx-body";
+        var label = document.createElement("span");
+        label.className = "tx-label";
+        label.textContent = tx.label;
+        var sub = document.createElement("span");
+        sub.className = "tx-sub";
+        sub.textContent = tx.sub;
+        body.appendChild(label);
+        body.appendChild(sub);
+        var amount = document.createElement("span");
+        amount.className = "tx-amount " + tx.kind;
+        amount.textContent = tx.amount;
+        a.appendChild(icon);
+        a.appendChild(body);
+        a.appendChild(amount);
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    }
+  }
+
   function refresh() {
+    var vault = selectedVault();
     var state = $("live-state");
     state.className = "balance-sub";
     state.textContent = "Loading live data…";
@@ -111,11 +236,11 @@
     });
 
     var jobs = [
-      getVaultBalance().then(
+      getVaultBalance(vault).then(
         function (v) { setText("vault-balance", v); return true; },
         function (e) { setText("vault-balance", "unavailable"); return false; }
       ),
-      getUsdcBalance(OWNER).then(
+      getUsdcBalance(vault.owner).then(
         function (v) { setText("owner-usdc", v); return true; },
         function (e) { setText("owner-usdc", "unavailable"); return false; }
       ),
@@ -136,10 +261,11 @@
         state.textContent = "Partially live (" + ok + "/" + results.length + " sources) · " + now + " WIB — failed fields show “unavailable”.";
       } else {
         state.className = "balance-sub error";
-        state.textContent = "Could not load live data — check your connection and try Refresh. Last verified vault balance: 89.97 USDC (21 Dec 2026, ledger 6354622).";
+        state.textContent = "Could not load live data — check your connection and try Refresh. " + vault.lastVerified;
       }
     });
   }
+  window.guardedRefresh = refresh;
 
   function copyText(text, btn) {
     function done() {
@@ -171,6 +297,12 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
       btn.addEventListener("click", function () { copyText(btn.getAttribute("data-copy"), btn); });
     });
+    document.querySelectorAll("[data-vault-pick]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        window.guardedSelectVault(btn.getAttribute("data-vault-pick"));
+      });
+    });
+    renderVault(selectedVault());
     refresh();
   });
 })();

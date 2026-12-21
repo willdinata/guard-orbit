@@ -1,27 +1,67 @@
 # Website — Guarded Agent Wallet
 
 Static wallet-style page for the project: one centered wallet card with the
-live Vault #7 balance, limits, allowlist, activity, and the price guard.
-Plain HTML + CSS + JS, no build step, no backend, no secrets, no keys.
+live vault balance, limits, allowlist, activity, and the price guard.
+Plain HTML + CSS + JS, no backend, no secrets, no keys. Two vaults, with a
+selector in the Pay section (default: Vault #2, Will's own Freighter vault):
+Vault #2 (`CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
+owner `GCN4…SLZ`) and Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`,
+owner `GAFT…SJ3`). The balance card, limits, and activity all follow the
+selected vault.
+
+## Signing bundle — no CDN at runtime
+
+`soroban.js` is the source; `soroban.bundle.js` is what the page loads.
+The bundle is built with esbuild and contains `@stellar/stellar-sdk`
+(17.5.0) + `@stellar/freighter-api` (6.0.2) — no esm.sh import at runtime.
+This was the fix for 21 Dec 2026, when the esm.sh imports failed to load
+on Will's phone over slow LTE within the page's 10s watchdog and the
+Connect button was dead. The watchdog now says "still loading" at 60s
+and only reports failure at 180s.
+
+Rebuild after any edit to `soroban.js`:
+
+```sh
+sh website/build-bundle.sh   # from the repo root
+```
+
+It installs the pinned packages once into `/tmp/guarded-bundle-build`,
+bundles, and fails if the output still references esm.sh. Commit the
+rebuilt `soroban.bundle.js` with the source change. Verified: the bundle
+imports cleanly in Node with DOM stubs (`__guardedPayReady === true`)
+and serves 200 from a local server with all other site files.
 
 ## Pay (Freighter, testnet, owner only) — `soroban.js`
 
 The page has a real Pay flow: connect Freighter, and if the connected
-address is the vault owner, pay 0.01 USDC to the merchant through the
-vault's guarded `pay` — built with `@stellar/stellar-sdk` (ESM via
-esm.sh, pinned 17.5.0), simulated first, signed in Freighter
-(`@stellar/freighter-api` 6.0.2, ESM via esm.sh), submitted to Soroban
-testnet RPC, with the real tx hash or the real revert/auth error shown.
+address is the selected vault's owner, pay 0.01 USDC to the merchant
+through the vault's guarded `pay` — built with `@stellar/stellar-sdk`,
+simulated first, signed in Freighter (`@stellar/freighter-api` 6.0.2),
+submitted to Soroban testnet RPC, with the real tx hash or the real
+revert/auth error shown.
 
 Owner-only is not a UI choice — the contract requires the owner's
 signature (`owner.require_auth()`), so a visitor's Freighter address
-cannot pay from this vault; the page says so plainly instead of showing
-a fake pay button. Without Freighter installed, the page says so too.
-Verified: the JS tx-construction + simulation path was proven in Node
-with the same SDK calls (tx builds, simulate returns no error, ledger
-6355093). The Freighter extension handshake itself was NOT testable in
-this VM (no extension exists there) — try it in a real browser with
-Freighter installed.
+cannot pay from the selected vault; the page says so plainly instead of
+showing a fake pay button. Without Freighter installed, the page says
+so too. Verified: the JS tx-construction + simulation path was proven
+in Node with the same SDK calls (tx builds, simulate returns no error,
+ledger 6355093 for Vault #7). The Freighter extension handshake itself
+was NOT testable in this VM (no extension exists there) — try it in a
+real browser with Freighter installed.
+
+## Setting up Vault #2 (owner only) — “Set up this vault”
+
+Vault #2 is deployed and funded (100 USDC) but uninitialized: `init`
+calls `owner.require_auth()`, so only Will himself can initialize it —
+the deployer cannot do it for him (proven by simulation: the same init
+simulated from the deployer returns an auth entry for Will's address,
+`GCN4…SLZ`). On the website, with Vault #2 selected and connected as
+its owner, the “Set up this vault” button runs init + set_guard +
+add_recipient — each simulated first, then signed in Freighter (3
+signatures) and submitted. Until then Vault #2 cannot pay at all: its
+guard is unconfigured, so every pay fails closed with Error #12
+(also proven by simulation, source = Will).
 
 ## Deploy on Vercel (free tier)
 
@@ -34,8 +74,10 @@ Freighter installed.
 4. Deploy. Vercel serves `website/index.html` as a static site.
 
 The live status panel fetches data in the visitor's browser:
-- Vault #7 USDC balance — Soroban RPC `getLedgerEntries` (the token-contract
-  balance entry; CORS is open on `soroban-testnet.stellar.org`).
+- Vault #2 USDC balance — Soroban RPC `getLedgerEntries` (the token-contract
+  balance entry; CORS is open on `soroban-testnet.stellar.org`), per selected
+  vault. Owner / merchant balances — Horizon testnet
+  (`horizon-testnet.stellar.org`).
 - Owner / merchant balances — Horizon testnet (`horizon-testnet.stellar.org`).
 - If a fetch fails, the field shows “unavailable” — never a fake number.
 

@@ -118,7 +118,7 @@ guard is unconfigured, so every pay fails closed with Error #12
 ## Deploy on Vercel (free tier)
 
 1. Open https://vercel.com/new and import the repo
-   `willdinata/guarded-agent-wallet`.
+   `willdinata/guard-orbit`.
 2. Set **Root Directory** to `website` (the site lives in `website/`, not the
    repo root).
 3. Framework Preset: **Other**. No build command, no output directory

@@ -96,7 +96,7 @@ mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
 
 ## Repository
 
-**GitHub URL: https://github.com/willdinata/guarded-agent-wallet** (public, pushed 21 Dec 2026, commit `b50e9b7`).
+**GitHub URL: https://github.com/willdinata/guard-orbit** (public, pushed 21 Dec 2026, commit `b50e9b7`).
 
 ## Contract IDs and transaction hashes (Stellar testnet)
 
@@ -199,7 +199,7 @@ demo above, with tx hashes in `data/audit.json`.
 
 | Requirement | Status | Evidence / note |
 |---|---|---|
-| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guarded-agent-wallet, branch master, commit `49104a7`. |
+| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, commit `49104a7`. |
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vault, merchant, dashboard, replay — all proven on testnet 17 Dec 2026. |

@@ -40,6 +40,11 @@
       ownerShort: "GCN4…SLZ",
       balanceKeyB64:
         "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAV7TsEFSfh4zJI/y8Em2qIqctKU+2NIwmq3by8FIx7AmAAAAAQ==",
+      // Address ScVal (base64) for this vault — used to match Horizon
+      // invoke operations to this vault when building the live activity
+      // feed. Verified against the real operations on 21 Dec 2026.
+      contractScValB64:
+        "AAAAEgAAAAFe07BBUn4eMySP8vBJtqiKnLSlPtjSMJqt28vBSMewJg==",
       needsSetup: false,
       spentLabel: "5.01 / 20 USDC",
       spentPct: 25,
@@ -62,6 +67,9 @@
       ownerShort: "GAFT…SJ3",
       balanceKeyB64:
         "AAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAc0sZ/o7yUKJJ9W+W1G8VuXMZvOhvYzppeYhWJ+lO6GKAAAAAQ==",
+      // Address ScVal (base64) for this vault — see the Vault #2 note.
+      contractScValB64:
+        "AAAAEgAAAAHNLGf6O8lCiSfVvltRvFblzGbzob2M6aXmIVifpTuhig==",
       needsSetup: false,
       spentLabel: "10.03 / 20 USDC",
       spentPct: 50,
@@ -87,6 +95,7 @@
     window.guardedSelectedVaultId = id;
     renderVault(found);
     refresh();
+    refreshLiveActivity(found);
     window.dispatchEvent(new Event("guarded-vault-change"));
   };
 
@@ -194,39 +203,154 @@
       btn.classList.toggle("active", btn.getAttribute("data-vault-pick") === vault.id);
     });
     var list = $("tx-list");
-    if (list) {
-      list.innerHTML = "";
-      vault.activity.forEach(function (tx) {
-        var li = document.createElement("li");
-        var a = document.createElement("a");
-        a.href = EXPLORER_TX + tx.hash;
-        a.target = "_blank";
-        a.rel = "noopener";
-        var icon = document.createElement("span");
-        icon.className = "tx-icon " + tx.kind;
-        icon.setAttribute("aria-hidden", "true");
-        icon.textContent = tx.kind === "in" ? "↓" : "↑";
-        var body = document.createElement("span");
-        body.className = "tx-body";
-        var label = document.createElement("span");
-        label.className = "tx-label";
-        label.textContent = tx.label;
-        var sub = document.createElement("span");
-        sub.className = "tx-sub";
-        sub.textContent = tx.sub;
-        body.appendChild(label);
-        body.appendChild(sub);
-        var amount = document.createElement("span");
-        amount.className = "tx-amount " + tx.kind;
-        amount.textContent = tx.amount;
-        a.appendChild(icon);
-        a.appendChild(body);
-        a.appendChild(amount);
-        li.appendChild(a);
-        list.appendChild(li);
-      });
-    }
+    if (list) renderActivity(vault.activity);
   }
+
+  function activityItem(tx) {
+    var li = document.createElement("li");
+    var a = document.createElement("a");
+    a.href = EXPLORER_TX + tx.hash;
+    a.target = "_blank";
+    a.rel = "noopener";
+    var icon = document.createElement("span");
+    icon.className = "tx-icon " + tx.kind;
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = tx.kind === "in" ? "↓" : "↑";
+    var body = document.createElement("span");
+    body.className = "tx-body";
+    var label = document.createElement("span");
+    label.className = "tx-label";
+    label.textContent = tx.label;
+    var sub = document.createElement("span");
+    sub.className = "tx-sub";
+    sub.textContent = tx.sub;
+    body.appendChild(label);
+    body.appendChild(sub);
+    var amount = document.createElement("span");
+    amount.className = "tx-amount " + tx.kind;
+    amount.textContent = tx.amount;
+    a.appendChild(icon);
+    a.appendChild(body);
+    a.appendChild(amount);
+    li.appendChild(a);
+    return li;
+  }
+
+  function renderActivity(entries) {
+    var list = $("tx-list");
+    if (!list) return;
+    list.innerHTML = "";
+    entries.forEach(function (tx) {
+      list.appendChild(activityItem(tx));
+    });
+  }
+
+  // --- Live activity (21 Dec 2026, Will: the static list did not update
+  // after a pay). The page first renders the curated static list, then
+  // replaces it with the vault owner's real recent Horizon operations —
+  // so a pay shows up by itself, no code push needed. On any fetch
+  // failure the static list simply stays: it is accurate as of the last
+  // push, and a failed fetch never invents entries.
+  function scValBytes(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  // Symbol ScVal: u32 type (15) + u32 length + ASCII.
+  function scValSymbol(b64) {
+    try {
+      var bytes = scValBytes(b64);
+      if (bytes.length < 8) return null;
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (view.getUint32(0, false) !== 15) return null;
+      var len = view.getUint32(4, false);
+      var s = "";
+      for (var i = 0; i < len && 8 + i < bytes.length; i++) s += String.fromCharCode(bytes[8 + i]);
+      return s;
+    } catch (e) { return null; }
+  }
+  // I128 ScVal: u32 type (10) + i64 hi + u64 lo, big-endian.
+  function scValI128(b64) {
+    try {
+      var bytes = scValBytes(b64);
+      if (bytes.length < 20) return null;
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (view.getUint32(0, false) !== 10) return null;
+      var hi = view.getBigInt64(4, false);
+      var lo = view.getBigUint64(12, false);
+      return hi * (2n ** 64n) + lo;
+    } catch (e) { return null; }
+  }
+  function fmtTime(iso) {
+    try {
+      return new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB";
+    } catch (e) { return iso; }
+  }
+
+  var LIVE_FN_LABELS = { pay: "Pay", init: "Vault initialized", set_guard: "Guard set", add_recipient: "Merchant allowlisted" };
+
+  function liveActivityEntries(vault, ops) {
+    var entries = [];
+    var seen = {};
+    ops.forEach(function (op) {
+      if (!op.transaction_successful || seen[op.transaction_hash]) return;
+      seen[op.transaction_hash] = true;
+      if (op.type === "payment" && op.asset_code === "USDC" && op.to === vault.address) {
+        entries.push({ kind: "in", label: "Vault funded", sub: fmtTime(op.created_at), amount: "+" + parseFloat(op.amount).toFixed(2) + " USDC", hash: op.transaction_hash });
+        return;
+      }
+      if (op.type !== "invoke_host_function") return;
+      var params = op.parameters || [];
+      if (!params[0] || params[0].value !== vault.contractScValB64) return; // not this vault
+      var fn = params[1] ? scValSymbol(params[1].value) : null;
+      if (!fn || !LIVE_FN_LABELS[fn]) return;
+      if (fn === "pay") {
+        var units = params[3] ? scValI128(params[3].value) : null;
+        var usdc = units === null ? null : Number(units) / 1e7;
+        entries.push({ kind: "out", label: usdc === null ? "Pay — via Freighter" : "Pay $" + usdc.toFixed(2) + " — via Freighter", sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash });
+      } else {
+        entries.push({ kind: "in", label: LIVE_FN_LABELS[fn], sub: fmtTime(op.created_at), amount: "—", hash: op.transaction_hash });
+      }
+    });
+    return entries;
+  }
+
+  function refreshLiveActivity(vault) {
+    vault = vault || selectedVault();
+    if (!vault) return Promise.resolve(false);
+    return fetchJson(HORIZON_URL + "/accounts/" + vault.owner + "/operations?order=desc&limit=20")
+      .then(function (data) {
+        var entries = liveActivityEntries(vault, (data._embedded && data._embedded.records) || []);
+        if (entries.length === 0) return false; // keep the static list
+        // Merge: live entries first, then static entries the live feed
+        // cannot see (dedupe by hash) — e.g. "Vault funded", whose
+        // payment came from the deployer, not the owner, and "Vault
+        // created", which is not an invoke on this vault.
+        var seen = {};
+        entries.forEach(function (e) { seen[e.hash] = true; });
+        vault.activity.forEach(function (e) {
+          if (!seen[e.hash]) entries.push(e);
+        });
+        renderActivity(entries);
+        var note = $("activity-note");
+        if (note) note.textContent = "Live from Horizon testnet — updates automatically after each pay. Tap a transaction to verify it on the explorer. A blocked pay has no transaction hash: a Soroban revert is never submitted; the proof is Error(Contract, #12) + the blocked:price event.";
+        return true;
+      })
+      .catch(function () { return false; }); // silent fallback to the static list
+  }
+  window.guardedRefreshActivity = function () { refreshLiveActivity(); };
+
+  // Called by the signing module right after a successful pay: show the
+  // new transaction at the top instantly, then re-fetch the live feed
+  // in the background to confirm it.
+  window.guardedAddActivity = function (vaultId, entry) {
+    var vault = selectedVault();
+    if (!vault || vault.id !== vaultId) return;
+    var list = $("tx-list");
+    if (list) list.insertBefore(activityItem(entry), list.firstChild);
+    refreshLiveActivity(vault);
+  };
 
   function refresh() {
     var vault = selectedVault();
@@ -306,5 +430,6 @@
     });
     renderVault(selectedVault());
     refresh();
+    refreshLiveActivity(selectedVault());
   });
 })();

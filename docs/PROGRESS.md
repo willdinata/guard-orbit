@@ -828,3 +828,22 @@ includes the $5 pay. (The balance card itself does re-fetch live via
 guardedRefresh after a pay; the stale part was the static "last
 verified" line and the fixed Activity list.) A fully live Activity feed
 (fetched from Horizon) is a possible next step, not done here.
+
+## Live Activity feed — 21 Dec 2026 ~14:45 WIB
+
+Will: the Activity list did not update automatically after his $5 pay.
+It was a fixed list in app.js — a new pay only appeared after a code
+push. Fix: the page now fetches the selected vault owner's last 20
+Horizon operations and renders the vault's own activity live (invoke
+ops matched by the vault's address ScVal, function name + I128 amount
+decoded from the base64 ScVal parameters in plain JS; USDC payments to
+the vault render as "Vault funded"). Live entries come first, then
+static entries the feed cannot see (dedupe by hash) — e.g. "Vault
+funded" (paid by the deployer, not the owner) and "Vault created".
+Verified in Node against real Horizon data before pushing: Vault #2
+renders 5 live entries (Pay $5, Pay $0.01, Merchant allowlisted, Guard
+set, Vault initialized) + 2 merged static ones = 7; Vault #7 renders 9
+live entries. After a website pay, the new transaction is also prepended
+to the list instantly (guardedAddActivity) and the live feed re-fetches
+behind it to confirm. On any fetch failure the static list simply stays
+— never an invented entry.

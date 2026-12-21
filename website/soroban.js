@@ -369,6 +369,9 @@ async function pay() {
       `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`
     );
     if (window.guardedRefresh) window.guardedRefresh();
+    // Show the new pay in Activity instantly; the live feed re-fetch
+    // behind it confirms the entry against Horizon.
+    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "out", label: "Pay " + selectedPayLabel() + " — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "−" + selectedPayUsdc.toFixed(2) + " USDC", hash: hash });
   } catch (err) {
     setStatus("Pay failed: " + (err && err.message ? err.message : err), "error");
     payBtn.disabled = false;
@@ -441,6 +444,7 @@ async function initializeVault() {
       hashes.push({ label: step.fn, hash, ledger: confirmed.ledger });
     }
     setStatus(`${v.label} is set up — guard live, merchant allowlisted. You can now pay.`, "ok");
+    if (window.guardedRefreshActivity) window.guardedRefreshActivity();
     setResult(
       hashes
         .map(

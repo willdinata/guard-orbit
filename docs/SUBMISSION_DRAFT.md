@@ -79,7 +79,7 @@ server, which signs with the owner's local key). Proven live via MCP:
 pay 0.01 USDC vault → merchant, tx
 `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
 ledger 6355064. The website
-(https://orbit.vercel.app) also has a real Pay
+(https://guardorbit.vercel.app) also has a real Pay
 flow — Freighter, testnet, owner only (the contract requires the owner's
 signature). Proven end-to-end by Will himself on 21 Dec 2026: he set up
 Vault #2 in Freighter (init, set_guard, add_recipient, ledgers

@@ -59,7 +59,7 @@ links the real on-chain Vault #8 band-block proof instead. See
 [`website/README.md`](website/README.md) and
 [`scripts/test-try-guard.mjs`](scripts/test-try-guard.mjs).
 
-**Live: https://orbit.vercel.app** (deployed 21 Dec 2026, Vercel project `orbit`).
+**Live: https://guardorbit.vercel.app** (deployed 21 Dec 2026, Vercel project `lumenpay`).
 
 - **Deploy:** import the repo in Vercel, set **Root Directory** to `website`,
   Framework Preset **Other**, no build command — see

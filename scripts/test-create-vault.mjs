@@ -179,6 +179,10 @@ check("soroban.js maps the SAC's insufficient-balance error (#10), not the vault
 check("app.js renders a SAC transfer into the vault as Vault funded", /USDC_SAC_SCVAL_B64/.test(appJs) && /fn === "transfer"/.test(appJs));
 check("soroban.js checks the source wallet's USDC balance before depositing", /getUsdcBalanceHorizon/.test(sorobanJs));
 check("soroban.js translates deposit failures into plain words", /friendlyDepositError/.test(sorobanJs));
+check("desktop grid starts at 1024px, not 900px", /@media \(min-width: 1024px\)/.test(styleCss) && !/@media \(min-width: 900px\)/.test(styleCss));
+check("desktop cards in a row stretch to equal height", /main:not\(\.dash-main\):not\(\.login-main\) \{[^}]*align-items: stretch/.test(styleCss));
+check("appbar wraps instead of squeezing on narrow widths", /\.appbar \{[^}]*flex-wrap: wrap/.test(styleCss));
+check("my-vault Limits note no longer claims 0 USDC after funding", !appJs.includes("It holds 0 USDC until you fund it") && /Funded — /.test(appJs) && /indexOf\("myvault"\) === 0/.test(appJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

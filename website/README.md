@@ -167,7 +167,7 @@ Verified: `stellar contract build` clean; both bundles rebuild clean
 (no esm.sh); the page serves 200 locally with all sections; the
 upload/create/init/guard transactions build and XDR
 round-trip in Node (16 checks) and the balance-key derivation matches
-Vault #2's stored key; `scripts/test-create-vault.mjs` (76 checks:
+Vault #2's stored key; `scripts/test-create-vault.mjs` (80 checks:
 bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
 ids, faucet links, 4-step list, no auto-allowlist step, live allowlist
 wiring, add-recipient form, remove-recipient flow, demo-vault picker

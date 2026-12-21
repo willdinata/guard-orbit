@@ -301,7 +301,7 @@
       spentLabel: "0.00 / 20 USDC",
       spentPct: 0,
       dailyCapUsdc: 20,
-      spentNote: "Your vault — created from this page. It holds 0 USDC until you fund it (see “Get testnet funds” below), so pays block on balance until then.",
+      spentNote: "Your vault — created from this page. Fund it with testnet USDC (Deposit above), then pay — pays are listed live in Activity below.",
       lastVerified: "Your vault — created from this page; balance is live above.",
       activity: [
         { kind: "in", label: "Vault initialized", sub: "Ledger " + (v.createdLedger || "—"), amount: "—", hash: v.createdHash || "" },
@@ -900,9 +900,10 @@
       setText(id, "—");
     });
 
+    var vaultBalText = null;
     var jobs = [
       getVaultBalance(vault).then(
-        function (v) { setText("vault-balance", v); return true; },
+        function (v) { vaultBalText = v; setText("vault-balance", v); return true; },
         function (e) { setText("vault-balance", "unavailable"); return false; }
       ),
       getUsdcBalance(vault.owner).then(
@@ -919,6 +920,14 @@
     Promise.all(jobs).then(function (results) {
       var ok = results.filter(Boolean).length;
       var now = new Date().toLocaleString("en-GB", { timeZone: "Asia/Jakarta" });
+      // The Limits note for a my-vault must follow the live balance:
+      // the old static text claimed "holds 0 USDC" even after the
+      // vault was funded (seen on Will's phone 21 Dec 2026 22:02 WIB,
+      // vault holding 1.00 USDC). Demo vaults keep their own note.
+      var balNum = vaultBalText === null ? NaN : parseFloat(vaultBalText);
+      if (vault.id.indexOf("myvault") === 0 && !isNaN(balNum) && balNum > 0) {
+        setText("spent-note", "Funded — " + vaultBalText + " in the vault. Pays are listed live in Activity below.");
+      }
       if (ok === results.length) {
         state.className = "balance-sub live";
         state.textContent = "Live · updated " + now + " WIB · Soroban RPC + Horizon testnet";

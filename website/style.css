@@ -1,13 +1,16 @@
 :root {
-  --bg: #0a0e13;
-  --card: #131a22;
-  --card-2: #0d1218;
-  --text: #eef3f7;
-  --muted: #8b98a5;
-  --accent: #7dd3fc;
-  --green: #34d399;
-  --red: #f87171;
-  --border: #232e39;
+  --bg: #ffffff;
+  --card: #ffffff;
+  --card-2: #f7f3ea;
+  --text: #1a1710;
+  --muted: #6b6250;
+  --accent: #8a6d1b;
+  --gold: #b08d2e;
+  --gold-text: #e3c766;
+  --black: #17140e;
+  --green: #1a7f4b;
+  --red: #b3261e;
+  --border: #e3dac2;
   --radius: 16px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -34,12 +37,12 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .shield { font-size: 1.3rem; }
 .appname { font-weight: 700; font-size: 1.05rem; }
 .pill { font-size: .75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
-.pill-testnet { color: var(--accent); border-color: rgba(125, 211, 252, .4); }
-.pill-guard { color: var(--green); border-color: rgba(52, 211, 153, .4); }
+.pill-testnet { color: var(--accent); border-color: rgba(138, 109, 27, .45); }
+.pill-guard { color: var(--green); border-color: rgba(26, 127, 75, .45); }
 
 /* Balance card */
 .balance-card {
-  background: linear-gradient(160deg, #16222e, #10161d);
+  background: linear-gradient(160deg, #fffdf5, #f7f1dd);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px;
@@ -72,7 +75,7 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .progress-wrap { margin-top: 10px; }
 .progress-label { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
 .progress { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-.progress-fill { height: 100%; background: var(--green); border-radius: 999px; }
+.progress-fill { height: 100%; background: var(--gold); border-radius: 999px; }
 .fine { list-style: none; margin: 12px 0 0; padding: 0; font-size: .85rem; color: var(--muted); }
 .fine li { padding: 3px 0; }
 .fine li::before { content: "✓ "; color: var(--green); }
@@ -101,8 +104,8 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
   display: flex; align-items: center; justify-content: center;
   font-size: 1rem; font-weight: 700;
 }
-.tx-icon.out { background: rgba(248, 113, 113, .14); color: var(--red); }
-.tx-icon.in { background: rgba(52, 211, 153, .14); color: var(--green); }
+.tx-icon.out { background: rgba(179, 38, 30, .08); color: var(--red); }
+.tx-icon.in { background: rgba(26, 127, 75, .08); color: var(--green); }
 .tx-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tx-label { font-weight: 600; font-size: .95rem; }
 .tx-sub { font-size: .8rem; color: var(--muted); }
@@ -127,7 +130,7 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
   cursor: pointer; font-family: var(--font);
 }
 .vault-pick-btn:hover { border-color: var(--accent); color: var(--text); }
-.vault-pick-btn.active { background: var(--accent); color: #08222f; border-color: var(--accent); }
+.vault-pick-btn.active { background: var(--black); color: var(--gold-text); border-color: var(--black); }
 .pay-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn-pay {
   background: var(--card-2); color: var(--text);
@@ -135,8 +138,8 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
   font-size: .95rem; font-weight: 700; cursor: pointer;
 }
 .btn-pay:hover:not(:disabled) { border-color: var(--accent); }
-.btn-pay.primary { background: var(--accent); color: #08222f; border-color: var(--accent); }
-.btn-pay.primary:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-pay.primary { background: var(--black); color: var(--gold-text); border-color: var(--black); }
+.btn-pay.primary:hover:not(:disabled) { filter: brightness(1.25); }
 .btn-pay:disabled { opacity: .45; cursor: not-allowed; }
 .pay-result { font-size: .85rem; margin: 12px 0 0; word-break: break-all; }
 .pay-result:empty { display: none; }

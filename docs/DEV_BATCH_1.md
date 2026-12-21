@@ -160,7 +160,11 @@ headroom left; the cap resets 07:00 WIB, 22 Dec 2026.
 
 ## Still open (candidates for Batch 2)
 
-1. Restore CB36…53V4 into Will's picker (recover-by-address).
+1. ~~Restore CB36…53V4 into Will's picker (recover-by-address).~~
+   **SKIPPED 21:52 WIB at Will's word** — judges judge the final
+   product, not the development process; CB36…53V4 is an unfinished
+   dev artifact, not a deliverable. The final draft will be discussed
+   before submission, with many changes expected.
 2. Dashboard sidebar visual check (only appears after login).
 3. Demo video (5-shot live-pay replay, `docs/DEMO_SCRIPT.md`) —
    offered 16:21 WIB, no answer yet.

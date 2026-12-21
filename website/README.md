@@ -21,24 +21,27 @@ agent key) — there is no agent-pay button, and the agent section says so.
 ## Signing bundle — no CDN at runtime
 
 `soroban.js` is the source; `soroban.bundle.js` is what the page loads.
-The bundle is built with esbuild and contains `@stellar/stellar-sdk`
+`create-vault.js` is the source for the self-serve deploy flow;
+`create-vault.bundle.js` is what the page loads for it. Both bundles are
+built with esbuild and contain `@stellar/stellar-sdk`
 (17.5.0) + `@stellar/freighter-api` (6.0.2) — no esm.sh import at runtime.
 This was the fix for 21 Dec 2026, when the esm.sh imports failed to load
 on Will's phone over slow LTE within the page's 10s watchdog and the
 Connect button was dead. The watchdog now says "still loading" at 60s
 and only reports failure at 180s.
 
-Rebuild after any edit to `soroban.js`:
+Rebuild after any edit to `soroban.js` or `create-vault.js`:
 
 ```sh
 sh website/build-bundle.sh   # from the repo root
 ```
 
 It installs the pinned packages once into `/tmp/guarded-bundle-build`,
-bundles, and fails if the output still references esm.sh. Commit the
-rebuilt `soroban.bundle.js` with the source change. Verified: the bundle
-imports cleanly in Node with DOM stubs (`__guardedPayReady === true`)
-and serves 200 from a local server with all other site files.
+bundles both sources, and fails if either output still references esm.sh. Commit the
+rebuilt bundles with the source change. Verified: the bundles import
+cleanly in Node with DOM stubs (`__guardedPayReady === true`,
+`__guardedCreateVaultReady === true`)
+and serve 200 from a local server with all other site files.
 
 ## Pay (Freighter, testnet, owner only) — `soroban.js`
 
@@ -114,6 +117,54 @@ add_recipient — each simulated first, then signed in Freighter (3
 signatures) and submitted. Until then Vault #2 cannot pay at all: its
 guard is unconfigured, so every pay fails closed with Error #12
 (also proven by simulation, source = Will).
+
+## Create your own vault — “Create my vault” (`create-vault.js`)
+
+Any visitor can deploy their own vault from the website — no CLI, no
+deployer key, no asking Will. Connect Freighter (testnet, fail-closed
+network check, same as Pay), and the page reads the visitor's testnet
+XLM live from Horizon: under ~1 XLM it shows the friendbot link
+prefilled with their address instead of a button that would fail.
+“Create my vault” then runs 5 signatures, each simulated first:
+
+1. `uploadContractWasm` — the wasm is fetched from this site
+   (`website/guarded_wallet.wasm`, the tracked 0.6.0 build) and checked
+   against its embedded SHA-256 before anything is built.
+2. `createCustomContract` — the new contract address is read from the
+   simulation's own return value, never derived locally or guessed.
+3. `init` — owner = the visitor, testnet USDC, caps 5 / 20 USDC,
+   1-year expiry.
+4. `set_guard` — Reflector + RedStone; the contract installs its
+   defaults (3600 / 43200 s, 200 bps, band $0.95–$1.05).
+5. `add_recipient` — the merchant allowlist entry.
+
+The new vault is saved in the browser (localStorage) as “My vault” and
+added to the vault picker, so the balance card, Pay, Try the guard and
+Activity follow it like the built-in vaults. Its SAC balance key is
+derived at runtime with the SDK — the same construction as the stored
+Vault #2/#7 keys (verified in Node: the derivation reproduces Vault
+#2's stored key exactly). A fresh vault holds 0 USDC, so its balance
+reads 0.00 USDC (a missing SAC entry is read as zero, not
+"unavailable") and pays block on balance until it is funded. Funding
+is manual — the page never moves anyone's USDC. The same section has a
+“Get testnet funds” checklist (links only): friendbot for XLM,
+Circle faucet (`faucet.circle.com`, 20 testnet USDC, Stellar testnet)
+for USDC, the USDC trustline note (issuer
+`GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`), and
+sending USDC to the new vault address to fund it.
+
+Verified: `stellar contract build` clean; both bundles rebuild clean
+(no esm.sh); the page serves 200 locally with all sections; the
+upload/create/init/guard/allowlist transactions build and XDR
+round-trip in Node (16 checks) and the balance-key derivation matches
+Vault #2's stored key; `scripts/test-create-vault.mjs` (35 checks:
+bundle load, wiring, wasm hash, no-mainnet/no-secrets, all section
+ids, faucet links) passes. NOT verified yet: the live RPC simulation
+and the Freighter handshake — the VM's egress proxy denies POST to
+`soroban-testnet.stellar.org` in this session, and no Freighter
+extension exists there. The first real vault creation (by Will, on
+his phone) is the end-to-end proof; until then the draft says so
+plainly instead of claiming it.
 
 ## Deploy on Vercel (free tier)
 

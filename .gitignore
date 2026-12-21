@@ -1,6 +1,10 @@
 /target
 target/
 *.wasm
+# Except the tracked vault code the website serves for self-serve deploys:
+# visitors fetch it from the site and upload it themselves. The build
+# output in target/ stays ignored.
+!website/guarded_wallet.wasm
 .env
 .env.*
 *.key

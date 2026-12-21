@@ -87,6 +87,27 @@ Vault #2 in Freighter (init, set_guard, add_recipient, ledgers
 website, tx `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`,
 ledger 6362892. Full detail: `docs/AGENT_CONNECTOR.md`.
 
+**Create your own vault (added 21 Dec 2026, branch
+`feature/create-my-vault`, not yet merged):** any visitor can deploy
+their own vault from the website — connect Freighter on testnet, the
+page checks their testnet XLM live (friendbot link prefilled under
+~1 XLM), then 5 signatures, each simulated first: upload the tracked
+0.6.0 wasm (SHA-256 checked before building), create the contract
+(address read from the simulation's return value), init (owner =
+visitor, caps 5 / 20 USDC, 1-year expiry), set_guard (Reflector +
+RedStone, defaults 3600 / 43200 s, 200 bps, band $0.95–$1.05),
+add_recipient (merchant). The vault is remembered in the browser as
+“My vault” and joins the vault picker; funding it with testnet USDC
+is manual (friendbot + Circle faucet checklist on the page). Verified
+so far: contract builds clean, both bundles rebuild clean, page
+serves 200 locally, all five transactions build and XDR round-trip
+in Node, the SAC balance-key derivation reproduces Vault #2's stored
+key, and `scripts/test-create-vault.mjs` passes 35/35. NOT yet
+verified: the live RPC simulation and the Freighter handshake — no
+vault has been created through the page yet, so there is no creation
+tx hash to list here; the first real creation is the end-to-end
+proof.
+
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
 `POST /buy` trigger, not a spec x402/MPP flow — those protocols settle by
 direct SAC transfer, which would bypass the vault's guard and caps, so they

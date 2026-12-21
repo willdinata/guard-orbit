@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/* Smoke test for the "Create your own vault" flow (website/create-vault.js).
+ *
+ * Loads the BUILT bundle (website/create-vault.bundle.js) in Node with DOM
+ * stubs and checks the flow's wiring and its fail-closed guards — WITHOUT
+ * any network access to the Soroban RPC: this VM's egress proxy denies
+ * POST to soroban-testnet.stellar.org, so the live simulation step is
+ * verified only in a real browser, on first use (see create-vault.js
+ * header). What this test DOES prove, offline:
+ *  - the bundle loads and sets __guardedCreateVaultReady
+ *  - Connect + Create buttons are wired; Create starts disabled
+ *  - the 5-step list starts in "todo" state
+ *  - the wasm SHA-256 embedded in the source matches the tracked
+ *    website/guarded_wallet.wasm byte for byte
+ *  - the source never references mainnet and never handles a secret,
+ *    seed, mnemonic or private key
+ *  - index.html carries the section, every cv-* id the module needs,
+ *    the bundle script tag, and the friendbot + Circle faucet links
+ *  - app.js reads a missing SAC balance entry as 0.00 USDC (a fresh
+ *    vault has no balance entry until it is funded)
+ *
+ * Run from the repo root:  node scripts/test-create-vault.mjs
+ * Requires: the bundle rebuilt (sh website/build-bundle.sh).
+ */
+import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+let failures = 0;
+function check(name, ok, extra) {
+  console.log((ok ? "PASS" : "FAIL") + "  " + name + (extra ? " — " + extra : ""));
+  if (!ok) failures++;
+}
+
+// --- DOM stubs (installed BEFORE importing the bundle) ---
+function makeEl(id) {
+  const handlers = {};
+  return {
+    id,
+    textContent: "",
+    innerHTML: "",
+    className: "",
+    hidden: false,
+    disabled: false,
+    style: {},
+    _handlers: handlers,
+    addEventListener: (ev, fn) => {
+      (handlers[ev] = handlers[ev] || []).push(fn);
+    },
+    setAttribute: () => {},
+    getAttribute: (name) => (name === "data-label" ? "" : null),
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+  };
+}
+const elements = {};
+function el(id) {
+  return (elements[id] = elements[id] || makeEl(id));
+}
+const windowHandlers = {};
+globalThis.window = globalThis;
+globalThis.location = { origin: "http://localhost" };
+globalThis.addEventListener = (ev, fn) => {
+  (windowHandlers[ev] = windowHandlers[ev] || []).push(fn);
+};
+globalThis.dispatchEvent = (ev) => {
+  for (const fn of windowHandlers[ev.type || ev] || []) fn(ev);
+};
+globalThis.document = {
+  readyState: "complete",
+  getElementById: (id) => el(id),
+  querySelectorAll: () => [],
+  addEventListener: () => {},
+  createElement: () => makeEl("dynamic"),
+};
+Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true });
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+globalThis.GUARDED_VAULTS = [];
+globalThis.guardedSelectedVaultId = "vault2";
+// freighter-api posts window messages to talk to the extension; in Node
+// there is none, so the call is a no-op and its promise never resolves —
+// trySilentReconnect is fire-and-forget, so the test does not wait on it.
+// (Without this stub the call throws a TypeError to stderr.)
+globalThis.postMessage = () => {};
+globalThis.removeEventListener = () => {};
+// Mirror the HTML attributes the module relies on at load: the Create
+// button starts disabled (it is only enabled after the live XLM check).
+el("cv-create-btn").disabled = true;
+el("cv-friendbot").hidden = true;
+el("cv-friendbot-label").hidden = true;
+
+await import(new URL("../website/create-vault.bundle.js", import.meta.url));
+check("bundle loads, __guardedCreateVaultReady set", globalThis.__guardedCreateVaultReady === true);
+
+const connectBtn = el("cv-connect-btn");
+const createBtn = el("cv-create-btn");
+check("Connect button has exactly 1 click handler", (connectBtn._handlers.click || []).length === 1);
+check("Create button has exactly 1 click handler", (createBtn._handlers.click || []).length === 1);
+check("Create button starts disabled (no Freighter yet)", createBtn.disabled === true);
+for (let i = 1; i <= 5; i++) {
+  check("step " + i + " starts as todo", el("cv-step-" + i).className === "cv-step todo");
+}
+
+// --- Source + asset checks (no network) ---
+const source = readFileSync(join(ROOT, "website", "create-vault.js"), "utf8");
+const wasm = readFileSync(join(ROOT, "website", "guarded_wallet.wasm"));
+const wasmHash = createHash("sha256").update(wasm).digest("hex");
+const embedded = /WASM_SHA256 =\s*"([0-9a-f]{64})"/.exec(source);
+check("tracked wasm is the current 0.6.0 build (~27 KB)", wasm.length > 20000 && wasm.length < 40000, wasm.length + " bytes");
+check("embedded WASM_SHA256 matches the tracked wasm", !!embedded && embedded[1] === wasmHash, embedded ? embedded[1].slice(0, 16) + "…" : "no hash in source");
+check("source never references mainnet", !/MAINNET|Public Global/i.test(source));
+check("source never handles a secret/seed/mnemonic/private key", !/seed_phrase|mnemonic|private[_ ]?key|secret[_ ]?key/i.test(source));
+check("source reads the new address from the simulation retval", /scValToNative\(createSim\.result\.retval\)/.test(source));
+check("source fails closed on a missing/invalid retval", /simulation returned no contract address/.test(source) && /simulation returned an invalid contract address/.test(source));
+check("source requires >= 1 XLM before creating", /MIN_XLM = 1/.test(source));
+check("source prefills the friendbot link with the address", /friendbot\.stellar\.org\/\?addr=/.test(source));
+
+const html = readFileSync(join(ROOT, "website", "index.html"), "utf8");
+for (const id of ["cv-status", "cv-result", "cv-balance", "cv-connect-btn", "cv-create-btn", "cv-friendbot", "cv-friendbot-label", "cv-mine", "cv-picker-group", "cv-step-1", "cv-step-2", "cv-step-3", "cv-step-4", "cv-step-5"]) {
+  check("index.html has #" + id, html.includes('id="' + id + '"'));
+}
+check("index.html loads create-vault.bundle.js", html.includes('src="create-vault.bundle.js"'));
+check("index.html links the Circle faucet", html.includes("https://faucet.circle.com/"));
+check("index.html links the friendbot", html.includes("https://friendbot.stellar.org/"));
+check("index.html notes the USDC trustline + issuer", html.includes("GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"));
+
+const appJs = readFileSync(join(ROOT, "website", "app.js"), "utf8");
+check("app.js reads a missing SAC balance entry as 0.00 USDC", /if \(!entries \|\| entries\.length === 0\) return formatUsdc\(0n\)/.test(appJs));
+
+if (failures > 0) {
+  console.log(failures + " check(s) FAILED");
+  process.exit(1);
+}
+console.log("all create-vault checks passed");

@@ -80,6 +80,12 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 .fine li { padding: 3px 0; }
 .fine li::before { content: "✓ "; color: var(--green); }
 
+/* Create-your-own-vault step list: the marker is set by JS (· / … / ✓),
+   so the .fine checkmark must not print on every step. */
+.cv-steps li::before { content: ""; }
+.cv-step.active { color: var(--text); font-weight: 600; }
+.cv-step.done { color: var(--green); }
+
 /* Allowlist */
 .addr-row { display: flex; align-items: center; gap: 12px; background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .addr-icon { font-size: 1.3rem; }

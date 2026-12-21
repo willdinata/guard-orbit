@@ -69,7 +69,7 @@
     <!-- PAY (testnet, Freighter, owner only) -->
     <section class="card" aria-label="Pay">
       <h2>Pay</h2>
-      <div class="vault-pick" role="group" aria-label="Choose vault">
+      <div class="vault-pick" id="cv-picker-group" role="group" aria-label="Choose vault">
         <button class="vault-pick-btn active" id="pick-vault2" type="button" data-vault-pick="vault2">Vault #2 · yours</button>
         <button class="vault-pick-btn" id="pick-vault7" type="button" data-vault-pick="vault7">Vault #7 · demo</button>
         <button class="vault-pick-btn" id="pick-vault8" type="button" data-vault-pick="vault8">Vault #8 · demo</button>
@@ -91,6 +91,36 @@
       </div>
       <p class="pay-result" id="pay-result"></p>
       <p class="muted" id="owner-note">Only this vault's owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. Selected vault: Vault #2 · Will's vault, owner GCN4…SLZ. No Freighter? <a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> and switch it to Stellar Testnet.</p>
+    </section>
+
+    <!-- CREATE YOUR OWN VAULT (testnet, Freighter, self-serve) -->
+    <section class="card" aria-label="Create your own vault">
+      <h2>Create your own vault</h2>
+      <p class="muted">Deploy a fresh Guard Orbit vault that you own — the same guarded-wallet 0.6.0 code as the demo vaults. Five signatures in Freighter (upload the code, create the contract, init, guard, allowlist); each step is simulated first, and the real contract address and transaction hashes are shown at the end. Testnet only, no real funds.</p>
+      <p class="muted" id="cv-mine">No vault created from this browser yet.</p>
+      <p class="pay-status" id="cv-status">Connect Freighter to check whether you can create a vault.</p>
+      <p class="muted" id="cv-balance">Your testnet XLM balance will be read live from Horizon after you connect.</p>
+      <p class="muted" id="cv-friendbot-label" hidden>Your account needs testnet XLM for fees — the friendbot gives 10,000 XLM: <a id="cv-friendbot" href="https://friendbot.stellar.org/" target="_blank" rel="noopener" hidden>Fund with friendbot ↗</a></p>
+      <div class="pay-actions">
+        <button class="btn-pay" id="cv-connect-btn" type="button">Connect Freighter</button>
+        <button class="btn-pay primary" id="cv-create-btn" type="button" disabled>Create my vault (5 signatures)</button>
+      </div>
+      <ol class="fine cv-steps">
+        <li class="cv-step todo" id="cv-step-1" data-label="Upload the vault code">· Upload the vault code</li>
+        <li class="cv-step todo" id="cv-step-2" data-label="Create the vault contract">· Create the vault contract</li>
+        <li class="cv-step todo" id="cv-step-3" data-label="init — owner, caps 5 / 20 USDC, 1-year expiry">· init — owner, caps 5 / 20 USDC, 1-year expiry</li>
+        <li class="cv-step todo" id="cv-step-4" data-label="set_guard — Reflector + RedStone, 3600 / 43200 s, 200 bps">· set_guard — Reflector + RedStone, 3600 / 43200 s, 200 bps</li>
+        <li class="cv-step todo" id="cv-step-5" data-label="add_recipient — merchant allowlist">· add_recipient — merchant allowlist</li>
+      </ol>
+      <p class="pay-result" id="cv-result"></p>
+      <h3>Get testnet funds</h3>
+      <ul class="fine">
+        <li><strong>Testnet XLM (for fees):</strong> <a href="https://friendbot.stellar.org/" target="_blank" rel="noopener">friendbot.stellar.org ↗</a> — paste your Freighter address; it sends 10,000 testnet XLM. The link above is prefilled with your address once you connect.</li>
+        <li><strong>Testnet USDC (to fund your vault):</strong> <a href="https://faucet.circle.com/" target="_blank" rel="noopener">Circle faucet ↗</a> — choose USDC on Stellar testnet, 20 USDC per request. It sends to your Freighter address, not to the vault.</li>
+        <li><strong>Trustline first:</strong> your Freighter account needs a USDC trustline before it can receive testnet USDC — in Freighter, add the USDC asset (issuer <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code>). Without it the faucet payment cannot land.</li>
+        <li><strong>Fund the vault yourself:</strong> once your Freighter holds testnet USDC, send some to your new vault's contract address (shown above after creation). A fresh vault holds 0 USDC, so pays block on balance until you fund it.</li>
+      </ul>
+      <p class="muted">Your vault is saved in this browser only (localStorage) and appears as “My vault” in the vault picker above. Nothing here moves your USDC for you, and no key ever leaves Freighter.</p>
     </section>
 
     <!-- TRY THE GUARD (simulation only — no signing, no Freighter) -->
@@ -195,6 +225,7 @@
 
 <script src="app.js"></script>
 <script type="module" src="soroban.bundle.js"></script>
+<script type="module" src="create-vault.bundle.js"></script>
 <script>
   // If the signing bundle (soroban.bundle.js, all local code — no CDN)
   // fails to load, say so plainly instead of leaving a dead Connect button.

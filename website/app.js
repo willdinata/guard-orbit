@@ -261,7 +261,10 @@
       })
     }).then(function (resp) {
       var entries = resp && resp.result && resp.result.entries;
-      if (!entries || entries.length === 0) throw new Error("no ledger entry returned");
+      // No entry means the vault holds no USDC yet (a fresh vault has
+      // no SAC balance entry at all) — that is 0.00 USDC, not a failed
+      // read. A failed fetch still throws and shows "unavailable".
+      if (!entries || entries.length === 0) return formatUsdc(0n);
       var xdr = entries[0].xdr || entries[0].val;
       if (!xdr) throw new Error("ledger entry has no value");
       return formatUsdc(decodeSacBalance(xdr));

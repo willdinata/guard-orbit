@@ -99,7 +99,7 @@ design: `docs/AGENT_KEYS.md`.
 ## The web pay (Freighter) — same vault, different signer
 
 The website (`website/`, live at
-https://guarded-agent-wallet-website.vercel.app) also has a real Pay
+https://orbit.vercel.app) also has a real Pay
 flow — but with a different signer. The vault's `pay` requires the
 **owner's** signature (`owner.require_auth()` in the contract), so a
 visitor's Freighter address cannot pay from this vault. The web flow is

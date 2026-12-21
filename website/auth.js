@@ -120,8 +120,17 @@
     sha256Hex(password).then(function (hash) {
       var accounts = loadAccounts();
       var acc = accounts[username];
-      if (!acc || acc.hash !== hash) {
-        setStatus("Username atau password salah.", "error");
+      // Two different failures, two different messages — the old single
+      // "Username atau password salah." hid the real cause (21 Dec 2026
+      // 22:10 WIB: Will's test5 is correct, but it only exists in the
+      // browser where he registered it; in any other browser the
+      // account is simply not there, and the password can never match).
+      if (!acc) {
+        setStatus("Akun '" + username + "' tidak ada di browser ini. Akun hanya tersimpan di browser tempat kamu mendaftar — daftar lagi di sini, atau masuk dengan akun demo test / guardorbit.", "error");
+        return;
+      }
+      if (acc.hash !== hash) {
+        setStatus("Password salah untuk '" + username + "'.", "error");
         return;
       }
       setSession(username);

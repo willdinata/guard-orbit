@@ -171,6 +171,7 @@ check("index.html has the deposit form in the balance card", ["deposit-form", "d
 check("deposit amount defaults to 20 USDC", /id="deposit-amount"[^>]*value="20"/.test(html));
 check("checklist no longer claims nothing here moves USDC", !html.includes("Nothing here moves your USDC for you"));
 const styleCss = readFileSync(join(ROOT, "website", "style.css"), "utf8");
+const authJs = readFileSync(join(ROOT, "website", "auth.js"), "utf8");
 check("style.css lays the deposit controls side by side", /\.deposit-controls/.test(styleCss));
 check("deposit form submit is wired in the bundle", (el("deposit-form")._handlers.submit || []).length === 1);
 check("soroban.js deposits via SAC transfer, not a classic payment", /async function deposit/.test(sorobanJs) && /"transfer"/.test(sorobanJs) && !/Operation\.payment\(\{/.test(sorobanJs));
@@ -184,6 +185,8 @@ check("desktop cards in a row stretch to equal height", /main:not\(\.dash-main\)
 check("appbar wraps instead of squeezing on narrow widths", /\.appbar \{[^}]*flex-wrap: wrap/.test(styleCss));
 check("my-vault Limits note no longer claims 0 USDC after funding", !appJs.includes("It holds 0 USDC until you fund it") && /Funded — /.test(appJs) && /indexOf\("myvault"\) === 0/.test(appJs));
 check("single column caps at 680px, not a 430px strip", /\.phone \{[^}]*max-width: 680px/.test(styleCss) && !/\.phone \{[^}]*max-width: 430px/.test(styleCss));
+check("login distinguishes unknown account from wrong password", /tidak ada di browser ini/.test(authJs) && /Password salah untuk/.test(authJs) && !/if \(!acc \|\| acc\.hash !== hash\)/.test(authJs));
+check("demo account test / guardorbit is a plain code check, not a stored account", /username === DEMO_USER && password === DEMO_PASS/.test(authJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

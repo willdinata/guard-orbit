@@ -29,7 +29,13 @@ a:hover { text-decoration: underline; }
 code { font-family: var(--mono); font-size: .85em; background: var(--card-2); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); }
 .muted { color: var(--muted); font-size: .85rem; margin: 8px 0 0; }
 
-.phone { max-width: 430px; margin: 0 auto; padding: 0 14px 32px; }
+/* Single column. Cap 680px (was 430px): a real phone viewport is
+ * narrower than 680px so it still fills the screen, but a phone in
+ * desktop-site mode (~980px viewport), a tablet, or a narrow desktop
+ * window no longer shows a 430px strip floating in white space —
+ * that is what Will's 22:06 WIB screenshot showed after the 1024px
+ * breakpoint made his phone single-column. */
+.phone { max-width: 680px; margin: 0 auto; padding: 0 14px 32px; }
 
 /* Header */
 .appbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: 6px; padding: 18px 2px 14px; }
@@ -160,7 +166,7 @@ code { font-family: var(--mono); font-size: .85em; background: var(--card-2); pa
 
 /* Register / login gate (first entry). Hidden by default; the
  * .logged-out class on .phone hides the app and shows the gate.
- * !important: the desktop grid rule below (min-width 1024px) has the
+ * !important: the desktop grid rule below (min-width 900px) has the
  * same specificity and comes later, so without this it un-hides <main>
  * on wide viewports — e.g. a phone in "Desktop site" mode showed the
  * Create-your-own-vault section under the login gate (Will, 21 Dec
@@ -188,11 +194,14 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 8p
 footer p { margin: 4px 0; }
 
 /* Desktop layout — the site is responsive: same pages, wider grid.
- * Below 1024px everything stays the single phone column as before.
- * (Was 900px: a phone in desktop-site mode reports a ~980px viewport,
- * so the 2-column grid fired there and squeezed — seen on Will's phone
- * 21 Dec 2026 22:02 WIB. 1024px keeps the grid for real desktops.) */
-@media (min-width: 1024px) {
+ * Below 900px everything stays the single phone column as before.
+ * (Breakpoint was raised to 1024px on 21 Dec 2026 22:05 WIB to stop
+ * the grid squeezing on Will's phone in desktop-site mode — but that
+ * took the desktop layout away from his phone entirely, and Will
+ * said "Versi dekstopnya perbaiki!": he WANTS the desktop grid there.
+ * Reverted to 900px 22:07 WIB. The tidy fixes are equal-height cards
+ * and a wrapping appbar, not the breakpoint.) */
+@media (min-width: 900px) {
   .phone { max-width: 1120px; padding: 0 32px 48px; }
   .appbar { padding: 24px 2px 18px; }
   .appname { font-size: 1.2rem; }

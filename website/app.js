@@ -46,6 +46,11 @@
   // "Merchant allowlisted" activity entry from any other recipient's
   // add_recipient (which is labelled "Recipient allowlisted").
   var MERCHANT_SCVAL_B64 = "AAAAEgAAAAAAAAAA6HBUhD1k5EarHvNR/jGMvJaN7ejjGh3F3EFsvYdi2cs=";
+  // The USDC Stellar Asset Contract as a Soroban ScVal (base64 XDR),
+  // precomputed the same way — used to recognise a SAC transfer into
+  // the selected vault in the live Activity feed (the Deposit button's
+  // path, 21 Dec 2026): transfer(from, to, amount) on this contract.
+  var USDC_SAC_SCVAL_B64 = "AAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQ==";
   var USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
   var USDC_DECIMALS = 7;
   var EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx/";
@@ -766,8 +771,21 @@
       }
       if (op.type !== "invoke_host_function") return;
       var params = op.parameters || [];
-      if (!params[0] || params[0].value !== vault.contractScValB64) return; // not this vault
       var fn = params[1] ? scValSymbol(params[1].value) : null;
+      // SAC transfer into this vault (the Deposit button's path, added
+      // 21 Dec 2026): transfer(from, to, amount) on the USDC contract —
+      // params[2]=from, params[3]=to, params[4]=amount. A classic
+      // payment to the vault is handled above; this is the invoke
+      // equivalent, and it is the one the Deposit button produces.
+      if (params[0] && params[0].value === USDC_SAC_SCVAL_B64 && fn === "transfer") {
+        if (params[3] && params[3].value === vault.contractScValB64) {
+          var tUnits = params[4] ? scValI128(params[4].value) : null;
+          var tUsdc = tUnits === null ? null : Number(tUnits) / 1e7;
+          entries.push({ kind: "in", label: "Vault funded", sub: fmtTime(op.created_at), amount: tUsdc === null ? "+ USDC" : "+" + tUsdc.toFixed(2) + " USDC", hash: op.transaction_hash });
+        }
+        return;
+      }
+      if (!params[0] || params[0].value !== vault.contractScValB64) return; // not this vault
       if (!fn || !LIVE_FN_LABELS[fn]) return;
       if (fn === "pay") {
         var units = params[3] ? scValI128(params[3].value) : null;
@@ -847,6 +865,9 @@
       .catch(function () { return false; }); // silent fallback to the static list
   }
   window.guardedRefreshActivity = function () { refreshLiveActivity(); };
+  // Exposed for the offline harness: feed a fabricated Horizon op list
+  // and read back the rendered entries.
+  window.guardedLiveActivityEntries = liveActivityEntries;
 
   // Called by the signing module right after a successful pay: show the
   // new transaction at the top instantly, then re-fetch the live feed

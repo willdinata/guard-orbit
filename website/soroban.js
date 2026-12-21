@@ -68,7 +68,6 @@ const RPC_URL = "https://soroban-testnet.stellar.org";
 const HORIZON_URL = "https://horizon-testnet.stellar.org";
 const USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
-const USDC_ASSET = new StellarSdk.Asset("USDC", USDC_ISSUER);
 const MERCHANT = "GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX";
 const REFLECTOR_EXT = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const REDSTONE_ADAPTER = "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3";
@@ -472,15 +471,20 @@ async function pay() {
 
 // --- Deposit: move USDC from the connected Freighter wallet into the
 // selected vault (21 Dec 2026, Will: "tambahkan fungsi dan tombol
-// deposit ke vault dulu di bagian atas"). This is a plain classic
-// payment to the vault's contract address — the same payment the
-// "Get testnet funds" checklist tells the user to send by hand in
-// Freighter — not a contract call, so no simulation and no guard check
-// apply to it: the vault simply receives USDC. Anyone can deposit into
-// a vault (it is a payment TO it); the source is the connected
-// Freighter account, and Freighter signs it, so the key never leaves
-// the extension. The vault pays from its own balance, which is why an
-// empty vault blocks every pay with Error #9 until it is funded.
+// deposit ke vault dulu di bagian atas"). This is a SAC transfer — an
+// invocation of the USDC Stellar Asset Contract's transfer(from, to,
+// amount) with the vault as `to` — NOT a classic payment: the SDK's
+// Operation.payment rejects contract addresses ("destination is
+// invalid", seen on Will's phone 21 Dec 2026 21:34 WIB when the button
+// first went live as a plain payment). The SAC transfer is also how
+// every vault was funded before (fund-vault2.py, demo-replay.py,
+// phase proofs) — it is the proven path. The transfer is simulated
+// first (the SAC checks the source balance), assembled, signed in
+// Freighter, and submitted via Soroban RPC. Anyone can deposit into a
+// vault (it is a payment TO it); the source is the connected Freighter
+// account, and the key never leaves the extension. The vault pays from
+// its own balance, which is why an empty vault blocks every pay with
+// Error #9 until it is funded.
 async function getUsdcBalanceHorizon(address) {
   try {
     const res = await fetch(HORIZON_URL + "/accounts/" + address);
@@ -495,19 +499,22 @@ async function getUsdcBalanceHorizon(address) {
   }
 }
 
+// The SAC's error codes are NOT the vault's: a transfer that exceeds
+// the source balance fails with Error(Contract, #10), verified by a
+// live simulation 21 Dec 2026 (20 USDC from GBMB…OTUD passes; 99,999
+// USDC fails #10). Never run a SAC error through the vault's
+// friendlyContractError map — its #10 means something else.
 function friendlyDepositError(err) {
   const msg = String((err && err.message) || err || "");
-  if (/op_no_trust|no trustline/i.test(msg)) {
-    return "the vault cannot receive USDC yet (no trustline) — the payment was rejected by the network, nothing moved. Tell Minju: this should not happen for a Guard Orbit vault.";
+  const code = /Error\(Contract, #(\d+)\)/.exec(msg);
+  if (code && Number(code[1]) === 10) {
+    return "Error #10 — the connected Freighter wallet does not hold that much USDC (the USDC contract rejected the transfer). Lower the amount, or top up from the Circle faucet first.";
   }
-  if (/op_no_destination|no destination/i.test(msg)) {
-    return "the vault address does not exist on testnet — nothing was sent.";
+  if (code) {
+    return "the USDC contract rejected the transfer (" + msg + ") — nothing was signed or submitted.";
   }
-  if (/insufficient|underfunded|op_underfunded/i.test(msg)) {
+  if (/insufficient|underfunded/i.test(msg)) {
     return "not enough USDC (or XLM for the fee) in the connected Freighter wallet — nothing was sent.";
-  }
-  if (/transaction failed on-chain/i.test(msg)) {
-    return "the network rejected the deposit — nothing moved. " + msg;
   }
   return msg;
 }
@@ -565,22 +572,27 @@ async function deposit(e) {
       return;
     }
     setDepStatus("Building the deposit transaction…");
-    const account = await server.getAccount(addr.address);
-    const tx = new StellarSdk.TransactionBuilder(account, {
-      fee: StellarSdk.BASE_FEE,
-      networkPassphrase: StellarSdk.Networks.TESTNET,
-    })
-      .addOperation(
-        StellarSdk.Operation.payment({
-          destination: v.address,
-          asset: USDC_ASSET,
-          amount: amount.toFixed(7),
-        })
-      )
-      .setTimeout(300)
-      .build();
+    // Exact stroops from the decimal string — no float error (20 USDC =
+    // 200,000,000 units; 0.1 USDC = 1,000,000 units).
+    const parts = raw.split(".");
+    const units = BigInt(parts[0]) * 10000000n + BigInt((parts[1] || "").padEnd(7, "0") || "0");
+    const tx = await buildTx(addr.address, USDC, "transfer", [
+      new StellarSdk.Address(addr.address).toScVal(),
+      new StellarSdk.Address(v.address).toScVal(),
+      StellarSdk.nativeToScVal(units, { type: "i128" }),
+    ]);
+    setDepStatus("Simulating (the transfer is checked before anything is signed)…");
+    const sim = await server.simulateTransaction(tx);
+    if (sim.error) {
+      throw new Error(
+        "Deposit simulation failed — nothing was signed or submitted: " + friendlyDepositError(sim.error)
+      );
+    }
+    // Assemble the simulated transaction (footprint + resource fee +
+    // auths) BEFORE signing — same rule as pay().
+    const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
     setDepStatus("Approve the deposit in Freighter…");
-    const hash = await signAndSubmit(tx, addr.address, "Deposit");
+    const hash = await signAndSubmit(readyTx, addr.address, "Deposit");
     setDepStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
     setDepStatus(
@@ -592,12 +604,16 @@ async function deposit(e) {
         `Tx: <a href="${EXPLORER}${hash}" target="_blank" rel="noopener">${hash.slice(0, 12)}…${hash.slice(-6)} ↗</a> · ledger ${confirmed.ledger}`;
     }
     if (window.guardedRefresh) window.guardedRefresh();
-    // The live Activity feed already renders plain USDC payments to the
-    // vault as "Vault funded" (app.js liveActivityEntries), so this
-    // optimistic entry is confirmed by the re-fetch behind it.
+    // The live Activity feed renders a SAC transfer into the vault as
+    // "Vault funded" (app.js liveActivityEntries), so this optimistic
+    // entry is confirmed by the re-fetch behind it.
     if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "in", label: "Deposit " + amount.toFixed(2) + " USDC — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "+" + amount.toFixed(2) + " USDC", hash: hash });
   } catch (err) {
-    setDepStatus("Deposit failed: " + friendlyDepositError(err), "error");
+    const m = (err && err.message) || String(err);
+    setDepStatus(
+      m.indexOf("Deposit simulation failed") === 0 ? m : "Deposit failed: " + friendlyDepositError(err),
+      "error"
+    );
   } finally {
     if (btn) btn.disabled = false;
   }

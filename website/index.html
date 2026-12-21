@@ -74,7 +74,7 @@
         </div>
         <p class="pay-status" id="deposit-status"></p>
         <p id="deposit-result"></p>
-        <p class="muted">Sends USDC from your connected Freighter wallet into this vault — the same plain payment you would send by hand in Freighter. The vault pays from its own balance, so deposit first, then pay.</p>
+        <p class="muted">Moves USDC from your connected Freighter wallet into this vault (a transfer on the USDC contract, signed in Freighter). The vault pays from its own balance, so deposit first, then pay.</p>
       </form>
     </section>
 
@@ -168,7 +168,7 @@
         <li><strong>Testnet XLM (for fees):</strong> <a href="https://friendbot.stellar.org/" target="_blank" rel="noopener">friendbot.stellar.org ↗</a> — paste your Freighter address; it sends 10,000 testnet XLM. The link above is prefilled with your address once you connect.</li>
         <li><strong>Testnet USDC (to fund your vault):</strong> <a href="https://faucet.circle.com/" target="_blank" rel="noopener">Circle faucet ↗</a> — choose USDC on Stellar testnet, 20 USDC per request. It sends to your Freighter address, not to the vault.</li>
         <li><strong>Trustline first:</strong> your Freighter account needs a USDC trustline before it can receive testnet USDC — in Freighter, add the USDC asset (issuer <code>GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</code>). Without it the faucet payment cannot land.</li>
-        <li><strong>Fund the vault yourself:</strong> once your Freighter holds testnet USDC, send some to your new vault's contract address (shown above after creation) — or tap Deposit at the top of the page, which sends the same payment for you (signed in Freighter). A fresh vault holds 0 USDC, so pays block on balance until you fund it.</li>
+        <li><strong>Fund the vault yourself:</strong> once your Freighter holds testnet USDC, tap Deposit at the top of the page — it moves USDC from your Freighter wallet into your vault (signed in Freighter). A fresh vault holds 0 USDC, so pays block on balance until you fund it.</li>
       </ul>
       <p class="muted">Your vault is saved in this browser only (localStorage) and appears as “My vault” in the vault picker above. Deposit moves USDC only when you approve it in Freighter, and no key ever leaves Freighter.</p>
     </section>
@@ -279,8 +279,8 @@
      even after the fix was deployed; and the unversioned style.css let
      a stale stylesheet leak the Create section under the login gate). -->
 <script src="auth.js?v=6"></script>
-<script src="app.js?v=8"></script>
-<script type="module" src="soroban.bundle.js?v=8"></script>
+<script src="app.js?v=9"></script>
+<script type="module" src="soroban.bundle.js?v=9"></script>
 <script type="module" src="create-vault.bundle.js?v=8"></script>
 <script>
   // If the signing bundle (soroban.bundle.js, all local code — no CDN)

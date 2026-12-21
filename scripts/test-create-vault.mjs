@@ -173,7 +173,10 @@ check("checklist no longer claims nothing here moves USDC", !html.includes("Noth
 const styleCss = readFileSync(join(ROOT, "website", "style.css"), "utf8");
 check("style.css lays the deposit controls side by side", /\.deposit-controls/.test(styleCss));
 check("deposit form submit is wired in the bundle", (el("deposit-form")._handlers.submit || []).length === 1);
-check("soroban.js has a deposit flow (plain USDC payment to the vault)", /async function deposit/.test(sorobanJs) && /Operation\.payment/.test(sorobanJs) && /USDC_ASSET/.test(sorobanJs));
+check("soroban.js deposits via SAC transfer, not a classic payment", /async function deposit/.test(sorobanJs) && /"transfer"/.test(sorobanJs) && !/Operation\.payment\(\{/.test(sorobanJs));
+check("soroban.js converts the deposit amount to exact stroops (no float error)", /10000000n/.test(sorobanJs));
+check("soroban.js maps the SAC's insufficient-balance error (#10), not the vault's", /friendlyDepositError/.test(sorobanJs) && /code\[1\]\) === 10/.test(sorobanJs) && /SAC's error codes are NOT the vault's/.test(sorobanJs));
+check("app.js renders a SAC transfer into the vault as Vault funded", /USDC_SAC_SCVAL_B64/.test(appJs) && /fn === "transfer"/.test(appJs));
 check("soroban.js checks the source wallet's USDC balance before depositing", /getUsdcBalanceHorizon/.test(sorobanJs));
 check("soroban.js translates deposit failures into plain words", /friendlyDepositError/.test(sorobanJs));
 

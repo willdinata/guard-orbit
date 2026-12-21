@@ -46,6 +46,9 @@ const sessionStorage = store();
 let allowlistStub = async () => [];
 const sandbox = {
   console,
+  // atob is a browser global the page relies on (scValBytes); the vm
+  // context does not provide it, so stub it with a Buffer decode.
+  atob: (s) => Buffer.from(s, "base64").toString("binary"),
   CustomEvent: globalThis.CustomEvent,
   Event: globalThis.Event,
   localStorage, sessionStorage,
@@ -166,6 +169,26 @@ function check(name, ok, extra) {
   check("empty allowlist: empty message shown", texts(el("allowlist-list")).includes("No recipients yet"));
   check("empty allowlist: pay select empty", el("pay-recipient").options.length === 0);
   check("empty allowlist: guardedPayRecipient() null", sandbox.window.guardedPayRecipient() === null);
+
+  // CASE G: live Activity feed renders a SAC transfer into the vault as
+  // "Vault funded" (the Deposit button's path, 21 Dec 2026). ScVals
+  // precomputed with the Stellar SDK: USDC SAC, "transfer" symbol,
+  // from GBMB…OTUD, to CDBU…I6VX, 200,000,000 stroops = 20 USDC.
+  const sacVault = { id: "myvault", label: "My vault · yours", address: "CDBUR463CDMK36JM3G5SQZZSL7AWLI4ZT4LUIIQK4KI26OOS4WXII6VX", owner: MY_OWNER, contractScValB64: "AAAAEgAAAAHDSPPbENit+SzZuyhnMl/BZaOZnxdEIgrika850uWuhA==", dailyCapUsdc: 20, activity: [] };
+  const sacOp = {
+    type: "invoke_host_function", transaction_successful: true, transaction_hash: "sacdeposithash", created_at: "2026-12-21T14:40:00Z",
+    parameters: [
+      { value: "AAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQ==" },
+      { value: "AAAADwAAAAh0cmFuc2Zlcg==" },
+      { value: "AAAAEgAAAAAAAAAAWBZd7casr7nRTtTFOpLetoOvwc5uFCljHjWFmoEnBHc=" },
+      { value: "AAAAEgAAAAHDSPPbENit+SzZuyhnMl/BZaOZnxdEIgrika850uWuhA==" },
+      { value: "AAAACgAAAAAAAAAAAAAAAAvrwgA=" },
+    ],
+  };
+  const sacEntries = sandbox.window.guardedLiveActivityEntries(sacVault, [sacOp]);
+  check("SAC transfer into the vault renders as Vault funded +20.00 USDC", sacEntries.length === 1 && sacEntries[0].label === "Vault funded" && sacEntries[0].amount === "+20.00 USDC", JSON.stringify(sacEntries));
+  const sacOther = Object.assign({}, sacOp, { parameters: sacOp.parameters.slice(0, 3).concat([{ value: "AAAAEgAAAAAAAAAA6HBUhD1k5EarHvNR/jGMvJaN7ejjGh3F3EFsvYdi2cs=" }, sacOp.parameters[4]]) });
+  check("SAC transfer to another address renders nothing", sandbox.window.guardedLiveActivityEntries(sacVault, [sacOther]).length === 0);
 
   if (failures > 0) { console.log(failures + " check(s) FAILED"); process.exit(1); }
   console.log("all app allowlist checks passed");

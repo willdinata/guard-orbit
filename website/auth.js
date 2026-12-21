@@ -18,6 +18,10 @@
  * - The gate only hides the page (CSS class on .phone); it does not
  *   protect any on-chain state — vaults are still guarded by their own
  *   caps, price guard and Freighter signatures.
+ * - After a fresh login/register in the same page lifetime, the page
+ *   re-applies the per-account vault (window.guardedApplyAccount, in
+ *   app.js) — a new account lands on its own empty state, never on the
+ *   previous account's vault.
  */
 (function () {
   var ACCOUNTS_KEY = "guard-orbit-accounts";
@@ -71,6 +75,13 @@
     if (label) label.textContent = username ? "Masuk sebagai " + username : "";
   }
 
+  // Re-apply the per-account vault after a fresh login/register in the
+  // same page lifetime (app.js also runs this on page load, when the
+  // session is already present).
+  function applyAccount() {
+    if (window.guardedApplyAccount) window.guardedApplyAccount();
+  }
+
   function showGate() {
     var phone = document.querySelector(".phone");
     if (phone) phone.classList.add("logged-out");
@@ -103,6 +114,7 @@
     if (username === DEMO_USER && password === DEMO_PASS) {
       setSession(username);
       showApp(username);
+      applyAccount();
       return;
     }
     sha256Hex(password).then(function (hash) {
@@ -114,6 +126,7 @@
       }
       setSession(username);
       showApp(username);
+      applyAccount();
     }).catch(function (err) { setStatus(err.message, "error"); });
   }
 
@@ -144,6 +157,7 @@
       saveAccounts(accounts);
       setSession(username);
       showApp(username);
+      applyAccount();
     }).catch(function (err) { setStatus(err.message, "error"); });
   }
 

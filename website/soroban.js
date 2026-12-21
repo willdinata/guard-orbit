@@ -93,14 +93,18 @@ const $ = (id) => document.getElementById(id);
 const server = new StellarSdk.rpc.Server(RPC_URL);
 
 // Vaults are defined in app.js (window.GUARDED_VAULTS) so the balance card
-// and this module share one source of truth. Default: Vault #2 (Will's).
+// and this module share one source of truth. There is NO default vault:
+// app.js picks it per account (own vault, demo account → Vault #2, new
+// account → none until they create one). A null selection fails closed
+// everywhere below — no pay, no simulation against Vault #2.
 function vaults() {
   return window.GUARDED_VAULTS || [];
 }
 function selectedVault() {
   const list = vaults();
-  const id = window.guardedSelectedVaultId || "vault2";
-  return list.find((v) => v.id === id) || list[0] || null;
+  const id = window.guardedSelectedVaultId;
+  if (!id) return null;
+  return list.find((v) => v.id === id) || null;
 }
 
 function setStatus(text, kind) {
@@ -276,6 +280,12 @@ async function connect() {
   const connectBtn = $("connect-btn");
   const payBtn = $("pay-btn");
   const v = selectedVault();
+  // Fail closed: a new account has no vault yet — never fall back to
+  // Vault #2 for a pay.
+  if (!v) {
+    setStatus("No vault yet — create your first vault below (Create your own vault), then connect Freighter.", "error");
+    return;
+  }
   setResult("");
   try {
     const conn = await isConnected();
@@ -321,6 +331,10 @@ async function finishConnect(address) {
   const connectBtn = $("connect-btn");
   const payBtn = $("pay-btn");
   const v = selectedVault();
+  // Silent reconnect with no vault yet: say nothing — the Connect
+  // button explains when tapped. (Never claim "connected as owner"
+  // when there is no vault.)
+  if (!v) return;
   let netLabel;
   try {
     netLabel = await requireTestnet();
@@ -856,7 +870,7 @@ function resetPayState() {
   connectedAsOwner = false;
   setOwnerNote();
   setResult("");
-  setStatus("Connect Freighter to try a live testnet pay.");
+  setStatus(selectedVault() ? "Connect Freighter to try a live testnet pay." : "No vault yet — create your first vault below (Create your own vault).");
   refreshPayButton();
 }
 
@@ -864,7 +878,11 @@ function init() {
   const connectBtn = $("connect-btn");
   const payBtn = $("pay-btn");
   const initBtn = $("init-btn");
-  if (!connectBtn || !payBtn || !selectedVault()) return;
+  // Always wire the buttons — even with no vault yet. The handlers fail
+  // closed on a null selection (connect/pay), and the vault-change
+  // listeners below revive everything once a vault is created, with no
+  // reload needed.
+  if (!connectBtn || !payBtn) return;
   connectBtn.addEventListener("click", connect);
   payBtn.addEventListener("click", pay);
   if (initBtn) initBtn.addEventListener("click", initializeVault);

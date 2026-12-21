@@ -11,7 +11,18 @@
  * per-agent session-keys demo vault, guarded-wallet 0.6.0, owner
  * GAFT…SJ3, demo agent GDEK…YZXH). The selector lives in
  * the Pay section; this module renders the balance card, limits, and
- * activity for the selected vault. Vault #2 is the default.
+ * activity for the selected vault.
+ *
+ * Per-account start (21 Dec 2026, Will: a new account must start truly
+ * from zero — create a vault first). The default vault is:
+ *   1. the logged-in account's own vault ("My vault", created from this
+ *      page and remembered per username in localStorage), or
+ *   2. Vault #2, but ONLY for the judges' demo account (test), which
+ *      showcases Will's vault, or
+ *   3. NO vault — a new account lands on an empty state and must create
+ *      a vault first. Nothing of Vault #2 (balance, spent, activity) is
+ *      shown to them. The signing module (soroban.js) also fails closed
+ *      on a null selection: no pay, no simulation against Vault #2.
  *
  * On ANY failure a field shows "unavailable" — never a stale or invented
  * number. An account with no USDC balance line shows 0.00 USDC (it holds
@@ -181,8 +192,89 @@
       ],
     },
   ];
+  // --- Per-account vault (see the header note) ---
+  function storageGet(key) {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      return localStorage.getItem(key);
+    } catch (e) { return null; }
+  }
+  function currentUser() {
+    try {
+      if (typeof sessionStorage === "undefined") return null;
+      return sessionStorage.getItem("guard-orbit-session");
+    } catch (e) { return null; }
+  }
+  function loadStoredMyVault() {
+    var keys = [];
+    var user = currentUser();
+    if (user) keys.push("guard-orbit-my-vault:" + user);
+    keys.push("guard-orbit-my-vault"); // legacy, pre-per-user vaults
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var raw = storageGet(keys[i]);
+        if (!raw) continue;
+        var v = JSON.parse(raw);
+        if (!v || typeof v.address !== "string" || !v.address.startsWith("C")) continue;
+        if (typeof v.owner !== "string" || !v.owner.startsWith("G")) continue;
+        if (typeof v.balanceKeyB64 !== "string" || typeof v.contractScValB64 !== "string") continue;
+        return v;
+      } catch (e) { /* try the next key */ }
+    }
+    return null;
+  }
+  // Same entry shape as create-vault.js vaultObject(), built from the
+  // stored fields (including the stored ledger keys) so no SDK is
+  // needed here. The id "myvault" is what create-vault.js uses for its
+  // dedupe check, so the vault is never registered twice.
+  function myVaultEntry(v) {
+    return {
+      id: "myvault",
+      label: "My vault · yours",
+      shortLabel: "My vault",
+      address: v.address,
+      addressShort: v.address.slice(0, 4) + "…" + v.address.slice(-4),
+      owner: v.owner,
+      ownerShort: v.owner.slice(0, 4) + "…" + v.owner.slice(-4),
+      balanceKeyB64: v.balanceKeyB64,
+      contractScValB64: v.contractScValB64,
+      needsSetup: false,
+      version: "guarded-wallet 0.6.0",
+      guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · band $0.95–$1.05",
+      spentLabel: "0.00 / 20 USDC",
+      spentPct: 0,
+      dailyCapUsdc: 20,
+      spentNote: "Your vault — created from this page. It holds 0 USDC until you fund it (see “Get testnet funds” below), so pays block on balance until then.",
+      lastVerified: "Your vault — created from this page; balance is live above.",
+      activity: [
+        { kind: "in", label: "Vault initialized", sub: "Ledger " + (v.createdLedger || "—"), amount: "—", hash: v.createdHash || "" },
+        { kind: "in", label: "Vault created", sub: "Ledger " + (v.createdLedger || "—"), amount: "—", hash: v.createdHash || "" },
+      ].filter(function (e) { return e.hash; }),
+    };
+  }
+
   window.GUARDED_VAULTS = VAULTS;
-  window.guardedSelectedVaultId = "vault2";
+  // No hard-coded default: applyAccount() (below) picks the vault for
+  // the logged-in account, and the auth gate calls it again after a
+  // fresh login/register in the same page lifetime.
+  window.guardedSelectedVaultId = null;
+  window.guardedApplyAccount = function () {
+    var stored = loadStoredMyVault();
+    if (stored && !VAULTS.some(function (v) { return v.id === "myvault"; })) {
+      VAULTS.push(myVaultEntry(stored));
+    }
+    var user = currentUser();
+    if (stored) {
+      window.guardedSelectedVaultId = "myvault";
+    } else if (user === "test") {
+      window.guardedSelectedVaultId = "vault2";
+    } else {
+      window.guardedSelectedVaultId = null; // empty state: create a vault first
+    }
+    renderVault(selectedVault());
+    refresh();
+    refreshLiveActivity(selectedVault());
+  };
   window.guardedSelectVault = function (id) {
     var found = null;
     VAULTS.forEach(function (v) { if (v.id === id) found = v; });
@@ -197,7 +289,7 @@
   function selectedVault() {
     var found = null;
     VAULTS.forEach(function (v) { if (v.id === window.guardedSelectedVaultId) found = v; });
-    return found || VAULTS[0];
+    return found; // null when no vault is selected — never fall back to Vault #2
   }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -287,6 +379,29 @@
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
   function renderVault(vault) {
+    // Empty state: a new account with no vault yet. Nothing of Vault #2
+    // is shown — no balance, no spent, no activity.
+    if (!vault) {
+      setText("vault-label", "No vault yet · USDC");
+      var copyBtn0 = $("vault-copy-btn");
+      if (copyBtn0) {
+        copyBtn0.setAttribute("data-copy", "");
+        copyBtn0.textContent = "—";
+      }
+      setText("guard-config", "—");
+      setText("vault-version", "—");
+      setText("agent-note", "Create your first vault below (Create your own vault) — then fund it and pay from it.");
+      setText("spent-label", "0.00 / — USDC");
+      var fill0 = $("spent-fill");
+      if (fill0) fill0.style.width = "0%";
+      setText("spent-note", "You don't have a vault yet. Create one below — it takes 5 signatures in Freighter — then fund it with testnet USDC from the checklist.");
+      document.querySelectorAll("[data-vault-pick]").forEach(function (btn) {
+        btn.classList.remove("active");
+      });
+      var list0 = $("tx-list");
+      if (list0) list0.innerHTML = '<li><span class="muted">No activity yet — create your first vault below.</span></li>';
+      return;
+    }
     setText("vault-label", vault.label + " · USDC");
     var copyBtn = $("vault-copy-btn");
     if (copyBtn) {
@@ -496,6 +611,16 @@
   function refresh() {
     var vault = selectedVault();
     var state = $("live-state");
+    // Empty state: nothing to fetch — a fresh vault has no balance entry
+    // until it is funded, and there is no vault at all here yet.
+    if (!vault) {
+      setText("vault-balance", "0.00 USDC");
+      setText("owner-usdc", "—");
+      setText("merchant-usdc", "—");
+      state.className = "balance-sub";
+      state.textContent = "No vault yet — create your first vault below (Create your own vault).";
+      return;
+    }
     state.className = "balance-sub";
     state.textContent = "Loading live data…";
     ["vault-balance", "owner-usdc", "merchant-usdc"].forEach(function (id) {
@@ -569,8 +694,10 @@
         window.guardedSelectVault(btn.getAttribute("data-vault-pick"));
       });
     });
-    renderVault(selectedVault());
-    refresh();
-    refreshLiveActivity(selectedVault());
+    // Pick the vault for the logged-in account (own vault, demo
+    // account → Vault #2, new account → empty state) and render it.
+    // The auth gate calls guardedApplyAccount again after a fresh
+    // login/register in the same page lifetime.
+    window.guardedApplyAccount();
   });
 })();

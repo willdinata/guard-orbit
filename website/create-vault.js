@@ -34,6 +34,13 @@
  *   balance: its SAC balance ledger key is derived at runtime with the
  *   SDK, the same construction as the stored Vault #2/#7 keys (verified
  *   in Node: the derivation reproduces Vault #2's stored key exactly).
+ *   The remembered vault is stored PER ACCOUNT, under a key that
+ *   includes the logged-in username (sessionStorage, set by the auth
+ *   gate) — a new account starts truly from zero instead of inheriting
+ *   the previous account's vault. The un-keyed legacy entry is only a
+ *   read fallback for vaults saved before per-account storage.
+ *   The derived SAC balance key and contract ScVal are stored with the
+ *   vault, so app.js can render it without the SDK.
  *   A fresh vault holds 0 USDC until the visitor funds it — funding is
  *   MANUAL (see the "Get testnet funds" checklist): the page never
  *   moves anyone's USDC.
@@ -89,6 +96,20 @@ const MIN_XLM = 1; // deploy + setup needs well under 1 XLM in fees; the
 // starting a flow that would fail halfway through.
 const STORAGE_KEY = "guard-orbit-my-vault";
 const MY_VAULT_ID = "myvault";
+
+// Per-account storage: the remembered vault lives under a key that
+// includes the logged-in username (set by the auth gate in
+// sessionStorage), so a new account starts truly from zero. Without a
+// session (should not happen behind the gate) the legacy un-keyed entry
+// is used. Guarded with typeof so the Node smoke test (no
+// sessionStorage) keeps working.
+function storageKey() {
+  try {
+    const user = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("guard-orbit-session") : null;
+    if (user) return STORAGE_KEY + ":" + user;
+  } catch (err) { /* fall through to the legacy key */ }
+  return STORAGE_KEY;
+}
 
 const $ = (id) => document.getElementById(id);
 const server = new StellarSdk.rpc.Server(RPC_URL);
@@ -251,21 +272,27 @@ function contractScValB64(contractAddress) {
 }
 
 function loadStoredVault() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw);
-    if (!v || typeof v.address !== "string" || !v.address.startsWith("C")) return null;
-    if (typeof v.owner !== "string" || !v.owner.startsWith("G")) return null;
-    return v;
-  } catch (err) {
-    return null;
+  // Per-account key first, legacy un-keyed entry as a read fallback
+  // for vaults saved before per-account storage.
+  const keys = [storageKey(), STORAGE_KEY];
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const v = JSON.parse(raw);
+      if (!v || typeof v.address !== "string" || !v.address.startsWith("C")) continue;
+      if (typeof v.owner !== "string" || !v.owner.startsWith("G")) continue;
+      return v;
+    } catch (err) {
+      continue;
+    }
   }
+  return null;
 }
 
 function saveStoredVault(v) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+    localStorage.setItem(storageKey(), JSON.stringify(v));
   } catch (err) {
     // Storage failing must not fail the vault itself — the contract is
     // already on-chain; the user can still copy the address from the
@@ -288,8 +315,8 @@ function vaultObject(v) {
     addressShort: short(v.address),
     owner: v.owner,
     ownerShort: short(v.owner),
-    balanceKeyB64: sacBalanceKeyB64(v.address),
-    contractScValB64: contractScValB64(v.address),
+    balanceKeyB64: v.balanceKeyB64 || sacBalanceKeyB64(v.address),
+    contractScValB64: v.contractScValB64 || contractScValB64(v.address),
     needsSetup: false,
     version: "guarded-wallet 0.6.0",
     guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · band $0.95–$1.05",
@@ -578,6 +605,9 @@ async function createVault() {
       createdLedger: createConfirmed.ledger,
       createdHash: createHash,
       wasmHashHex: bytesToHex(wasmHash),
+      // Stored so app.js can render this vault without the SDK.
+      balanceKeyB64: sacBalanceKeyB64(vaultAddress),
+      contractScValB64: contractScValB64(vaultAddress),
     };
     saveStoredVault(stored);
     registerMyVault(stored);

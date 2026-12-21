@@ -149,6 +149,7 @@ check("app.js labels a remove_recipient op", /Recipient removed/.test(appJs));
 check("app.js hides demo vault chips for non-demo accounts", /function applyVaultPickerVisibility/.test(appJs) && /btn\.hidden = !demo/.test(appJs));
 check("app.js refuses switching a real user onto a demo vault", /currentUser\(\) !== "test" && id !== "myvault"/.test(appJs));
 check("app.js updates the owner note with the selected vault", /function updateOwnerNote/.test(appJs));
+check("soroban.js translates contract errors into plain words", /function friendlyContractError/.test(sorobanJs) && /friendlyContractError\(sim\.error\)/.test(sorobanJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

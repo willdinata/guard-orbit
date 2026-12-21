@@ -211,9 +211,26 @@ async function buildTx(sourceAddress, vaultAddress, fn, args) {
 async function simulateOrThrow(tx, what) {
   const sim = await server.simulateTransaction(tx);
   if (sim.error) {
-    throw new Error(what + " simulation failed — nothing was signed or submitted: " + sim.error);
+    throw new Error(what + " simulation failed — nothing was signed or submitted: " + friendlyContractError(sim.error));
   }
   return sim;
+}
+
+// Contract errors arrive as "HostError: Error(Contract, #9)" —
+// meaningless to a user. The Try-the-guard widget already has plain
+// words for every code (TRY_ERROR_WORDS, below); reuse them here so a
+// real pay failure reads the same way. #9 gets the fund hint, because
+// an empty vault is the commonest first-pay failure (seen on Will's
+// phone 21 Dec 2026: test5's vault holds 0 USDC, pay $5 -> #9).
+function friendlyContractError(errText) {
+  const m = /Error\(Contract, #(\d+)\)/.exec(String(errText || ""));
+  if (!m) return String(errText || "");
+  const code = Number(m[1]);
+  const words = TRY_ERROR_WORDS[code];
+  if (!words) return String(errText || "");
+  var out = "Error #" + code + " — " + words;
+  if (code === 9) out += ". Fund the vault first (see \u201cGet testnet funds\u201d below), then retry.";
+  return out;
 }
 
 async function signAndSubmit(tx, address, what) {

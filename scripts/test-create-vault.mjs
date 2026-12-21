@@ -146,6 +146,9 @@ check("soroban.js has an owner-only add-recipient flow", /async function addReci
 check("soroban.js has an owner-only remove-recipient flow", /async function removeRecipient/.test(sorobanJs) && /window\.guardedRemoveRecipient/.test(sorobanJs));
 check("app.js renders a Remove button per recipient", /textContent = "Remove"/.test(appJs));
 check("app.js labels a remove_recipient op", /Recipient removed/.test(appJs));
+check("app.js hides demo vault chips for non-demo accounts", /function applyVaultPickerVisibility/.test(appJs) && /btn\.hidden = !demo/.test(appJs));
+check("app.js refuses switching a real user onto a demo vault", /currentUser\(\) !== "test" && id !== "myvault"/.test(appJs));
+check("app.js updates the owner note with the selected vault", /function updateOwnerNote/.test(appJs));
 
 if (failures > 0) {
   console.log(failures + " check(s) FAILED");

@@ -281,6 +281,35 @@
   // the logged-in account, and the auth gate calls it again after a
   // fresh login/register in the same page lifetime.
   window.guardedSelectedVaultId = null;
+  // Demo vaults are the judges' showcase — only the demo account
+  // ("test") sees them. Any other account sees only its own vault,
+  // so it can never pick (or be shown) someone else's vault (Will,
+  // 21 Dec 2026: "vault-vault yang bukan milik user dihidangkan!").
+  function applyVaultPickerVisibility() {
+    var demo = currentUser() === "test";
+    ["vault2", "vault7", "vault8", "vault9"].forEach(function (id) {
+      var btn = $("pick-" + id);
+      if (btn) btn.hidden = !demo;
+    });
+  }
+  // The Pay section's owner note is static HTML ("Selected vault:
+  // Vault #2…") until JS updates it — without this, a non-demo
+  // account with "My vault" selected still reads "Selected vault:
+  // Vault #2" (seen on Will's phone 21 Dec 2026 20:54 WIB).
+  function updateOwnerNote(vault) {
+    var el = $("owner-note");
+    if (!el) return;
+    if (!vault) {
+      el.textContent = "Only this vault's owner can pay — the contract requires the owner's signature, so a pay from any other address fails auth. No vault selected yet — create one below.";
+      return;
+    }
+    el.innerHTML =
+      "Only this vault's owner can pay — the contract requires the owner's " +
+      "signature, so a pay from any other address fails auth. Selected vault: " +
+      vault.label + ", owner " + vault.ownerShort + ". No Freighter? " +
+      '<a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> ' +
+      "and switch it to Stellar Testnet.";
+  }
   window.guardedApplyAccount = function () {
     var stored = loadStoredMyVault();
     if (stored && !VAULTS.some(function (v) { return v.id === "myvault"; })) {
@@ -294,11 +323,15 @@
     } else {
       window.guardedSelectedVaultId = null; // empty state: create a vault first
     }
+    applyVaultPickerVisibility();
     renderVault(selectedVault());
     refresh();
     refreshLiveActivity(selectedVault());
   };
   window.guardedSelectVault = function (id) {
+    // A real user can never switch onto a demo vault, even by tapping
+    // a stale chip — the demo vaults belong to the demo account only.
+    if (currentUser() !== "test" && id !== "myvault") return;
     var found = null;
     VAULTS.forEach(function (v) { if (v.id === id) found = v; });
     if (!found) return;
@@ -571,6 +604,8 @@
       var list0 = $("tx-list");
       if (list0) list0.innerHTML = '<li><span class="muted">No activity yet — create your first vault below.</span></li>';
       refreshAllowlist(null);
+      applyVaultPickerVisibility();
+      updateOwnerNote(null);
       return;
     }
     if (phone) phone.classList.remove("no-vault");
@@ -596,6 +631,8 @@
     var list = $("tx-list");
     if (list) renderActivity(vault.activity);
     refreshAllowlist(vault);
+    applyVaultPickerVisibility();
+    updateOwnerNote(vault);
   }
 
   function activityItem(tx) {

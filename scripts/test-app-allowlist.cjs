@@ -120,6 +120,18 @@ function check(name, ok, extra) {
   check("test3+myvault: pay select prefers merchant", el("pay-recipient").value === MERCHANT);
   check("test3+myvault: label for other is the note", sandbox.window.guardedPayRecipientLabel() === "Merchant");
 
+  // CASE E: picker + owner note for a non-demo account.
+  check("test3+myvault: demo chips hidden", el("pick-vault2").hidden === true && el("pick-vault7").hidden === true && el("pick-vault8").hidden === true && el("pick-vault9").hidden === true);
+  sandbox.window.guardedSelectVault("vault2");
+  check("test3+myvault: cannot switch onto a demo vault", sandbox.window.guardedSelectedVaultId === "myvault");
+  check("test3+myvault: owner note names My vault", el("owner-note").innerHTML.includes("My vault · yours") && el("owner-note").innerHTML.includes("GBBB…BBBB"), el("owner-note").innerHTML.slice(0, 120));
+  // Demo account still sees the showcase vaults.
+  sessionStorage.setItem("guard-orbit-session", "test");
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  check("test: demo chips visible", el("pick-vault2").hidden === false && el("pick-vault7").hidden === false);
+  check("test: owner note names Vault #2", el("owner-note").innerHTML.includes("Vault #2 · Will's vault"), el("owner-note").innerHTML.slice(0, 120));
+
   // CASE D: empty allowlist -> empty message, no pay recipient.
   allowlistStub = async () => [];
   sandbox.window.guardedApplyAccount();

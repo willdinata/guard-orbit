@@ -46,12 +46,13 @@
       contractScValB64:
         "AAAAEgAAAAFe07BBUn4eMySP8vBJtqiKnLSlPtjSMJqt28vBSMewJg==",
       needsSetup: false,
-      spentLabel: "8.01 / 20 USDC",
-      spentPct: 40,
+      spentLabel: "9.01 / 20 USDC",
+      spentPct: 45,
       dailyCapUsdc: 20,
       spentNote: "Set up by Will himself in Freighter on 21 Dec 2026 (init, guard, allowlist). Pays are listed live in Activity below.",
-      lastVerified: "Last verified vault balance: 91.99 USDC (21 Dec 2026, ledger 6363114).",
+      lastVerified: "Last verified vault balance: 90.99 USDC (21 Dec 2026, ledger 6363209).",
       activity: [
+        { kind: "out", label: "Pay $1 — Will via Freighter", sub: "Ledger 6363209", amount: "−1.00 USDC", hash: "812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55" },
         { kind: "out", label: "Pay $3 — Will via Freighter", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
         { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
         { kind: "out", label: "First pay — Will via Freighter", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },

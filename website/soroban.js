@@ -71,6 +71,10 @@ const REFLECTOR_EXT = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"
 const REDSTONE_ADAPTER = "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3";
 const PAY_AMOUNTS = { 1: 10000000, 3: 30000000, 5: 50000000 }; // USDC, 7 decimals
 let selectedPayUsdc = 1; // default $1
+// True once Freighter is connected as the selected vault's owner (set by
+// finishConnect, cleared by resetPayState). The amount buttons use it to
+// decide whether switching amounts may re-enable the Pay button.
+let connectedAsOwner = false;
 function selectedPayUnits() {
   return PAY_AMOUNTS[selectedPayUsdc];
 }
@@ -337,10 +341,12 @@ async function finishConnect(address) {
     );
     connectBtn.textContent = "Connected: " + short(address);
     connectBtn.disabled = true;
+    connectedAsOwner = false;
     return;
   }
   connectBtn.textContent = "Connected: " + short(address) + " (owner)";
   connectBtn.disabled = true;
+  connectedAsOwner = true;
   const initialized = await probeInitialized(v, address);
   if (!initialized) {
     setStatus(
@@ -397,6 +403,11 @@ async function pay() {
     // Show the new pay in Activity instantly; the live feed re-fetch
     // behind it confirms the entry against Horizon.
     if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "out", label: "Pay " + selectedPayLabel() + " — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "−" + selectedPayUsdc.toFixed(2) + " USDC", hash: hash });
+    // A successful pay must leave the button usable again. Before this
+    // fix the button stayed disabled after any successful pay (only the
+    // error path re-enabled it), so switching amounts could not revive
+    // it — seen 21 Dec 2026 on Will's phone after his $1 pay.
+    payBtn.disabled = false;
   } catch (err) {
     setStatus("Pay failed: " + (err && err.message ? err.message : err), "error");
     payBtn.disabled = false;
@@ -500,6 +511,7 @@ function resetPayState() {
     initBtn.hidden = true;
     initBtn.disabled = true;
   }
+  connectedAsOwner = false;
   setOwnerNote();
   setResult("");
   setStatus("Connect Freighter to try a live testnet pay.");
@@ -520,6 +532,13 @@ function init() {
       btn.classList.add("active");
       selectedPayUsdc = Number(btn.getAttribute("data-pay-amount"));
       refreshPayButton();
+      // Switching amounts must revive the Pay button when the owner is
+      // connected (it was left disabled after a successful pay before
+      // this fix) and clear the stale success message from the last pay.
+      if (connectedAsOwner) {
+        payBtn.disabled = false;
+        setStatus("Ready to pay " + selectedPayLabel() + " to the merchant.", "ok");
+      }
     });
   });
   refreshPayButton();

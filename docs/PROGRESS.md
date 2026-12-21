@@ -875,3 +875,22 @@ reconnect on his phone; if Varial still prompts every time, that is
 the extension's own session behaviour, not the page.
 Recorded: $3 pay in audit.json (20 entries), the draft, and the static
 Activity fallback.
+
+## Pay button stayed disabled after a successful pay — 21 Dec 2026 ~15:05 WIB
+
+Will's $1 pay (tx 812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55,
+ledger 6363209, successful; merchant 18.14 → 19.14 USDC, vault 91.99 →
+90.99 USDC, spent_today 9.01/20 USDC) exposed it on video: after the pay,
+switching the amount ($5 → $3 → $1) did not revive the Pay button.
+Root cause in soroban.js pay(): the button is disabled at the start of
+every pay, but only the ERROR path re-enabled it — the success path
+never did. Fix: pay() now re-enables the button on success, and the
+amount switch re-enables it too when the owner is connected (tracked by
+a new connectedAsOwner flag, set in finishConnect, cleared in
+resetPayState) while clearing the stale success message. Verified in
+Node with DOM stubs against the built bundle: $1 → $3 → $5 → $1 taps
+all move the label correctly ("Pay $3 USDC" etc.), and the pay()
+success path contains the re-enable. Recorded: $1 pay in audit.json
+(21 entries), the draft, and the static Activity fallback.
+Cap-test position after this pay: spent 9.01/20 USDC, headroom 10.99 —
+$5 → 14.01, $5 → 19.01, $5 → 24.01 BLOCKED (#7 OverDailyCap).

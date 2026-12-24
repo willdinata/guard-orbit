@@ -27,10 +27,16 @@
  * - The gate only hides the page (CSS class on .phone); it does not
  *   protect any on-chain state — vaults are still guarded by their own
  *   caps, price guard and Freighter signatures.
- * - After a fresh login/register in the same page lifetime, the page
- *   re-applies the per-account vault (window.guardedApplyAccount, in
- *   app.js) — a new account lands on its own empty state, never on the
- *   previous account's vault.
+ * - Every login, register and logout reloads the page — registered
+ *   accounts exactly like the demo account. A reload is the only clean
+ *   reset: without it, the previous account's in-memory vault
+ *   (app.js keeps every account's vault under the same "myvault" id)
+ *   and its Freighter connection survive into the next account's
+ *   session, and the new account sees the old account's vault (found
+ *   by Minju's own review, Dec 2026). After the reload the page-load
+ *   path re-applies the per-account vault (window.guardedApplyAccount,
+ *   in app.js) — a new account lands on its own empty state, never on
+ *   the previous account's vault.
  */
 (function () {
   var ACCOUNTS_KEY = "guard-orbit-accounts";
@@ -121,13 +127,6 @@
     if (label) label.textContent = username ? "Masuk sebagai " + username : "";
   }
 
-  // Re-apply the per-account vault after a fresh login/register in the
-  // same page lifetime (app.js also runs this on page load, when the
-  // session is already present).
-  function applyAccount() {
-    if (window.guardedApplyAccount) window.guardedApplyAccount();
-  }
-
   function showGate() {
     var phone = document.querySelector(".phone");
     if (phone) phone.classList.add("logged-out");
@@ -193,9 +192,10 @@
         setStatus("Password salah untuk '" + username + "'.", "error");
         return;
       }
+      // Same clean reset as the demo path: reload, so no in-memory
+      // state from a previous account survives into this session.
       setSession(username);
-      showApp(username);
-      applyAccount();
+      reloadPage();
     }).catch(function (err) { setStatus(err.message, "error"); });
   }
 
@@ -224,9 +224,10 @@
       }
       accounts[username] = { hash: hash, createdAt: new Date().toISOString() };
       saveAccounts(accounts);
+      // Same clean reset as the demo path: reload, so the new account
+      // starts from its own empty state, never on a stale vault.
       setSession(username);
-      showApp(username);
-      applyAccount();
+      reloadPage();
     }).catch(function (err) { setStatus(err.message, "error"); });
   }
 
@@ -234,16 +235,14 @@
     var user = currentUser();
     // Demo logout resets the demo account to its initial empty state
     // (Will, 21 Dec 2026 22:41 WIB) — registered accounts log out
-    // untouched and keep their vaults.
+    // untouched and keep their vaults. Every logout reloads the page,
+    // not just the demo one: without the reload the logged-out
+    // account's in-memory vault and Freighter connection survive, and
+    // the next login in the same tab would show the old account's
+    // vault (same-tab switch bug, Minju's review Dec 2026).
     if (user === DEMO_USER) clearDemoAccountData();
     clearSession();
-    var loginPass = $("login-password");
-    var registerPass = $("register-password");
-    if (loginPass) loginPass.value = "";
-    if (registerPass) registerPass.value = "";
-    switchTab("login");
-    showGate();
-    if (user === DEMO_USER) reloadPage();
+    reloadPage();
   }
 
   document.addEventListener("DOMContentLoaded", function () {

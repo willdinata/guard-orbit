@@ -13,6 +13,11 @@
  *    his test5 is correct, but it only exists in the browser where he
  *    registered it — in any other browser the password can never match)
  *  - a registered account with the wrong password gets "Password salah"
+ *  - every login, register and logout reloads the page (Minju's
+ *    review Dec 2026: without the reload, the previous account's
+ *    in-memory vault — same "myvault" id for every account — and its
+ *    Freighter connection survive a same-tab account switch, and the
+ *    new account sees the old account's vault)
  *
  * Run from the repo root:  node scripts/test-auth.cjs
  */
@@ -101,13 +106,19 @@ const logout = () => els["logout-btn"]._handlers.click();
   logout();
   els["register-username"].value = "test5";
   els["register-password"].value = "rahasia";
+  let ra = reloads;
   await submit("auth-form-register");
   check("register test5 logs in immediately", session() === "test5", "session=" + session());
+  check("register reloads the page (clean reset, same as demo)", reloads === ra + 1, "reloads=" + reloads);
+  ra = reloads;
   logout();
+  check("registered logout reloads the page (clean reset)", session() === null && reloads === ra + 1, "session=" + session() + " reloads=" + reloads);
   els["login-username"].value = "test5";
   els["login-password"].value = "rahasia";
+  let rb = reloads;
   await submit("auth-form-login");
   check("registered test5 logs in with the same password", session() === "test5", "session=" + session());
+  check("registered login reloads the page (clean reset)", reloads === rb + 1, "reloads=" + reloads);
 
   // 3. Unknown account in this browser: the new, specific message.
   logout();

@@ -1,7 +1,10 @@
 # DoraHacks submission — DRAFT (not submitted)
 
 > **Status: draft only.** Do NOT submit, register, push to GitHub, or do KYC
-> from this file. The repo is local only; the GitHub push is Will's step.
+> from this file.
+> Last updated: **25 Dec 2026**, HEAD `3d5f69a` — rewritten for the live
+> website (live-site judges' path first, create-vault proven live).
+> Submit planned **27 Dec 2026** (Will).
 > Deadline: **29 Dec 2026, 20:00 UTC**. Hackathon: Stellar Hacks: Full Orbit,
 > DoraHacks, submissions 14–29 Dec 2026, $10,000 in XLM for the top 10.
 > Judging: Working product 30 / Innovation 25 / Market fit 25 / Code quality 20.
@@ -56,6 +59,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
 - A live dashboard showing vault balance, caps, live oracle prices with
   ages, deviation, guard verdict, and an append-only audit log (39 entries, including 4 clearly-marked simulations with outcome `simulated` and no tx hash).
 - 125/125 tests pass (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23).
+- Website harnesses at HEAD: create-vault smoke 90/90, app allowlist 29/29, auth 12/12 (incl. reload on every login/register/logout, demo reset on every demo login/logout).
 - **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
   (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
   band; forced block by tightening the band to $0.90–$0.95
@@ -101,15 +105,19 @@ shows the selected vault's real allowlist, read live with
 `get_allowlist`, and Pay pays the recipient chosen in its "Pay to"
 picker. The vault is remembered in the browser as
 “My vault” and joins the vault picker; funding it with testnet USDC
-is manual (friendbot + Circle faucet checklist on the page). Verified
-so far: contract builds clean, both bundles rebuild clean, page
-serves 200 locally, all five transactions build and XDR round-trip
-in Node, the SAC balance-key derivation reproduces Vault #2's stored
-key, and `scripts/test-create-vault.mjs` passes 35/35. NOT yet
-verified: the live RPC simulation and the Freighter handshake — no
-vault has been created through the page yet, so there is no creation
-tx hash to list here; the first real creation is the end-to-end
-proof.
+is manual (friendbot + Circle faucet checklist on the page). Proven live on 21 Dec 2026 by Will himself, from his phone: he created a
+second vault from the page (`CDBUR463CDMK36JM3G5SQZZSL7AWLI4ZT4LUIIQK4KI26OOS4WXII6VX`,
+created 21:03 WIB, owner his new Freighter address) — upload, create, init,
+set_guard, each simulated first — then funded it with the on-page Deposit
+button (20 USDC SAC transfer, tx `85122a96…`, 21:41:02 WIB) and paid five
+times to his own wallet as merchant ($1, $3, $5, $5, $5; txs `c0267e2a…`,
+`e41c6540…`, `01fa631b…`, `b3e02ef4…`, `61760474…`, 21:41–21:42 WIB). The
+vault ended at 1.00 USDC, spent 19.00/20 for the day. A first vault
+(`CB36…53V4`, created 20:22 WIB) proved the same flow earlier that day.
+The allowlist starts empty; the owner adds/removes recipients with a note,
+the page reads the live allowlist with `get_allowlist`, and Pay pays the
+recipient chosen in its "Pay to" picker. Website harnesses at HEAD:
+create-vault smoke 90/90, app allowlist 29/29, auth 12/12.
 
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
 `POST /buy` trigger, not a spec x402/MPP flow — those protocols settle by
@@ -117,6 +125,9 @@ direct SAC transfer, which would bypass the vault's guard and caps, so they
 were deliberately not routed through. The vault is hand-rolled; OpenZeppelin
 `stellar-accounts` was evaluated and not adopted for these phases (SDK
 mismatch, no allowlist/cap-delay policies). Testnet only, no real funds.
+Accounts are stored in the browser only (no backend yet): a registered
+account works in the browser where it was created; the judges' demo account
+works in any browser.
 
 ## Repository
 
@@ -193,18 +204,25 @@ receipts: `docs/PROGRESS.md`.
 
 ## How to run (for judges)
 
-Prerequisites: Rust 1.91+ (tested 1.100.0), Stellar CLI 30+ (build only),
-Python 3.12 with `stellar-sdk` 17.0.2
-(`python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk`).
+**Fastest path — the live website (no install):** https://guardorbit.vercel.app
+
+1. Tap **"Masuk sebagai demo (test)"** — one tap, no typing. The demo account always starts empty (a fresh account, no vault), exactly like a new user.
+2. Create your own vault from the page: connect Freighter (testnet), get testnet funds from the on-page checklist, then 4 signatures (upload, create, init, set_guard), each simulated first.
+3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Freighter; a blocked pay fails in simulation with a plain-words error and nothing is signed.
+4. "Try the guard" on the same page runs real simulations with no wallet: Vault #9 Pay $1 would pass, Pay $25 is blocked `Error(Contract, #6)`, Vault #2 Pay $1 is blocked `Error(Contract, #7)` (daily cap).
+
+The owner dashboard is at `/dashboard.html` (login test / guardorbit): balance, caps, live oracle prices, per-payment memo form, agent keys, blocked events, allowlist.
+
+**Local path (for the code):** Rust 1.91+ (tested 1.100.0), Stellar CLI 30+ (build only), Python 3.12 with `stellar-sdk` 17.0.2.
 
 ```sh
-cargo test            # 33/33 unit tests (verified live 21 Dec 2026)
+cargo test            # 48/48 unit tests; 125/125 total incl. merchant 21/21, dashboard 33/33, agent-connector 23/23
 stellar contract build
 
 # One-command demo (good pay → forced block → recovery pay, audit-logged):
 /tmp/stellar-venv/bin/python scripts/demo-replay.py
 
-# Live dashboard:
+# Live dashboard (local copy):
 python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
 
 # Demo merchant (settles through the vault's guarded pay):
@@ -213,29 +231,24 @@ python3 scripts/merchant-buy.py       # POST /buy + Horizon verification
 ```
 
 Full instructions: `docs/RUN.md`. Demo script: `docs/DEMO_SCRIPT.md`.
-Demo video: recorded — `docs/demo/demo-screen-recording.mp4` (103 s screen
-recording of the live dashboard + merchant, captions, no voiceover). It is
-NOT the 5-shot replay in `docs/DEMO_SCRIPT.md` (no live pays were made for
-it — see README "Screenshots & video"); the full replay is the one-command
-demo above, with tx hashes in `data/audit.json`.
+Demo video: **not yet recorded.** The Dec 17 recording (`docs/demo/demo-screen-recording.mp4`, 103 s) predates the website, the auth gate, create-vault, and the SAC deposit — it is stale. A new ~2-minute video of the current product is planned before submission (script: `docs/DEMO_SCRIPT.md`); the website parts are screen-recorded from a phone, the terminal replay is recorded on the VM.
 
 ## Submission requirements checklist
 
 | Requirement | Status | Evidence / note |
 |---|---|---|
-| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, commit `49104a7`. |
+| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, commit `3d5f69a` (25 Dec 2026). |
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
-| Working product | **MET** | Live vault, merchant, dashboard, replay — all proven on testnet 17 Dec 2026. |
-| Demo video (optional) | **MET (walkthrough)** | `docs/demo/demo-screen-recording.mp4` — 103 s screen recording of the live dashboard + merchant. Not the 5-shot replay (no live pays made for it); record the full replay from `docs/DEMO_SCRIPT.md` before 29 Dec if a pay/block/recovery take is wanted. |
-| Only work done 14–29 Dec 2026 counts | **MET** | All work 17 Dec 2026 (Phases 1–7 + polish + upscale). |
+| Working product | **MET** | Live vaults, merchant, dashboard, replay — proven on testnet 17 Dec 2026; live website with create-vault, SAC deposit, live allowlist and demo login proven from a phone 21 Dec 2026; reload-on-every-transition 25 Dec 2026. |
+| Demo video (optional) | **PENDING** | Dec 17 video is stale (predates the website). New ~2-min video planned before submit per `docs/DEMO_SCRIPT.md`; needs Will's phone clips (create vault, deposit, $1 pay). |
+| Only work done 14–29 Dec 2026 counts | **MET** | All work 17–25 Dec 2026 (Phases 1–7, website, create-vault, deposit, review fixes). |
 | Testnet only, no real funds | **MET** | Stated in README; no mainnet use anywhere. |
 
 ## Before submitting (Will's steps)
 
-1. Push the repo to a public GitHub repo; paste the URL into this draft.
-2. Decide on the demo video (optional): record from `docs/DEMO_SCRIPT.md`
-   or submit without one.
-3. Submit on DoraHacks before **29 Dec 2026, 20:00 UTC** — do not leave it
-   to the last hour; the demo replay needs daily-cap headroom on Vault #7
-   (20 USDC/day, resets daily; spent 10.03 / 20 USDC on 21 Dec 2026).
+1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
+2. Decide the demo video: record the new ~2-minute video from `docs/DEMO_SCRIPT.md` (needs Will's phone clips) or submit without one. If the video goes public, decide its visibility (public vs unlisted) — the confidentiality scope is still open (see below).
+3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — fix + new proof vault, or document only; (b) website-review Low findings #2/#3/#4 — fix or leave.
+4. Submit on DoraHacks **27 Dec 2026** (Will's plan) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
+5. Confidentiality (open since 21 Dec): the repo and site are already public. Decide before submit: video visibility, and whether the demo account stays on the site.

@@ -2,8 +2,19 @@
 
 > **Do not record a video from this file without checking the live state
 > first.** Run the preflight below. Total target: ~2 minutes of footage.
-> The demo is the one-command replay plus the dashboard and the merchant;
-> no narration of code, no terminal scrolling.
+> The demo is the live website first (a real user creating a vault and
+> paying from their phone), then the one-command replay (good pay → forced
+> block → recovery) and the merchant. No narration of code, no terminal
+> scrolling.
+
+## Who records what
+
+- **Will (phone, screen recording):** Shots 1 — the live website:
+  one-tap demo login, empty state, create vault, deposit, $1 pay.
+  Send the clips to Minju; she assembles with ffmpeg.
+- **Minju (VM):** Shots 2–5 — the terminal replay, the merchant buy,
+  the dashboard. A DoraHacks YouTube link must be published from Will's
+  own account.
 
 ## Preflight (before recording)
 
@@ -13,9 +24,8 @@
   (python3 -m venv /tmp/stellar-venv && /tmp/stellar-venv/bin/pip install stellar-sdk)
 
 # 2. Check the vault has headroom for the day (Vault #7: spent_today
-#    10.03 / 20 USDC after the 21 Dec proof + replay + merchant buy —
-#    ~10 USDC of headroom, far more than the 0.02 USDC the replay needs;
-#    spent_today resets each day, so re-check live):
+#    resets daily; last checked 0 / 20 USDC on 21 Dec 2026 — re-check
+#    live, the replay needs 0.02 USDC):
 /tmp/stellar-venv/bin/python scripts/testnet-invoke.py \
   CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP get_spent_today
 # If headroom is under 0.02 USDC, do NOT record the replay — the script
@@ -24,6 +34,10 @@
 # 3. Check the live oracle ages (the RedStone caveat below):
 /tmp/stellar-venv/bin/python scripts/guard_data.py --json | python3 -c \
   "import json,sys; d=json.load(sys.stdin); print(d.get('guard'))"
+
+# 4. Check the live website serves the current build:
+curl -s https://guardorbit.vercel.app/ | grep -o 'app.js?v=[0-9]*\|auth.js?v=[0-9]*'
+# Expect app.js?v=11, auth.js?v=10 (HEAD 3d5f69a, 25 Dec 2026).
 ```
 
 ## RedStone staleness caveat — read before recording
@@ -46,22 +60,31 @@ a stale feed:
 
 ## Shots (in order)
 
-### Shot 1 — The idea (0:00–0:20, dashboard open)
+### Shot 1 — A new user, on the live website (0:00–0:50, phone screen recording, Will)
 
-Show the dashboard at `http://127.0.0.1:8123/index.html` (start it first:
-`python3 dashboard/serve.py`). Point at: the vault balance, spent-today
-vs the daily cap, the two live oracle prices with their ages, deviation in
-bps, and the guard verdict. (At the 21 Dec proof the vault showed 89.97
-USDC and spent-today 10.03 / 20 USDC — read the live numbers on screen,
-don't quote them from memory.)
+On https://guardorbit.vercel.app, in a fresh tab:
 
-Say: *"This is an agent wallet that pays only when the price check passes.
-Two oracles — Reflector and RedStone — have to agree, and both have to be
-fresh. If either one is missing or stale, the payment is refused. That is
-the exact failure behind Exponent's S38 bug, where a missing price entry
-skipped the check and a vault minted at a cached price."*
+1. Tap **"Masuk sebagai demo (test)"** — one tap, no typing. The demo
+   account starts empty: "No vault yet", only the create-vault onboarding.
+2. Create a vault: connect Freighter (testnet), follow the on-page
+   testnet-funds checklist, then the 4 signatures (upload, create, init,
+   set_guard), each simulated first.
+3. Tap **Deposit** (20 USDC) and approve in Freighter; the balance becomes
+   20.00 USDC and Activity shows "Vault funded +20.00 USDC".
+4. Add a recipient in the Allowlist section (with a note), then pay **$1**.
+   The pay is simulated first and signed in Freighter.
 
-### Shot 2 — Good pay (0:20–0:50, terminal)
+Say: *"This is Guard Orbit — an agent wallet that pays only when the price
+check passes. Two oracles, Reflector and RedStone, have to agree, and both
+have to be fresh. If either one is missing or stale, the payment is refused.
+That is the exact failure behind Exponent's S38 bug, where a missing price
+entry skipped the check and a vault minted at a cached price."*
+
+(This flow is already proven live: on 21 Dec 2026 Will created a vault
+from his phone, deposited 20 USDC and paid five times — $1, $3, $5, $5,
+$5 — all through the guard. The recording re-does it on camera.)
+
+### Shot 2 — Good pay (0:50–1:10, terminal, VM)
 
 ```sh
 /tmp/stellar-venv/bin/python scripts/demo-replay.py
@@ -72,7 +95,7 @@ settling with a real tx hash on Stellar testnet, and the vault balance
 dropping by 0.01 USDC. Say: *"One command. A real 0.01 USDC payment from
 the vault, with the price guard checked on-chain first."*
 
-### Shot 3 — Forced block (0:50–1:20, same terminal, same run)
+### Shot 3 — Forced block (1:10–1:35, same terminal, same run)
 
 The replay continues automatically: it tightens the guard to
 `max_deviation_bps = 0`, so the two live feeds — which differ by ~2 bps —
@@ -85,14 +108,14 @@ The two feeds differ by a fraction of a percent, the limit is zero, and the
 payment is refused. No transaction exists — nothing moved. That is
 fail-closed."*
 
-### Shot 4 — Recovery pay (1:20–1:40, same terminal, same run)
+### Shot 4 — Recovery pay (1:35–1:50, same terminal, same run)
 
 The replay restores `set_guard_params 3600 43200 200` and pays again. The judge
 should see a second real tx hash and the balance verification. Say:
 *"Restore the guard, and the wallet pays again. A block is not a brick —
 the vault is usable the moment the price is good."*
 
-### Shot 5 — Merchant + audit log (1:40–2:00, browser + dashboard)
+### Shot 5 — Merchant + audit log (1:50–2:00, browser + dashboard)
 
 1. In the browser, `POST /buy` on the merchant (`http://127.0.0.1:8000/`,
    or `python3 scripts/merchant-buy.py`) — the judge should see
@@ -115,3 +138,6 @@ the vault is usable the moment the price is good."*
   you want a settled buy on camera.
 - **Dashboard shows stale data:** re-run `python3 dashboard/serve.py --once`
   — it regenerates from live data.
+- **Phone flow fails:** if the demo login or create-vault step fails on
+  camera, say what happened and re-take — do not cut around a failure
+  without saying so.

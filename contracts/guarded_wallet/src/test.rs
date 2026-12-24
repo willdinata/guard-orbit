@@ -493,6 +493,52 @@ fn guard_zero_deviation_blocks_then_restoring_passes() {
 }
 
 #[test]
+fn guard_absurd_price_deviation_mul_overflow_blocks_cleanly() {
+    // Opus review #1 (Dec 2026): `diff * 10_000` can overflow i128 on an
+    // absurd oracle price, and the contract panicked instead of blocking.
+    // RedStone at 10^36 (8 decimals): diff ~ 10^36, so diff * 10_000 ~
+    // 10^40 overflows i128 (~1.7e38) while the mean (~5e35) does not.
+    // The pay must block with PriceGuardBlocked — not trap — and move nothing.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    mock_redstone(&env, &client)
+        .set(&1_000_000_000_000_000_000_000_000_000_000_000_000, &0);
+    assert_eq!(
+        client.try_pay(&merchant, &100_000),
+        Err(Ok(Error::PriceGuardBlocked))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    // Restoring the true price unblocks the same payment.
+    mock_redstone(&env, &client).set(&99_984_383, &0);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
+fn guard_absurd_price_mean_add_overflow_blocks_cleanly() {
+    // Same Opus #1, the sibling overflow: `a8 + b8` in the mean can
+    // overflow when one feed sits at i128::MAX. RedStone at i128::MAX
+    // (as u128): a8 + b8 overflows, so the pay must block cleanly.
+    let env = Env::default();
+    env.mock_all_auths();
+    let (client, _owner, merchant, vault, token_id) = setup(&env);
+    client.add_recipient(&merchant);
+    mint_to(&env, &token_id, &vault, 100_000_000);
+    mock_redstone(&env, &client).set(&(i128::MAX as u128), &0);
+    assert_eq!(
+        client.try_pay(&merchant, &100_000),
+        Err(Ok(Error::PriceGuardBlocked))
+    );
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 0);
+    mock_redstone(&env, &client).set(&99_984_383, &0);
+    client.pay(&merchant, &100_000);
+    assert_eq!(token::Client::new(&env, &token_id).balance(&merchant), 100_000);
+}
+
+#[test]
 fn guard_and_policy_together() {
     let env = Env::default();
     env.mock_all_auths();

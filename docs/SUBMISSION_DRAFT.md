@@ -58,7 +58,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
   43,200 s bound.
 - A live dashboard showing vault balance, caps, live oracle prices with
   ages, deviation, guard verdict, and an append-only audit log (39 entries, including 4 clearly-marked simulations with outcome `simulated` and no tx hash).
-- 125/125 tests pass (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23).
+- 127/127 tests pass (cargo 50/50, merchant 21/21, dashboard 33/33, agent-connector 23/23).
 - Website harnesses at HEAD: create-vault smoke 90/90, app allowlist 29/29, auth 12/12 (incl. reload on every login/register/logout, demo reset on every demo login/logout).
 - **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
   (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
@@ -95,7 +95,7 @@ ledger 6362892. Full detail: `docs/AGENT_CONNECTOR.md`.
 their own vault from the website — connect Freighter on testnet, the
 page checks their testnet XLM live (friendbot link prefilled under
 ~1 XLM), then 4 signatures, each simulated first: upload the tracked
-0.6.0 wasm (SHA-256 checked before building), create the contract
+0.6.1 wasm (SHA-256 checked before building), create the contract
 (address read from the simulation's return value), init (owner =
 visitor, caps 5 / 20 USDC, 1-year expiry), set_guard (Reflector +
 RedStone, defaults 3600 / 43200 s, 200 bps, band $0.95–$1.05).
@@ -141,6 +141,7 @@ works in any browser.
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` (1 USDC/tx, 5 USDC/day, 7-day expiry); good agent pay, forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
+| Vault #10 (Opus fix #1 proof), `guarded-wallet 0.6.1` | `CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF` — deployed 25 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; good pay $5, forced #12 block (deviation tightened to 0), recovery pay $5, all proven (see below) |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
@@ -189,6 +190,14 @@ works in any browser.
 | Owner pay, 1.00 USDC (Vault #9, owner path untouched) | `bd2cb31e7a2b077828f4074fec41b9d3327f5fa7e529d8119ecc43b784c23d1a`, ledger 6364019 |
 | Re-grant agent (Vault #9, same caps, new 7-day expiry) | `c6731541df28e11f31d12289bea7b67448433017a7aa55bec65b08e0e223810b`, ledger 6364028 |
 | Agent pay via MCP (agent mode), 1.00 USDC (Vault #9) | `e519c863f77fa914027c750079d1ef6dd22f526673d696f24c9188dbf3e02ff9`, ledger 6364053 |
+| Vault #10 init | `6c74fffb72d885f07fb1af330e157984b7e535f944a1fe86ebf95b3763198118`, ledger 6424288 |
+| Vault #10 set_guard (band defaults $0.95–$1.05) | `b40fe3a95a8df147a41874b546908b4a8fe30e651f3c64f097d1669fa87fed11`, ledger 6424289 |
+| Vault #10 add_recipient | `3315c67e2e1fa01e5f0c852a01c465c2290b37ebc9511943ded3bf120ec73f90`, ledger 6424290 |
+| Vault #10 fund 100 USDC | `f490615c9155f21f4a256967cd6265dd6e1078e7a394e2bdfd13ee7ea1930416`, ledger 6424291 |
+| Good pay, 5.00 USDC (Vault #10) | `569a042b21aba7ccfa86e64ae473f1b9bfae8ed567b37754be53d47d12ec8b26`, ledger 6424292 |
+| **Blocked $5 (Vault #10, deviation tightened to 0 — no tx, simulation only)** | `Error(Contract, #12)` `PriceGuardBlocked` + `blocked:price`/`deviation` — guard tightened (tx `58204f31f6877812c40ceebd192d506171cbd364df62056882038614532c2100`, ledger 6424293), pay reverts; vault 95.00 USDC and merchant balance unchanged, verified before/after; nothing signed or submitted |
+| Vault #10 restore guard (3600/43200/200) | `075ab5f4594f97fc85e9f4597189f03346418940190723e7397f59a24e83a36b`, ledger 6424294 |
+| Recovery pay, 5.00 USDC (Vault #10) | `dd2ada037c325cbc4250fee0f902b36f63e82382fb05076ff2d9968bd82d3cdc`, ledger 6424295 |
 | **"Try the guard" widget (website, simulation only — no tx hash)** | No wallet needed: any visitor runs a real simulation against the selected vault — Vault #9 Pay $1 would pass, Pay $25 blocked `Error(Contract, #6)`, Agent pay $1 would pass, Vault #2 Pay $1 blocked `Error(Contract, #7)` (spent 19.01/20 USDC). Verified live 21 Dec 2026; nothing signed or submitted, no on-chain receipt exists for a simulation. The band has no scenario button (Soroban simulates one operation at a time) — the card links the real Vault #8 band-block proof instead |
 | Demo agent pay via MCP, 0.01 USDC (Vault #7) | `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`, ledger 6355064 |
 | Merchant live buy, 0.01 USDC (Vault #5) | `ced7ddd3f6c13606f0ebf9dd896c6236e87e5f6b160b85f3400e2fbfaed33d1c`, ledger 6285340 |
@@ -216,7 +225,7 @@ The owner dashboard is at `/dashboard.html` (login test / guardorbit): balance, 
 **Local path (for the code):** Rust 1.91+ (tested 1.100.0), Stellar CLI 30+ (build only), Python 3.12 with `stellar-sdk` 17.0.2.
 
 ```sh
-cargo test            # 48/48 unit tests; 125/125 total incl. merchant 21/21, dashboard 33/33, agent-connector 23/23
+cargo test            # 50/50 unit tests; 127/127 total incl. merchant 21/21, dashboard 33/33, agent-connector 23/23
 stellar contract build
 
 # One-command demo (good pay → forced block → recovery pay, audit-logged):

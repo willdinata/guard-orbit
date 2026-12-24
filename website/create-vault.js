@@ -6,7 +6,7 @@
  *   Vault #2 setup flow. It does NOT touch them: no existing vault is
  *   redeployed, no existing default is changed, no contract code is
  *   changed. A visitor deploys a FRESH vault contract and becomes its
- *   owner — the same guarded-wallet 0.6.0 wasm the demo vaults run.
+ *   owner — the same guarded-wallet 0.6.1 wasm the demo vaults run.
  * - Four signatures, each simulated first (nothing is signed or
  *   submitted until its simulation passes):
  *     1. uploadContractWasm — the wasm bytes are fetched from this site
@@ -90,10 +90,10 @@ const EXPLORER_CONTRACT = "https://stellar.expert/explorer/testnet/contract/";
 const WASM_URL = "guarded_wallet.wasm";
 // SHA-256 of the tracked wasm build (website/guarded_wallet.wasm,
 // copied from target/wasm32v1-none/release/guarded_wallet.wasm,
-// guarded-wallet 0.6.0). The fetched bytes must match before any
+// guarded-wallet 0.6.1). The fetched bytes must match before any
 // transaction is built — a mismatched download fails closed here.
 const WASM_SHA256 =
-  "2ea923f5ed8024b9b0fdbb7438e7e918b45be6289e8e447d4a4e4cc18cfc277e";
+  "0ae4ccadafd899456f81e9f327fd22a4db08ac2ba177761dadc97a578e0a2d18";
 const MIN_XLM = 1; // deploy + setup needs well under 1 XLM in fees; the
 // floor leaves a comfortable margin and keeps an unfunded account from
 // starting a flow that would fail halfway through.
@@ -360,7 +360,7 @@ function vaultObject(v, id, label) {
     balanceKeyB64: v.balanceKeyB64 || sacBalanceKeyB64(v.address),
     contractScValB64: v.contractScValB64 || contractScValB64(v.address),
     needsSetup: false,
-    version: "guarded-wallet 0.6.0",
+    version: "guarded-wallet 0.6.1",
     guardNote: "Guard: Reflector ≤ 3,600 s · RedStone ≤ 43,200 s · deviation ≤ 200 bps · band $0.95–$1.05",
     spentLabel: "0.00 / 20 USDC",
     spentPct: 0,

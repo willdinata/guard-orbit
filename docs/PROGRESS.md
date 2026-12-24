@@ -1236,3 +1236,66 @@ merchant 21/21, dashboard 33/33, agent-connector 23/23) + the 21
 try-guard checks. Website serves 200s with the card present (2 hits
 for "Try the guard" in served index.html). Bundle rebuilt (790,665
 bytes, 0 esm.sh). DoraHacks submission NOT touched — still on hold.
+
+## Opus fix #1 — checked deviation — 25 Dec 2026 ~01:39–01:46 WIB
+
+**Decision (Will, 25 Dec 2026 01:39 WIB):** fix Opus contract-review
+finding #1 and deploy a new proof vault (not document-only).
+
+**The fix (`guarded-wallet 0.6.1 checked-deviation`):** the deviation
+check in `check_price_guard` now uses checked arithmetic — `diff *
+10_000`, `(a8 + b8) / 2`, and `max_deviation_bps * mean` are all
+`checked_*`, and any overflow blocks the payment with
+`PriceGuardBlocked` (fail-closed) instead of panicking the contract.
+`diff` itself cannot overflow (both prices proven positive first).
+Two new unit tests prove the overflow cases block cleanly
+(`guard_absurd_price_deviation_mul_overflow_blocks_cleanly`,
+RedStone at 10^36; `guard_absurd_price_mean_add_overflow_blocks_cleanly`,
+RedStone at i128::MAX) — both FAIL on the old code (trap) and PASS on
+the new code, verified by stashing the fix and re-running. **Tests:
+cargo 50/50** (48 prior + 2 new); **127/127 total** with merchant
+21/21, dashboard 33/33, agent-connector 23/23.
+
+**Vault #10 deployed and proven — 25 Dec 2026 ~01:41–01:46 WIB**
+(`CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF`,
+0.6.1, wasm sha256
+`0ae4ccadafd899456f81e9f327fd22a4db08ac2ba177761dadc97a578e0a2d18`,
+owner guarded-owner, caps 5/20 USDC, guard (3600, 43200, 200) +
+band $0.95–$1.05, merchant allowlisted). Preflight: Reflector
+$0.99969129 age 271s, RedStone $0.99977959 age 35,511s — both fresh.
+Swap first: 51.6253236 XLM → 100 USDC (0.516253 XLM/USDC), tx
+`12211d7d07c3fdc30cf4901df7e4c57197264e031eac1334babe920033cc47d6`,
+ledger 6424284. Then, all Horizon-verified successful: upload
+`a503cc2f803a81292b78fa46e768d941cd55a5379f85c039f566ab90d8ec2164`
+(6424285); create
+`a4a0d573ca242a6c032a280399f11ac5b0150c2648705902d8ad9a0db11fb6d6`
+(6424286); init
+`6c74fffb72d885f07fb1af330e157984b7e535f944a1fe86ebf95b3763198118`
+(6424288); set_guard
+`b40fe3a95a8df147a41874b546908b4a8fe30e651f3c64f097d1669fa87fed11`
+(6424289); add_recipient
+`3315c67e2e1fa01e5f0c852a01c465c2290b37ebc9511943ded3bf120ec73f90`
+(6424290); fund 100 USDC
+`f490615c9155f21f4a256967cd6265dd6e1078e7a394e2bdfd13ee7ea1930416`
+(6424291). Good pay $5
+`569a042b21aba7ccfa86e64ae473f1b9bfae8ed567b37754be53d47d12ec8b26`
+(6424292); guard tightened (deviation → 0)
+`58204f31f6877812c40ceebd192d506171cbd364df62056882038614532c2100`
+(6424293); forced block — pay simulation reverts #12
+`PriceGuardBlocked` + `blocked:price`/`deviation`, no tx, balances
+unchanged (vault 95.00, merchant 47.14 before and after); guard
+restored
+`075ab5f4594f97fc85e9f4597189f03346418940190723e7397f59a24e83a36b`
+(6424294); recovery pay $5
+`dd2ada037c325cbc4250fee0f902b36f63e82382fb05076ff2d9968bd82d3cdc`
+(6424295). Final: vault 90.00 USDC, spent 10.00/20. Proof script:
+`scripts/phase10-opus-fix-proof.py` (mirrors phase9 deploy+fund and
+phase7 good/block/recovery). `version()` verified on-chain:
+`guarded-wallet 0.6.1 checked-deviation`. Good pay, recovery pay and
+version re-verified independently via Horizon + testnet-invoke.
+
+**Website:** new vaults created from the page now deploy the 0.6.1
+wasm (SHA-256 checked before building; `website/guarded_wallet.wasm`
++ `WASM_SHA256` updated, bundle `create-vault.bundle.js?v=9`).
+Vaults #2/#7/#8/#9 are immutable and stay on 0.6.0 — only new vaults
+get the fix.

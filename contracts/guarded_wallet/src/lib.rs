@@ -441,10 +441,35 @@ fn check_price_guard(env: &Env) -> Result<(), Error> {
         return Err(Error::PriceGuardBlocked);
     }
 
-    // Deviation against the mean price, in integer math.
+    // Deviation against the mean price, in integer math. Every
+    // multiplication here is checked: on an absurd oracle price the
+    // products can overflow i128, and an overflow must block the
+    // payment (fail-closed) instead of panicking the contract
+    // (Opus review #1, Dec 2026). `diff` itself cannot overflow:
+    // both prices were just proven positive, so |a8 - b8| <= max(a8, b8).
     let diff = if a8 >= b8 { a8 - b8 } else { b8 - a8 };
-    let mean = (a8 + b8) / 2;
-    if diff * 10_000 > guard.max_deviation_bps as i128 * mean {
+    let mean = match a8.checked_add(b8) {
+        Some(sum) => sum / 2,
+        None => {
+            emit_blocked_price(env, "deviation");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+    let scaled_diff = match diff.checked_mul(10_000) {
+        Some(v) => v,
+        None => {
+            emit_blocked_price(env, "deviation");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+    let allowed = match (guard.max_deviation_bps as i128).checked_mul(mean) {
+        Some(v) => v,
+        None => {
+            emit_blocked_price(env, "deviation");
+            return Err(Error::PriceGuardBlocked);
+        }
+    };
+    if scaled_diff > allowed {
         emit_blocked_price(env, "deviation");
         return Err(Error::PriceGuardBlocked);
     }
@@ -1129,7 +1154,7 @@ impl GuardedWallet {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "guarded-wallet 0.6.0 phase-4-agent-keys")
+        String::from_str(&env, "guarded-wallet 0.6.1 checked-deviation")
     }
 }
 

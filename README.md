@@ -100,7 +100,7 @@ anyone can replay it.
 | Working product (30) | Run the one-command demo below, or open the dashboard | Real testnet pays + blocks, tx hashes in the table below |
 | Innovation (25) | The fail-closed price guard — no price, no payment | Exponent S38 story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
 | Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
-| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 125/125 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
+| Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 127/127 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
 ## Why it matters
 
@@ -154,7 +154,7 @@ python3 dashboard/serve.py            # http://127.0.0.1:8123/index.html
 # on each feed. A block here is the guard working, not a broken demo.
 /tmp/stellar-venv/bin/python scripts/guard-health.py
 
-# Tests — 125/125 total (cargo 48/48, merchant 21/21, dashboard 33/33, agent-connector 23/23)
+# Tests — 127/127 total (cargo 50/50, merchant 21/21, dashboard 33/33, agent-connector 23/23)
 cargo test
 python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python -m unittest scripts.test_dashboard -v
@@ -313,6 +313,18 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   See [`docs/AGENT_KEYS.md`](docs/AGENT_KEYS.md) and
   [`docs/PROGRESS.md`](docs/PROGRESS.md).
   **Tests: 125/125** (cargo 48/48, merchant 21/21, dashboard 33/33,
+  agent-connector 23/23).
+- **Opus fix #1 (25 Dec): done.** The deviation check now uses checked
+  arithmetic (`checked_mul` / `checked_add`) so an absurd oracle price
+  blocks the payment fail-closed instead of panicking the contract
+  (`guarded-wallet 0.6.1`). Two new unit tests prove the overflow cases
+  block with `PriceGuardBlocked` (both fail on the old code, pass on the
+  new). **Vault #10 is deployed and proven on testnet 25 Dec 2026**
+  (`CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF`, caps
+  per-tx 5 / daily 20 USDC, guard + band): good pay $5, forced #12 block
+  (deviation tightened to 0), recovery pay $5. The website now deploys
+  the 0.6.1 wasm for new vaults (SHA-256 checked before building).
+  **Tests: 127/127** (cargo 50/50, merchant 21/21, dashboard 33/33,
   agent-connector 23/23).
 - **Next:** smart-account identity layer (see below) and DoraHacks
   submission (draft: [`docs/SUBMISSION_DRAFT.md`](docs/SUBMISSION_DRAFT.md)).

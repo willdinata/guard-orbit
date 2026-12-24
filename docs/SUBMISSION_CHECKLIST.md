@@ -20,7 +20,7 @@
 
 - [ ] **Demo video phone clips** — Shot 1 of `docs/DEMO_SCRIPT.md`: screen-record on your phone (demo login → empty state → create vault → deposit 20 USDC → $1 pay) and send the clips. Minju records the terminal replay + merchant parts and assembles with ffmpeg. YouTube link must be published from your own account.
 - [ ] **Confidentiality scope** (open since 21 Dec) — video visibility (public vs unlisted) and whether the demo account stays on the site. Repo + site are already public; only the video is still controllable.
-- [ ] **Opus contract-review fix #1** (checked_mul, lib.rs line 447) — fix it + deploy a new proof vault, or document only and ship as-is. A source fix only lands in a newly deployed vault, which needs fresh proofs before submit.
+- [x] **Opus contract-review fix #1** (checked_mul, lib.rs line 447) — DONE 25 Dec 2026. Fix applied + 2 new unit tests (both fail on old code, pass on new) + Vault #10 deployed and proven (`CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF`, good pay $5 tx `569a042b…` ledger 6424292, forced #12 block, recovery pay $5 tx `dd2ada03…` ledger 6424295). Website now deploys the 0.6.1 wasm for new vaults. Tests 127/127 (cargo 50/50).
 - [ ] **Website-review Low findings #2/#3/#4** — legacy vault fallback lines, gate warning line, allowlist pre-check before signing. Fix or leave.
 - [ ] **Final draft review** — Will's word (21 Dec): discuss the final draft before submission, many changes expected. Read `docs/SUBMISSION_DRAFT.md` and say what to change.
 - [ ] **Submit step (27 Dec)** — Create Build on DoraHacks → organizer questions (Telegram group Yes, @pewpewcoin, Terms tick) → Submit for Review. Say "go" and Minju runs it, then reports the Build URL + status.

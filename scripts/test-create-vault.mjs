@@ -123,7 +123,7 @@ const source = readFileSync(join(ROOT, "website", "create-vault.js"), "utf8");
 const wasm = readFileSync(join(ROOT, "website", "guarded_wallet.wasm"));
 const wasmHash = createHash("sha256").update(wasm).digest("hex");
 const embedded = /WASM_SHA256 =\s*"([0-9a-f]{64})"/.exec(source);
-check("tracked wasm is the current 0.6.0 build (~27 KB)", wasm.length > 20000 && wasm.length < 40000, wasm.length + " bytes");
+check("tracked wasm is the current 0.6.1 build (~27 KB)", wasm.length > 20000 && wasm.length < 40000, wasm.length + " bytes");
 check("embedded WASM_SHA256 matches the tracked wasm", !!embedded && embedded[1] === wasmHash, embedded ? embedded[1].slice(0, 16) + "…" : "no hash in source");
 check("source never references mainnet", !/MAINNET|Public Global/i.test(source));
 check("source never handles a secret/seed/mnemonic/private key", !/seed_phrase|mnemonic|private[_ ]?key|secret[_ ]?key/i.test(source));

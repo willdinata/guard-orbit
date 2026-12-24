@@ -237,7 +237,9 @@
     var keys = [];
     var user = currentUser();
     if (user) keys.push("guard-orbit-my-vault:" + user);
-    keys.push("guard-orbit-my-vault"); // legacy, pre-per-user vaults
+    // No legacy fallback: the un-keyed key is browser-wide, not
+    // per-account — a new account must never load another account's
+    // vault from it (website fix #2, 25 Dec 2026).
     for (var i = 0; i < keys.length; i++) {
       try {
         var raw = storageGet(keys[i]);
@@ -258,7 +260,7 @@
     var user = currentUser();
     var listKeys = [];
     if (user) listKeys.push("guard-orbit-my-vaults:" + user);
-    listKeys.push("guard-orbit-my-vaults"); // legacy, pre-per-user list
+    // No legacy fallback (see loadStoredMyVault above).
     for (var i = 0; i < listKeys.length; i++) {
       try {
         var raw = storageGet(listKeys[i]);

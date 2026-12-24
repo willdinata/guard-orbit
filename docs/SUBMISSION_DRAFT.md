@@ -258,6 +258,6 @@ Demo video: **not yet recorded.** The Dec 17 recording (`docs/demo/demo-screen-r
 
 1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
 2. Decide the demo video: record the new ~2-minute video from `docs/DEMO_SCRIPT.md` (needs Will's phone clips) or submit without one. If the video goes public, decide its visibility (public vs unlisted) — the confidentiality scope is still open (see below).
-3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — fix + new proof vault, or document only; (b) website-review Low findings #2/#3/#4 — fix or leave.
+3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
 4. Submit on DoraHacks **27 Dec 2026** (Will's plan) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
 5. Confidentiality (open since 21 Dec): the repo and site are already public. Decide before submit: video visibility, and whether the demo account stays on the site.

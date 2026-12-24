@@ -196,6 +196,25 @@ function check(name, ok, extra) {
   const sacOther = Object.assign({}, sacOp, { parameters: sacOp.parameters.slice(0, 3).concat([{ value: "AAAAEgAAAAAAAAAA6HBUhD1k5EarHvNR/jGMvJaN7ejjGh3F3EFsvYdi2cs=" }, sacOp.parameters[4]]) });
   check("SAC transfer to another address renders nothing", sandbox.window.guardedLiveActivityEntries(sacVault, [sacOther]).length === 0);
 
+  // CASE H: legacy un-keyed vault keys are NEVER read (website fix #2,
+  // 25 Dec 2026). A fresh account whose browser holds only the
+  // pre-per-user entries starts empty — the old vault is not theirs.
+  localStorage.removeItem("guard-orbit-my-vault:test3");
+  localStorage.removeItem("guard-orbit-my-vaults:test3");
+  localStorage.setItem("guard-orbit-my-vault", JSON.stringify({
+    address: MY_ADDR, owner: MY_OWNER, createdLedger: 6367138, createdHash: "00",
+    wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "",
+  }));
+  localStorage.setItem("guard-orbit-my-vaults", JSON.stringify([
+    { address: MY_ADDR, owner: MY_OWNER, createdLedger: 6367138, createdHash: "00", wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "" },
+  ]));
+  sessionStorage.setItem("guard-orbit-session", "test9");
+  sandbox.window.guardedApplyAccount();
+  await tick(); await tick();
+  check("legacy keys ignored: fresh account starts empty", sandbox.window.guardedSelectedVaultId === null && el("vault-label").textContent === "No vault yet · USDC", el("vault-label").textContent);
+  localStorage.removeItem("guard-orbit-my-vault");
+  localStorage.removeItem("guard-orbit-my-vaults");
+
   if (failures > 0) { console.log(failures + " check(s) FAILED"); process.exit(1); }
   console.log("all app allowlist checks passed");
 })();

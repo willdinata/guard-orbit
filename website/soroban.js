@@ -1102,6 +1102,12 @@ async function addRecipient(e) {
     setAddStatus("Alamat itu bukan alamat Stellar yang valid (harus diawali G… atau C…).", "error");
     return;
   }
+  // Already on this vault's allowlist (as rendered live above): adding
+  // again would sign and pay gas for a no-op that reports success.
+  if (lastAllowlist !== null && lastAllowlist.indexOf(address) !== -1) {
+    setAddStatus("Alamat itu sudah ada di allowlist vault ini — tidak ada yang ditambahkan.", "error");
+    return;
+  }
   btn.disabled = true;
   setAddStatus("");
   try {
@@ -1186,6 +1192,12 @@ async function removeRecipient(recipient) {
     setAddStatus("That recipient address is not a valid Stellar address.", "error");
     return;
   }
+  // Not on this vault's allowlist (as rendered live above): removing
+  // would sign and pay gas for a no-op that reports success.
+  if (lastAllowlist !== null && lastAllowlist.indexOf(recipient) === -1) {
+    setAddStatus("Alamat itu tidak ada di allowlist vault ini — tidak ada yang dihapus.", "error");
+    return;
+  }
   var note = "";
   try {
     note = localStorage.getItem("guard-orbit-recipient-note:" + v.address + ":" + recipient) || "";
@@ -1242,8 +1254,16 @@ window.guardedRemoveRecipient = removeRecipient;
 // rendered (null = not rendered yet). The listener below only acts on
 // a CHANGE, so a re-render never overwrites the Pay status line.
 let lastAllowlistEmpty = null;
+// The recipient addresses from the last rendered allowlist (null =
+// never rendered yet). addRecipient/removeRecipient check this BEFORE
+// building any transaction, so an already-listed add or a not-listed
+// remove never reaches Freighter or pays gas for a no-op (website
+// fix #4, 25 Dec 2026). A null list means "unknown" — the old path
+// runs (the contract itself reports success for the no-op).
+let lastAllowlist = null;
 function onAllowlistChange(ev) {
   const recipients = (ev.detail && ev.detail.recipients) || [];
+  lastAllowlist = recipients.slice();
   const empty = recipients.length === 0;
   if (lastAllowlistEmpty === empty) return;
   lastAllowlistEmpty = empty;
@@ -1274,6 +1294,7 @@ function resetPayState() {
   }
   connectedAsOwner = false;
   lastAllowlistEmpty = null;
+  lastAllowlist = null;
   setOwnerNote();
   setResult("");
   setStatus(selectedVault() ? "Connect Freighter to try a live testnet pay." : "No vault yet — create your first vault below (Create your own vault).");

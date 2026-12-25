@@ -314,7 +314,7 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   [`docs/PROGRESS.md`](docs/PROGRESS.md).
   **Tests: 125/125** (cargo 48/48, merchant 21/21, dashboard 33/33,
   agent-connector 23/23).
-- **Opus fix #1 (25 Dec): done.** The deviation check now uses checked
+- **Checked-deviation fix #1 (25 Dec): done.** The deviation check now uses checked
   arithmetic (`checked_mul` / `checked_add`) so an absurd oracle price
   blocks the payment fail-closed instead of panicking the contract
   (`guarded-wallet 0.6.1`). Two new unit tests prove the overflow cases

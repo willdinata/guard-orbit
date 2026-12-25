@@ -144,7 +144,7 @@ works in any browser.
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` (1 USDC/tx, 5 USDC/day, 7-day expiry); good agent pay, forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
-| Vault #10 (Opus fix #1 proof), `guarded-wallet 0.6.1` | `CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF` — deployed 25 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; good pay $5, forced #12 block (deviation tightened to 0), recovery pay $5, all proven (see below) |
+| Vault #10 (checked-deviation fix proof), `guarded-wallet 0.6.1` | `CDIXV7DX57QOLS2CCILMDPMJRGJSXK3SKTP3ITS6DNTJ5WYFSZVNPZQF` — deployed 25 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; good pay $5, forced #12 block (deviation tightened to 0), recovery pay $5, all proven (see below) |
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Vault #6 | `CBY6GPCPGJBHETOY3FH66CBJS7ALYJQY4H5HUWRPFUNKSK7J4VS6DJII` — SUPERSEDED, old single-bound guard, do not use as demo vault |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
@@ -277,6 +277,6 @@ Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIu
 
 1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
 2. Demo video — DONE 26 Dec 2026: recorded and uploaded as Unlisted, https://youtu.be/OlONvrFIufo (post text: `docs/YOUTUBE_POST.md`).
-3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
+3. Decide the open product questions: (a) Independent code-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
 4. Submit on DoraHacks **26 Dec 2026** (Will's plan, moved up from 27 Dec) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
 5. Confidentiality (open since 21 Dec): the repo and site are already public. Video visibility DECIDED 26 Dec 2026 — Unlisted. Remaining: whether the demo account stays on the site.

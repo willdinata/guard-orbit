@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 10 testnet proof — Opus review fix #1 (Stellar TESTNET).
+"""Phase 10 testnet proof — independent review fix #1 (Stellar TESTNET).
 
 Deploys a NEW vault (Vault #10) from the fixed contract
 (guarded-wallet 0.6.1 checked-deviation: the deviation check in lib.rs

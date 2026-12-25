@@ -1237,9 +1237,9 @@ try-guard checks. Website serves 200s with the card present (2 hits
 for "Try the guard" in served index.html). Bundle rebuilt (790,665
 bytes, 0 esm.sh). DoraHacks submission NOT touched — still on hold.
 
-## Opus fix #1 — checked deviation — 25 Dec 2026 ~01:39–01:46 WIB
+## Checked-deviation fix #1 — 25 Dec 2026 ~01:39–01:46 WIB
 
-**Decision (Will, 25 Dec 2026 01:39 WIB):** fix Opus contract-review
+**Decision (Will, 25 Dec 2026 01:39 WIB):** fix the independent code-review
 finding #1 and deploy a new proof vault (not document-only).
 
 **The fix (`guarded-wallet 0.6.1 checked-deviation`):** the deviation
@@ -1289,7 +1289,7 @@ restored
 (6424294); recovery pay $5
 `dd2ada037c325cbc4250fee0f902b36f63e82382fb05076ff2d9968bd82d3cdc`
 (6424295). Final: vault 90.00 USDC, spent 10.00/20. Proof script:
-`scripts/phase10-opus-fix-proof.py` (mirrors phase9 deploy+fund and
+`scripts/phase10-checked-deviation-proof.py` (mirrors phase9 deploy+fund and
 phase7 good/block/recovery). `version()` verified on-chain:
 `guarded-wallet 0.6.1 checked-deviation`. Good pay, recovery pay and
 version re-verified independently via Horizon + testnet-invoke.

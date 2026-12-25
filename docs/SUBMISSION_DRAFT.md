@@ -75,7 +75,7 @@ pay 0.01 USDC vault → merchant, tx
 ledger 6355064. The website
 (https://guardorbit.vercel.app) also has a real Pay
 flow — Varial Wallet, testnet, owner only (the contract requires the owner's
-signature). Proven end-to-end by me on 21 Dec 2026: I set up
+signature). Proven end-to-end on 21 Dec 2026: the developer set up
 Vault #2 in Varial Wallet (init, set_guard, add_recipient, ledgers
 6362875/6362877/6362879) and paid 0.01 USDC to the merchant from the
 website, tx `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`,
@@ -95,12 +95,12 @@ shows the selected vault's real allowlist, read live with
 `get_allowlist`, and Pay pays the recipient chosen in its "Pay to"
 picker. The vault is remembered in the browser as
 “My vault” and joins the vault picker; funding it with testnet USDC
-is manual (friendbot + Circle faucet checklist on the page). Proven live on 21 Dec 2026 by me, from my phone: I created a
+is manual (friendbot + Circle faucet checklist on the page). Proven live on 21 Dec 2026 from a phone: the developer created a
 second vault from the page (`CDBUR463CDMK36JM3G5SQZZSL7AWLI4ZT4LUIIQK4KI26OOS4WXII6VX`,
-created 21:03 WIB, owner my new Varial Wallet address) — upload, create, init,
+created 21:03 WIB, owner a new Varial Wallet address) — upload, create, init,
 set_guard, each simulated first — then funded it with the on-page Deposit
 button (20 USDC SAC transfer, tx `85122a96…`, 21:41:02 WIB) and paid five
-times to my own wallet as merchant ($1, $3, $5, $5, $5; txs `c0267e2a…`,
+times to the developer's own wallet as merchant ($1, $3, $5, $5, $5; txs `c0267e2a…`,
 `e41c6540…`, `01fa631b…`, `b3e02ef4…`, `61760474…`, 21:41–21:42 WIB). The
 vault ended at 1.00 USDC, spent 19.00/20 for the day. A first vault
 (`CB36…53V4`, created 20:22 WIB) proved the same flow earlier that day.
@@ -128,7 +128,7 @@ works in any browser.
 
 | Item | Value |
 |---|---|
-| Vault #2 (my vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by me on 21 Dec 2026** (my Varial Wallet signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
+| Vault #2 (the developer's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by the developer on 21 Dec 2026** (Varial Wallet signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` (1 USDC/tx, 5 USDC/day, 7-day expiry); good agent pay, forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
@@ -138,22 +138,22 @@ works in any browser.
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
 | Owner (Vault #8, same guarded-owner) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
-| Owner (Vault #2, my Varial Wallet) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
+| Owner (Vault #2, the developer's Varial Wallet) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
 | Vault #7 init | `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509 |
 | Vault #2 created | `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578 |
 | Vault #2 fund 100 USDC | `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 |
-| Vault #2 init (by me, Varial Wallet) | `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875 |
-| Vault #2 set_guard (by me, Varial Wallet) | `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877 |
-| Vault #2 add_recipient (by me, Varial Wallet) | `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
-| First pay, 0.01 USDC (Vault #2, my website pay, Varial Wallet) | `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
-| First $5 pay (Vault #2, my website pay, Varial Wallet, $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
-| Pay $3 (Vault #2, my website pay, Varial Wallet, $3 amount button) | `fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114 |
-| Pay $1 (Vault #2, my website pay, Varial Wallet, $1 amount button) | `812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209 |
-| Pay $5 (Vault #2, my website pay, Varial Wallet, cap test 1 of 3) | `ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384 |
-| Pay $5 (Vault #2, my website pay, Varial Wallet, cap test 2 of 3) | `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388 |
+| Vault #2 init (by the developer, Varial Wallet) | `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875 |
+| Vault #2 set_guard (by the developer, Varial Wallet) | `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877 |
+| Vault #2 add_recipient (by the developer, Varial Wallet) | `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
+| First pay, 0.01 USDC (Vault #2, website pay by the developer, Varial Wallet) | `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
+| First $5 pay (Vault #2, website pay by the developer, Varial Wallet, $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
+| Pay $3 (Vault #2, website pay by the developer, Varial Wallet, $3 amount button) | `fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114 |
+| Pay $1 (Vault #2, website pay by the developer, Varial Wallet, $1 amount button) | `812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209 |
+| Pay $5 (Vault #2, website pay by the developer, Varial Wallet, cap test 1 of 3) | `ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384 |
+| Pay $5 (Vault #2, website pay by the developer, Varial Wallet, cap test 2 of 3) | `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388 |
 | **Blocked $5 (Vault #2, daily cap — no tx, simulation only)** | `Error(Contract, #7)` `OverDailyCap` — 19.01 + 5 = 24.01 > 20 USDC; no Varial Wallet popup, nothing signed or submitted |
 | Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
 | Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |

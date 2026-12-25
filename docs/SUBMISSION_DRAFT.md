@@ -1,8 +1,8 @@
-## Project title
+## Project Title
 
-**Guard Orbit — a fail-closed agent wallet for Stellar**
+**Guard Orbit — a Fail-closed Agent Wallet for Stellar**
 
-## One-line pitch
+## One-line Pitch
 
 An agent wallet that pays only when the price check passes — and refuses to
 pay when the price is missing, stale, or disputed.
@@ -124,7 +124,7 @@ works in any browser.
 
 **GitHub URL: https://github.com/willdinata/guard-orbit** (public, branch master).
 
-## Contract IDs and transaction hashes (Stellar testnet)
+## Contract IDs and Transaction Hashes (Stellar Testnet)
 
 | Item | Value |
 |---|---|
@@ -202,7 +202,7 @@ proof is the simulation error `HostError: Error(Contract, #12)`
 (`PriceGuardBlocked`) plus the diagnostic `blocked:price` event. Full
 receipts: `docs/PROGRESS.md`.
 
-## How to run (for judges)
+## How to Run (for Judges)
 
 **Fastest path — the live website (no install):** https://guardorbit.vercel.app
 
@@ -211,7 +211,7 @@ receipts: `docs/PROGRESS.md`.
 3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Varial Wallet; a blocked pay fails in simulation with a plain-words error and nothing is signed.
 4. "Try the guard" on the same page runs real simulations with no wallet: Vault #9 Pay $1 would pass, Pay $25 is blocked `Error(Contract, #6)`, Vault #2 Pay $1 is blocked `Error(Contract, #7)` (daily cap).
 
-### If a pay is blocked with `Error #12` while you test
+### If a Pay Is Blocked with `Error #12` While You Test
 
 That is the guard working, not a broken demo. A pay is refused
 (`PriceGuardBlocked` — no transaction, nothing signed, no USDC moves)
@@ -249,9 +249,9 @@ python3 scripts/merchant-buy.py       # POST /buy + Horizon verification
 Full instructions: `docs/RUN.md`. Demo script: `docs/DEMO_SCRIPT.md`.
 Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIufo (Unlisted; the Dec 17 recording, `docs/demo/demo-screen-recording.mp4`, 103 s, is stale and superseded). The video shows the current product on the live website. Post text: `docs/YOUTUBE_POST.md`.
 
-## Submission requirements checklist
+## Submission Requirements Checklist
 
-| Requirement | Status | Evidence / note |
+| Requirement | Status | Evidence / Note |
 |---|---|---|
 | Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master. |
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |

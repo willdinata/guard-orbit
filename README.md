@@ -3,13 +3,13 @@
 A Soroban agent wallet for **Stellar Hacks: Full Orbit** (DoraHacks, 14–29 Dec 2026).
 A payment settles **only if the price check also passes — and fails closed when it does not.**
 
-## What it is
+## What It Is
 
 An agent wallet that holds testnet USDC in a Soroban vault and pays a demo
 merchant 0.01 USDC per purchase — but only after two independent on-chain
 checks pass:
 
-## The product — how an agent actually uses it
+## The Product — How an Agent Actually Uses It
 
 The vault is a smart contract, so there is no API key — an agent connects
 by running the MCP server in [`agent_connector/`](agent_connector/),
@@ -93,7 +93,7 @@ Every attempt — allowed, over-cap, wrong recipient, stale price — is recorde
 in an append-only audit log (`data/audit.json`) with its transaction hash, so
 anyone can replay it.
 
-## How to judge this in 2 minutes
+## How to Judge This in 2 Minutes
 
 | Criterion (points) | What to look at | Proof |
 |---|---|---|
@@ -102,7 +102,7 @@ anyone can replay it.
 | Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
 | Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 127/127 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
-## Why it matters
+## Why It Matters
 
 This guard targets a real failure mode. When a price entry is missing, a
 vault can **skip** its checks and settle at a cached price — the check
@@ -117,7 +117,7 @@ Generic policy wallets already exist for this hackathon. They enforce budgets
 and allowlists, but they do not do a fail-closed on-chain oracle check. That
 check is this project's contribution.
 
-## One-command demo
+## One-Command Demo
 
 ```sh
 export PATH="$HOME/.cargo/bin:$PATH"   # cargo, rustc, stellar live here
@@ -161,7 +161,7 @@ python3 -m unittest discover -s merchant -v
 /tmp/stellar-venv/bin/python -m unittest discover -s agent_connector -v
 ```
 
-## If the guard blocks
+## If the Guard Blocks
 
 A block means the vault refused to pay on a missing, stale, or disputed
 price — fail-closed, by design. Do not work around it silently.
@@ -183,7 +183,7 @@ price — fail-closed, by design. Do not work around it silently.
    a wider window accepts older prices, so a dead feed is caught later.
    Never loosen it silently.
 
-## Screenshots & video
+## Screenshots & Video
 
 Real captures of the live testnet dashboard and merchant (17 Dec 2026,
 20:21–20:26 UTC), zero USDC spent to make them — no demo replay, no buy.
@@ -214,7 +214,7 @@ server). Both pages are self-contained, so the rendering is identical —
 only the address bar shows a file path instead of the localhost URL.
 Full detail in the manifest.
 
-## Live on testnet (all verified on Horizon)
+## Live on Testnet (All Verified on Horizon)
 
 | Item | Address / hash |
 |---|---|
@@ -329,7 +329,7 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 - **Next:** smart-account identity layer (see below) and DoraHacks
   submission (draft: [`docs/SUBMISSION_DRAFT.md`](docs/SUBMISSION_DRAFT.md)).
 
-## What is real, what is not
+## What Is Real, What Is Not
 
 **Real:** every settled payment is a real vault `pay` transaction on Stellar
 testnet, signed by the vault owner, with the on-chain price guard, allowlist

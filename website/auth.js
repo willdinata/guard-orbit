@@ -26,12 +26,12 @@
  *   unavailable the gate fails closed with a plain error.
  * - The gate only hides the page (CSS class on .phone); it does not
  *   protect any on-chain state — vaults are still guarded by their own
- *   caps, price guard and Freighter signatures.
+ *   caps, price guard and Varial Wallet signatures.
  * - Every login, register and logout reloads the page — registered
  *   accounts exactly like the demo account. A reload is the only clean
  *   reset: without it, the previous account's in-memory vault
  *   (app.js keeps every account's vault under the same "myvault" id)
- *   and its Freighter connection survive into the next account's
+ *   and its Varial Wallet connection survive into the next account's
  *   session, and the new account sees the old account's vault (found
  *   by Minju's own review, Dec 2026). After the reload the page-load
  *   path re-applies the per-account vault (window.guardedApplyAccount,
@@ -237,7 +237,7 @@
     // (Will, 21 Dec 2026 22:41 WIB) — registered accounts log out
     // untouched and keep their vaults. Every logout reloads the page,
     // not just the demo one: without the reload the logged-out
-    // account's in-memory vault and Freighter connection survive, and
+    // account's in-memory vault and Varial Wallet connection survive, and
     // the next login in the same tab would show the old account's
     // vault (same-tab switch bug, Minju's review Dec 2026).
     if (user === DEMO_USER) clearDemoAccountData();

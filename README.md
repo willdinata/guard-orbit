@@ -26,11 +26,11 @@ Live proof (21 Dec 2026, via MCP tools only): pay 0.01 USDC vault →
 merchant, tx `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
 ledger 6355064, verified on Horizon.
 
-The website also has a real Pay flow (Freighter, testnet, **owner only**):
-the contract requires the owner's signature, so a visitor's Freighter
+The website also has a real Pay flow (Varial Wallet, testnet, **owner only**):
+the contract requires the owner's signature, so a visitor's Varial Wallet
 address cannot pay from the selected vault — the page says so plainly. The owner
-connects Freighter, the page builds a real Soroban `pay`, simulates it,
-asks Freighter to sign, and submits it. The Freighter handshake itself
+connects Varial Wallet, the page builds a real Soroban `pay`, simulates it,
+asks Varial Wallet to sign, and submits it. The Varial Wallet handshake itself
 was not testable in this VM (no extension exists there); the
 transaction-construction + simulation path was proven in Node.
 
@@ -39,12 +39,12 @@ transaction-construction + simulation path was proven in Node.
 A simple wallet-style page lives in [`website/`](website/) — one centered
 wallet card with the live vault balance, limits, allowlist, activity,
 and the price guard. It has a **vault selector: Vault #2 (Will's own
-Freighter vault, default), Vault #7 (demo vault), Vault #8 (price-band
+Varial Wallet vault, default), Vault #7 (demo vault), Vault #8 (price-band
 demo vault, 0.5.0) and Vault #9 (agent-keys demo vault, 0.6.0)**. Plain HTML/CSS/JS,
 no backend; the signing code is bundled locally (`soroban.bundle.js`,
 built from `soroban.js` with esbuild — no CDN at runtime). Vault #9's
 card shows its agent key read-only (address, caps, expiry, revoked or
-not); the website's Pay stays owner-only via Freighter — Freighter
+not); the website's Pay stays owner-only via Varial Wallet — Varial Wallet
 holds the owner key, not the agent key — so there is no agent-pay
 button on the page.
 
@@ -218,7 +218,7 @@ Full detail in the manifest.
 
 | Item | Address / hash |
 |---|---|
-| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
+| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Varial Wallet signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` granted 1 USDC/tx, 5 USDC/day, 7-day expiry; good agent pay (signed by the agent key), forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
 | Demo agent (Vault #9 session key) | `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` — testnet XLM for fees only (Friendbot), never holds USDC; secret only in `~/.config/stellar/identity/agent-demo.toml`, never in the repo |
@@ -226,7 +226,7 @@ Full detail in the manifest.
 | Vault #5 (history), `guarded-wallet 0.3.0` | `CDZU4ZWT73AOFLCCBAFOQEIJKHUQWLQ6L5XM6FBISNY5XGCBTQVCNIPO` |
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
-| Owner (Vault #2, Will's Freighter) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
+| Owner (Vault #2, Will's Varial Wallet) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
@@ -309,7 +309,7 @@ Full receipts: [`docs/PROGRESS.md`](docs/PROGRESS.md).
   post-revoke #13 block, owner pay $1 (owner path untouched), re-grant,
   and a $1 agent pay through the MCP server in agent mode
   (`AGENT_IDENTITY=agent-demo`). The website lists Vault #9 with the
-  agent key shown read-only; its Pay stays owner-only via Freighter.
+  agent key shown read-only; its Pay stays owner-only via Varial Wallet.
   See [`docs/AGENT_KEYS.md`](docs/AGENT_KEYS.md) and
   [`docs/PROGRESS.md`](docs/PROGRESS.md).
   **Tests: 125/125** (cargo 48/48, merchant 21/21, dashboard 33/33,

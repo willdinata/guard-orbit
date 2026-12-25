@@ -87,15 +87,15 @@ pay 0.01 USDC vault → merchant, tx
 `afdbb92cf2997f388e87ef74dd8e73c523d8fe7a2548f6bb85a4f747c1d2d54c`,
 ledger 6355064. The website
 (https://guardorbit.vercel.app) also has a real Pay
-flow — Freighter, testnet, owner only (the contract requires the owner's
+flow — Varial Wallet, testnet, owner only (the contract requires the owner's
 signature). Proven end-to-end by Will himself on 21 Dec 2026: he set up
-Vault #2 in Freighter (init, set_guard, add_recipient, ledgers
+Vault #2 in Varial Wallet (init, set_guard, add_recipient, ledgers
 6362875/6362877/6362879) and paid 0.01 USDC to the merchant from the
 website, tx `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`,
 ledger 6362892. Full detail: `docs/AGENT_CONNECTOR.md`.
 
 **Create your own vault (added 21 Dec 2026, merged to live the same day):** any visitor can deploy
-their own vault from the website — connect Freighter on testnet, the
+their own vault from the website — connect Varial Wallet on testnet, the
 page checks their testnet XLM live (friendbot link prefilled under
 ~1 XLM), then 4 signatures, each simulated first: upload the tracked
 0.6.1 wasm (SHA-256 checked before building), create the contract
@@ -110,7 +110,7 @@ picker. The vault is remembered in the browser as
 “My vault” and joins the vault picker; funding it with testnet USDC
 is manual (friendbot + Circle faucet checklist on the page). Proven live on 21 Dec 2026 by Will himself, from his phone: he created a
 second vault from the page (`CDBUR463CDMK36JM3G5SQZZSL7AWLI4ZT4LUIIQK4KI26OOS4WXII6VX`,
-created 21:03 WIB, owner his new Freighter address) — upload, create, init,
+created 21:03 WIB, owner his new Varial Wallet address) — upload, create, init,
 set_guard, each simulated first — then funded it with the on-page Deposit
 button (20 USDC SAC transfer, tx `85122a96…`, 21:41:02 WIB) and paid five
 times to his own wallet as merchant ($1, $3, $5, $5, $5; txs `c0267e2a…`,
@@ -140,7 +140,7 @@ works in any browser.
 
 | Item | Value |
 |---|---|
-| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Freighter signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
+| Vault #2 (Will's vault), `guarded-wallet 0.4.0` | `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z` — deployed 21 Dec 2026, funded 100 USDC, **initialized by Will himself on 21 Dec 2026** (his Varial Wallet signatures, via “Set up this vault” on the website): init `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875; set_guard `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877; add_recipient `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879. First owner-signed website pay (0.01 USDC, vault → merchant): `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
 | Vault #7 (demo), `guarded-wallet 0.4.0` | `CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP` |
 | Vault #8 (price-band demo), `guarded-wallet 0.5.0` | `CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + absolute band $0.95–$1.05; good pay, forced out-of-band block, recovery pay all proven (see below) |
 | Vault #9 (agent-keys demo), `guarded-wallet 0.6.0` | `CDGU6FRRCWBASPUKLOHJZAB4COFJWIPOQTYCAT7QZYHFQSLAKVMJHT3K` — deployed 21 Dec 2026, funded 100 USDC, guard (3600, 43200, 200) + band $0.95–$1.05; demo agent `GDEK7EG6PW5HJM2CKOE7TDP4B25274CFIUW44HEKF5KQ3BI3ZX6JYZXH` (1 USDC/tx, 5 USDC/day, 7-day expiry); good agent pay, forced #15 block, revoke, post-revoke #13 block, owner pay, re-grant, MCP agent pay all proven (see below) |
@@ -150,23 +150,23 @@ works in any browser.
 | Testnet USDC | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Owner (Vault #7) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
 | Owner (Vault #8, same guarded-owner) | `GAFTPVWPFLWUAL756QKERBHZ57MS2BK3GJH34ZYGPOWIF4CZLXUA4SJ3` |
-| Owner (Vault #2, Will's Freighter) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
+| Owner (Vault #2, Will's Varial Wallet) | `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ` |
 | Merchant | `GDUHAVEEHVSOIRVLD3ZVD7RRRS6JNDPN5DRRUHOF3RAWZPMHMLM4WNKX` |
 | Reflector External feed (SEP-40) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` |
 | RedStone multi-feed adapter | `CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3` |
 | Vault #7 init | `005f4fd6002dcdbd8d86a3a46548910ee06284f07ff93c0f315623c2e94c62f2`, ledger 6353509 |
 | Vault #2 created | `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`, ledger 6362578 |
 | Vault #2 fund 100 USDC | `77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c`, ledger 6362583 |
-| Vault #2 init (by Will, Freighter) | `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875 |
-| Vault #2 set_guard (by Will, Freighter) | `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877 |
-| Vault #2 add_recipient (by Will, Freighter) | `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
-| First pay, 0.01 USDC (Vault #2, Will via website Freighter) | `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
-| First $5 pay (Vault #2, Will via website Freighter, $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
-| Pay $3 (Vault #2, Will via website Freighter, $3 amount button) | `fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114 |
-| Pay $1 (Vault #2, Will via website Freighter, $1 amount button) | `812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209 |
-| Pay $5 (Vault #2, Will via website Freighter, cap test 1 of 3) | `ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384 |
-| Pay $5 (Vault #2, Will via website Freighter, cap test 2 of 3) | `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388 |
-| **Blocked $5 (Vault #2, daily cap — no tx, simulation only)** | `Error(Contract, #7)` `OverDailyCap` — 19.01 + 5 = 24.01 > 20 USDC; no Freighter popup, nothing signed or submitted |
+| Vault #2 init (by Will, Varial Wallet) | `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`, ledger 6362875 |
+| Vault #2 set_guard (by Will, Varial Wallet) | `12b9a1f76be4ce0621a77dcb7ad6d0d9570bfee7da0bce269664981c4538066a`, ledger 6362877 |
+| Vault #2 add_recipient (by Will, Varial Wallet) | `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`, ledger 6362879 |
+| First pay, 0.01 USDC (Vault #2, Will via the website (Varial Wallet)) | `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`, ledger 6362892 |
+| First $5 pay (Vault #2, Will via the website (Varial Wallet), $5 amount button) | `486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f`, ledger 6363037 |
+| Pay $3 (Vault #2, Will via the website (Varial Wallet), $3 amount button) | `fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96`, ledger 6363114 |
+| Pay $1 (Vault #2, Will via the website (Varial Wallet), $1 amount button) | `812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55`, ledger 6363209 |
+| Pay $5 (Vault #2, Will via the website (Varial Wallet), cap test 1 of 3) | `ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b`, ledger 6363384 |
+| Pay $5 (Vault #2, Will via the website (Varial Wallet), cap test 2 of 3) | `5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9`, ledger 6363388 |
+| **Blocked $5 (Vault #2, daily cap — no tx, simulation only)** | `Error(Contract, #7)` `OverDailyCap` — 19.01 + 5 = 24.01 > 20 USDC; no Varial Wallet popup, nothing signed or submitted |
 | Vault #7 fund 100 USDC | `117a33696dce21b6e9f5d5f018a659c2a027c0699fc18c380e0458e6bf1e3a52`, ledger 6353512 |
 | Good pay, 5.00 USDC (Vault #7) | `97a5b45430e7abbbc488c415280850eb0b53989780b230ecc38dbb93e13ee45b`, ledger 6353513 |
 | Recovery pay, 5.00 USDC (Vault #7) | `b91097b3755421203eefd0f0527343c5c9e8093f0b8270f9f9b00b5721415e72`, ledger 6353516 |
@@ -219,8 +219,8 @@ receipts: `docs/PROGRESS.md`.
 **Fastest path — the live website (no install):** https://guardorbit.vercel.app
 
 1. Tap **"Log in as demo (test)"** — one tap, no typing. The demo account always starts empty (a fresh account, no vault), exactly like a new user.
-2. Create your own vault from the page: connect Freighter (testnet), get testnet funds from the on-page checklist, then 4 signatures (upload, create, init, set_guard), each simulated first.
-3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Freighter; a blocked pay fails in simulation with a plain-words error and nothing is signed.
+2. Create your own vault from the page: connect Varial Wallet (testnet), get testnet funds from the on-page checklist, then 4 signatures (upload, create, init, set_guard), each simulated first.
+3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Varial Wallet; a blocked pay fails in simulation with a plain-words error and nothing is signed.
 4. "Try the guard" on the same page runs real simulations with no wallet: Vault #9 Pay $1 would pass, Pay $25 is blocked `Error(Contract, #6)`, Vault #2 Pay $1 is blocked `Error(Contract, #7)` (daily cap).
 
 ### If a pay is blocked with `Error #12` while you test

@@ -5,7 +5,7 @@
  * contract. Owner / merchant USDC: live from Horizon testnet (G-accounts
  * only — Horizon rejects contract IDs, so a vault cannot be read that way).
  *
- * Four vaults: Vault #2 (Will's own Freighter vault, owner GCN4…SLZ),
+ * Four vaults: Vault #2 (Will's own Varial Wallet vault, owner GCN4…SLZ),
  * Vault #7 (the demo vault, owner GAFT…SJ3), Vault #8 (the price-band
  * demo vault, guarded-wallet 0.5.0, owner GAFT…SJ3) and Vault #9 (the
  * per-agent session-keys demo vault, guarded-wallet 0.6.0, owner
@@ -31,7 +31,7 @@
  *
  * Agent keys (Vault #9): the page shows the agent key read-only
  * (address, caps, expiry, revoked or not). The website's Pay stays
- * owner-only via Freighter — Freighter holds the OWNER key, not the
+ * owner-only via Varial Wallet — Varial Wallet holds the OWNER key, not the
  * agent key — so there is no agent-pay button here; agent pays happen
  * through the MCP connector (see docs/AGENT_KEYS.md).
  */
@@ -81,15 +81,15 @@
       spentLabel: "19.01 / 20 USDC",
       spentPct: 95,
       dailyCapUsdc: 20,
-      spentNote: "Set up by Will himself in Freighter on 21 Dec 2026 (init, guard, allowlist). Pays are listed live in Activity below. A third $5 pay was blocked by the daily cap (Error #7) — see the Activity note.",
+      spentNote: "Set up by Will himself in Varial Wallet on 21 Dec 2026 (init, guard, allowlist). Pays are listed live in Activity below. A third $5 pay was blocked by the daily cap (Error #7) — see the Activity note.",
       lastVerified: "Last verified vault balance: 80.99 USDC (21 Dec 2026, ledger 6363388).",
       activity: [
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363388", amount: "−5.00 USDC", hash: "5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9" },
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363384", amount: "−5.00 USDC", hash: "ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b" },
-        { kind: "out", label: "Pay $1 — Will via Freighter", sub: "Ledger 6363209", amount: "−1.00 USDC", hash: "812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55" },
-        { kind: "out", label: "Pay $3 — Will via Freighter", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
-        { kind: "out", label: "First pay — Will via Freighter", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363388", amount: "−5.00 USDC", hash: "5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363384", amount: "−5.00 USDC", hash: "ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b" },
+        { kind: "out", label: "Pay $1 — Will via Varial Wallet", sub: "Ledger 6363209", amount: "−1.00 USDC", hash: "812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55" },
+        { kind: "out", label: "Pay $3 — Will via Varial Wallet", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
+        { kind: "out", label: "First pay — Will via Varial Wallet", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6362583", amount: "+100.00 USDC", hash: "77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c" },
         { kind: "in", label: "Vault created", sub: "Ledger 6362578", amount: "—", hash: "2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a" },
       ],
@@ -184,7 +184,7 @@
         dailyCapUsdc: 5,
         expiry: "28 Dec 2026 16:03 WIB",
         revoked: false,
-        note: "Agent key GDEK…YZXH · 1 USDC/tx · 5 USDC/day · expires 28 Dec 2026 16:03 WIB · allowed. The agent signs with its own key; this page's Pay stays owner-only via Freighter (Freighter holds the owner key, not the agent key).",
+        note: "Agent key GDEK…YZXH · 1 USDC/tx · 5 USDC/day · expires 28 Dec 2026 16:03 WIB · allowed. The agent signs with its own key; this page's Pay stays owner-only via Varial Wallet (Varial Wallet holds the owner key, not the agent key).",
       },
       spentLabel: "3.00 / 20 USDC",
       spentPct: 15,
@@ -342,8 +342,8 @@
     el.innerHTML =
       "Only this vault's owner can pay — the contract requires the owner's " +
       "signature, so a pay from any other address fails auth. Selected vault: " +
-      vault.label + ", owner " + vault.ownerShort + ". No Freighter? " +
-      '<a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> ' +
+      vault.label + ", owner " + vault.ownerShort + ". No Varial Wallet? " +
+      '<a href="https://varialwallet.com" target="_blank" rel="noopener">Install Varial Wallet ↗</a> ' +
       "and switch it to Stellar Testnet.";
   }
   window.guardedApplyAccount = function () {
@@ -544,13 +544,13 @@
         // Remove: the owner manages their own allowlist — add AND
         // remove (Will, 21 Dec 2026: his test5 vault still showed the
         // merchant the old create flow had auto-added). Owner-only,
-        // signed in Freighter; the browser confirm is the first gate.
+        // signed in Varial Wallet; the browser confirm is the first gate.
         var removeBtn = document.createElement("button");
         removeBtn.className = "btn-copy";
         removeBtn.type = "button";
         removeBtn.textContent = "Remove";
         removeBtn.addEventListener("click", function () {
-          var ok = window.confirm("Remove " + name + " (" + shortAddr(recipient) + ") from this vault's allowlist? This is an owner-only contract call — Freighter will ask you to sign it.");
+          var ok = window.confirm("Remove " + name + " (" + shortAddr(recipient) + ") from this vault's allowlist? This is an owner-only contract call — Varial Wallet will ask you to sign it.");
           if (!ok) return;
           if (typeof window.guardedRemoveRecipient === "function") {
             window.guardedRemoveRecipient(recipient);
@@ -636,7 +636,7 @@
       setText("spent-label", "0.00 / — USDC");
       var fill0 = $("spent-fill");
       if (fill0) fill0.style.width = "0%";
-      setText("spent-note", "You don't have a vault yet. Create one below — it takes 4 signatures in Freighter — then fund it with testnet USDC from the checklist.");
+      setText("spent-note", "You don't have a vault yet. Create one below — it takes 4 signatures in Varial Wallet — then fund it with testnet USDC from the checklist.");
       document.querySelectorAll("[data-vault-pick]").forEach(function (btn) {
         btn.classList.remove("active");
       });
@@ -659,7 +659,7 @@
     setText("vault-version", vault.version);
     // Agent key, read-only: shown only for vaults that have one
     // (Vault #9). Other vaults say plainly that no agent key exists.
-    setText("agent-note", vault.agent ? vault.agent.note : "No agent key on this vault — pays need the owner's Freighter signature.");
+    setText("agent-note", vault.agent ? vault.agent.note : "No agent key on this vault — pays need the owner's Varial Wallet signature.");
     setText("spent-label", vault.spentLabel);
     var fill = $("spent-fill");
     if (fill) fill.style.width = vault.spentPct + "%";
@@ -792,10 +792,10 @@
       if (fn === "pay") {
         var units = params[3] ? scValI128(params[3].value) : null;
         var usdc = units === null ? null : Number(units) / 1e7;
-        // Only Vault #2's pays really came through Freighter (Will's
+        // Only Vault #2's pays really came through Varial Wallet (Will's
         // own wallet); other vaults' pays were made by script/demo, so
-        // the label must not claim Freighter for them.
-        var via = vault.id === "vault2" ? " — via Freighter" : "";
+        // the label must not claim Varial Wallet for them.
+        var via = vault.id === "vault2" ? " — via Varial Wallet" : "";
         // units + UTC day are kept so the live "spent today" sum can use
         // them; the contract's day boundary is UTC (ledger time / 86400).
         entries.push({ kind: "out", label: usdc === null ? "Pay" + via : "Pay $" + usdc.toFixed(2) + via, sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: units, day: (op.created_at || "").slice(0, 10) });

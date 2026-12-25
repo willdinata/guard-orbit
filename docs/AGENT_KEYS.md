@@ -139,7 +139,7 @@ caps).
   shortest expiry that still works. Re-grant (same call) to raise
   them; revoke the moment an agent is done or suspect.
 - The website NEVER holds an agent key: its Pay stays owner-only via
-  Freighter (Freighter holds the owner key, not the agent key), and
+  Varial Wallet (Varial Wallet holds the owner key, not the agent key), and
   the agent section on the page is read-only display.
 
 ## Live proof (Vault #9, 21 Dec 2026)

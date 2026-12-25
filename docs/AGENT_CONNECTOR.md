@@ -96,20 +96,20 @@ Vault 97.00 USDC, merchant 42.14 USDC, agent spent 2.00/5 USDC after.
 Receipt in `data/audit.json` (phase `vault-9-agent-keys`). Full
 design: `docs/AGENT_KEYS.md`.
 
-## The web pay (Freighter) — same vault, different signer
+## The web pay (Varial Wallet) — same vault, different signer
 
 The website (`website/`, live at
 https://guardorbit.vercel.app) also has a real Pay
 flow — but with a different signer. The vault's `pay` requires the
 **owner's** signature (`owner.require_auth()` in the contract), so a
-visitor's Freighter address cannot pay from this vault. The web flow is
-therefore owner-only: connect Freighter with the owner's key, and the
+visitor's Varial Wallet address cannot pay from this vault. The web flow is
+therefore owner-only: connect Varial Wallet with the owner's key, and the
 page builds a real Soroban `pay` invocation, simulates it, asks
-Freighter to sign, and submits it — showing the real tx hash or the
+Varial Wallet to sign, and submits it — showing the real tx hash or the
 real revert/auth error. Anyone else sees plainly why they cannot pay.
 Verified: the JS transaction-construction + simulation path was proven
 in Node with the same SDK calls (tx builds, simulate returns no error,
-ledger 6355093). The Freighter extension handshake itself could not be
+ledger 6355093). The Varial Wallet extension handshake itself could not be
 tested in this VM (no extension exists there) — try it in a real
-browser with Freighter installed. Without Freighter, the page says so
+browser with Varial Wallet installed. Without Varial Wallet, the page says so
 plainly and never shows a fake pay button.

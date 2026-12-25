@@ -37,7 +37,7 @@
 
 # 4. Check the live website serves the current build:
 curl -s https://guardorbit.vercel.app/ | grep -o 'app.js?v=[0-9]*\|auth.js?v=[0-9]*'
-# Expect app.js?v=12, auth.js?v=11 (HEAD b2d2e73, 25 Dec 2026).
+# Expect app.js?v=13, auth.js?v=12 (26 Dec 2026).
 ```
 
 ## RedStone staleness caveat — read before recording
@@ -66,13 +66,13 @@ On https://guardorbit.vercel.app, in a fresh tab:
 
 1. Tap **"Log in as demo (test)"** — one tap, no typing. The demo
    account starts empty: "No vault yet", only the create-vault onboarding.
-2. Create a vault: connect Freighter (testnet), follow the on-page
+2. Create a vault: connect Varial Wallet (testnet), follow the on-page
    testnet-funds checklist, then the 4 signatures (upload, create, init,
    set_guard), each simulated first.
-3. Tap **Deposit** (20 USDC) and approve in Freighter; the balance becomes
+3. Tap **Deposit** (20 USDC) and approve in Varial Wallet; the balance becomes
    20.00 USDC and Activity shows "Vault funded +20.00 USDC".
 4. Add a recipient in the Allowlist section (with a note), then pay **$1**.
-   The pay is simulated first and signed in Freighter.
+   The pay is simulated first and signed in Varial Wallet.
 
 Say: *"This is Guard Orbit — an agent wallet that pays only when the price
 check passes. Two oracles, Reflector and RedStone, have to agree, and both

@@ -19,13 +19,13 @@ verified in this repo; nothing is assumed.
 3. **Cap raises take 24 hours.** An attacker holding the key cannot
    raise the limits and drain the vault in the same move.
 4. **Proven live, not a slide.** Will himself set up Vault #2 in
-   Freighter and paid 0.01 / $5 / $3 USDC from the website; every pay,
+   Varial Wallet and paid 0.01 / $5 / $3 USDC from the website; every pay,
    block, and recovery is on-chain with real tx hashes.
 5. **Transparent.** Balance, spent-today, guard status, and Activity
    are live on the website from Soroban RPC + Horizon — the user sees
    exactly what the agent spent.
 6. **No custodian, no API key.** The user holds their own key in
-   Freighter; no server holds funds or can move them.
+   Varial Wallet; no server holds funds or can move them.
 
 ## Weaknesses — where the user is still exposed
 
@@ -67,9 +67,9 @@ verified in this repo; nothing is assumed.
 5. **Low default caps (5 / 20 USDC).** Right for a demo, too small for
    real agent commerce without a deliberate raise — and a raise takes
    24 h to take effect.
-6. **Single owner, no recovery.** Lose the Freighter key and the vault
+6. **Single owner, no recovery.** Lose the Varial Wallet key and the vault
    is lost with it. No multisig, no social recovery.
-7. **Freighter-only, no hosted backend.** The merchant and dashboard
+7. **Varial Wallet-only, no hosted backend.** The merchant and dashboard
    run locally; the website is a showcase + owner tool, not a consumer
    app a stranger can sign up for.
 

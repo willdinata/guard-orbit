@@ -24,9 +24,9 @@
  *   EMPTY, and the owner adds their own recipients (with a note each)
  *   in the Allowlist section (Will, 21 Dec 2026) — nothing is added
  *   for the user, and nothing is carried over from another vault.
- *   The visitor pays the testnet fees from their own Freighter account;
+ *   The visitor pays the testnet fees from their own Varial Wallet account;
  *   each step shows its real tx hash or its real error.
- * - Testnet ONLY, fail-closed: Freighter must provably report Stellar
+ * - Testnet ONLY, fail-closed: Varial Wallet must provably report Stellar
  *   Testnet (same check as soroban.js); the visitor needs >= 1 XLM for
  *   fees (read live from Horizon — an unfunded account gets the
  *   friendbot link prefilled with their address instead of a button
@@ -57,10 +57,10 @@
  *   SIMULATION could NOT be run from this VM — the egress proxy denies
  *   POST to soroban-testnet.stellar.org in this session (Horizon GET
  *   works) — so the simulate step is verified only in the browser, on
- *   first real use. The Freighter handshake itself (isConnected /
+ *   first real use. The Varial Wallet handshake itself (isConnected /
  *   requestAccess / signTransaction) could NOT be tested in this VM —
  *   no extension exists there — so try it in a real browser with
- *   Freighter installed. When Freighter is absent, the page says so
+ *   Varial Wallet installed. When Varial Wallet is absent, the page says so
  *   plainly and never shows a fake create button.
  *
  * @stellar/freighter-api@6.0.2 is deprecated upstream in favour of
@@ -163,7 +163,7 @@ function resetSteps() {
   for (let i = 1; i <= 5; i++) setStep(i, "todo");
 }
 
-// Fail-closed network check, same as soroban.js: Freighter must
+// Fail-closed network check, same as soroban.js: Varial Wallet must
 // provably be on Stellar Testnet before any signing. An unknown
 // network blocks instead of passing silently.
 async function requireTestnet() {
@@ -172,16 +172,16 @@ async function requireTestnet() {
     net = await getNetwork();
   } catch (err) {
     throw new Error(
-      "Could not read Freighter's network (" +
+      "Could not read Varial Wallet's network (" +
         (err && err.message ? err.message : err) +
-        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+        ") — make sure Varial Wallet is unlocked and on Stellar Testnet, then retry."
     );
   }
   if (net.error) {
     throw new Error(
-      "Could not read Freighter's network (" +
+      "Could not read Varial Wallet's network (" +
         net.error +
-        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+        ") — make sure Varial Wallet is unlocked and on Stellar Testnet, then retry."
     );
   }
   const netName = net.network || "";
@@ -191,11 +191,11 @@ async function requireTestnet() {
   }
   if (!netName && !netPass) {
     throw new Error(
-      "Freighter did not report a network — cannot confirm it is on Stellar Testnet. Unlock Freighter, switch it to Testnet, reconnect, and retry."
+      "Varial Wallet did not report a network — cannot confirm it is on Stellar Testnet. Unlock Varial Wallet, switch it to Testnet, reconnect, and retry."
     );
   }
   throw new Error(
-    `Freighter is on "${netName}" — switch it to Stellar Testnet to create a vault.`
+    `Varial Wallet is on "${netName}" — switch it to Stellar Testnet to create a vault.`
   );
 }
 
@@ -218,7 +218,7 @@ async function simulateOrThrow(tx, what) {
 }
 
 async function signAndSubmit(tx, address, what) {
-  // Freighter's popup can sit unanswered forever; time out so the user
+  // Varial Wallet's popup can sit unanswered forever; time out so the user
   // gets a real message instead of a frozen status (same as soroban.js).
   const signed = await Promise.race([
     signTransaction(tx.toXDR(), {
@@ -230,7 +230,7 @@ async function signAndSubmit(tx, address, what) {
         () =>
           reject(
             new Error(
-              "Freighter did not answer within 120s — check the Freighter popup (it may be behind this tab), make sure Freighter is on Stellar Testnet, then retry."
+              "Varial Wallet did not answer within 120s — check the Varial Wallet popup (it may be behind this tab), make sure Varial Wallet is on Stellar Testnet, then retry."
             )
           ),
         120000
@@ -238,7 +238,7 @@ async function signAndSubmit(tx, address, what) {
     ),
   ]);
   if (signed.error || !signed.signedTxXdr) {
-    throw new Error("Freighter did not sign " + what + ": " + (signed.error || "no signed transaction returned"));
+    throw new Error("Varial Wallet did not sign " + what + ": " + (signed.error || "no signed transaction returned"));
   }
   const built = StellarSdk.TransactionBuilder.fromXDR(signed.signedTxXdr, StellarSdk.Networks.TESTNET);
   const sent = await server.sendTransaction(built);
@@ -453,7 +453,7 @@ async function refreshFunds() {
   try {
     const bal = await readXlmBalance(connectedAddress);
     if (bal === null) {
-      if (balEl) balEl.textContent = "Your Freighter account has no testnet XLM yet (it may not exist on testnet).";
+      if (balEl) balEl.textContent = "Your Varial Wallet account has no testnet XLM yet (it may not exist on testnet).";
       showFriendbot(connectedAddress);
       cvSetStatus("Fund your account first — the friendbot link above is prefilled with your address. Creating a vault needs about 1 XLM for fees.", "error");
       if (createBtn) createBtn.disabled = true;
@@ -482,18 +482,18 @@ async function connect() {
   try {
     const conn = await isConnected();
     if (conn.error || !conn.isConnected) {
-      cvSetStatus("Freighter is not installed in this browser — install it to create a vault.", "error");
+      cvSetStatus("Varial Wallet is not installed in this browser — install it to create a vault.", "error");
       return;
     }
-    cvSetStatus("Requesting access in Freighter…");
+    cvSetStatus("Requesting access in Varial Wallet…");
     const access = await requestAccess();
     if (access.error || !access.address) {
-      cvSetStatus("Freighter access was not granted: " + (access.error || "no address returned"), "error");
+      cvSetStatus("Varial Wallet access was not granted: " + (access.error || "no address returned"), "error");
       return;
     }
     await finishConnect(access.address);
   } catch (err) {
-    cvSetStatus("Could not talk to Freighter: " + (err && err.message ? err.message : err), "error");
+    cvSetStatus("Could not talk to Varial Wallet: " + (err && err.message ? err.message : err), "error");
   }
 }
 
@@ -514,16 +514,16 @@ async function finishConnect(address) {
   const ownsRememberedVault = loadStoredVaults().some((v) => v.owner === address);
   if (myVault && !ownsRememberedVault) {
     cvSetStatus(
-      `Connected as ${short(address)} on Stellar Testnet (Freighter: ${netLabel}). This browser already remembers a vault owned by ${short(myVault.owner)} — switch Freighter to that account to use it, or create a new one (it will be added alongside the remembered vault, not replace it).`,
+      `Connected as ${short(address)} on Stellar Testnet (Varial Wallet: ${netLabel}). This browser already remembers a vault owned by ${short(myVault.owner)} — switch Varial Wallet to that account to use it, or create a new one (it will be added alongside the remembered vault, not replace it).`,
       "error"
     );
   } else {
-    cvSetStatus(`Connected as ${short(address)} on Stellar Testnet (Freighter: ${netLabel}). Checking your testnet XLM…`, "ok");
+    cvSetStatus(`Connected as ${short(address)} on Stellar Testnet (Varial Wallet: ${netLabel}). Checking your testnet XLM…`, "ok");
   }
   await refreshFunds();
 }
 
-// Silent reconnect on page load: if Freighter already granted this site
+// Silent reconnect on page load: if Varial Wallet already granted this site
 // access, getAddress() returns the address WITHOUT a popup.
 async function trySilentReconnect() {
   try {
@@ -553,7 +553,7 @@ async function fetchWasmBytes() {
 async function createVault() {
   const createBtn = $("cv-create-btn");
   if (!connectedAddress) {
-    cvSetStatus("Connect Freighter first.", "error");
+    cvSetStatus("Connect Varial Wallet first.", "error");
     return;
   }
   createBtn.disabled = true;
@@ -580,7 +580,7 @@ async function createVault() {
     const upTx = await buildTx(address, [StellarSdk.Operation.uploadContractWasm({ wasm })]);
     const upSim = await simulateOrThrow(upTx, "Step 1 (upload wasm)");
     const upReady = StellarSdk.rpc.assembleTransaction(upTx, upSim).build();
-    setStep(1, "active", "approve in Freighter…");
+    setStep(1, "active", "approve in Varial Wallet…");
     const upHash = await signAndSubmit(upReady, address, "Step 1 (upload wasm)");
     const upConfirmed = await waitForTx(upHash);
     hashes.push({ label: "upload wasm", hash: upHash, ledger: upConfirmed.ledger });
@@ -607,7 +607,7 @@ async function createVault() {
       throw new Error("Step 2 (create vault) simulation returned an invalid contract address (" + vaultAddress + ") — nothing was signed or submitted.");
     }
     const createReady = StellarSdk.rpc.assembleTransaction(createTx, createSim).build();
-    setStep(2, "active", "approve in Freighter…");
+    setStep(2, "active", "approve in Varial Wallet…");
     const createHash = await signAndSubmit(createReady, address, "Step 2 (create vault)");
     const createConfirmed = await waitForTx(createHash);
     hashes.push({ label: "create vault", hash: createHash, ledger: createConfirmed.ledger });
@@ -653,7 +653,7 @@ async function createVault() {
       ]);
       const sim = await simulateOrThrow(tx, `Step ${n} (${step.fn})`);
       const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-      setStep(n, "active", "approve in Freighter…");
+      setStep(n, "active", "approve in Varial Wallet…");
       const hash = await signAndSubmit(readyTx, address, `Step ${n} (${step.fn})`);
       const confirmed = await waitForTx(hash);
       hashes.push({ label: step.fn, hash, ledger: confirmed.ledger });

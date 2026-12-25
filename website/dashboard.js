@@ -56,12 +56,12 @@
       spentPct: 95,
       lastVerified: "Last verified vault balance: 80.99 USDC (21 Dec 2026, ledger 6363388).",
       activity: [
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363388", amount: "−5.00 USDC", hash: "5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9" },
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363384", amount: "−5.00 USDC", hash: "ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b" },
-        { kind: "out", label: "Pay $1 — Will via Freighter", sub: "Ledger 6363209", amount: "−1.00 USDC", hash: "812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55" },
-        { kind: "out", label: "Pay $3 — Will via Freighter", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
-        { kind: "out", label: "Pay $5 — Will via Freighter", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
-        { kind: "out", label: "First pay — Will via Freighter", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363388", amount: "−5.00 USDC", hash: "5f20051cc38859f69c4cb2659cd119b9e447cb29c3393d8929c2768947e2c9d9" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363384", amount: "−5.00 USDC", hash: "ddb2b019fddfde704d0399d06f5715675263937b2d664bb5320145772dbfbc1b" },
+        { kind: "out", label: "Pay $1 — Will via Varial Wallet", sub: "Ledger 6363209", amount: "−1.00 USDC", hash: "812bb56c968a7481ef2a1ca65be4de07d2c7cc6b07b03d52da8a76fcc18f1a55" },
+        { kind: "out", label: "Pay $3 — Will via Varial Wallet", sub: "Ledger 6363114", amount: "−3.00 USDC", hash: "fecdc3ecdefbfde8020d3714e1a683f4cd03323d58bfddaa281b20f2db0e9b96" },
+        { kind: "out", label: "Pay $5 — Will via Varial Wallet", sub: "Ledger 6363037", amount: "−5.00 USDC", hash: "486c15f088c339281a334bab413c06a4b9caa2497ccb7f67d4d81c59c687cb3f" },
+        { kind: "out", label: "First pay — Will via Varial Wallet", sub: "Ledger 6362892", amount: "−0.01 USDC", hash: "24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de" },
         { kind: "in", label: "Vault funded", sub: "Ledger 6362583", amount: "+100.00 USDC", hash: "77dcbd697e77148a03c4e91ad678589ce77a4d07e2b66a9b619a791206195e2c" },
         { kind: "in", label: "Vault created", sub: "Ledger 6362578", amount: "—", hash: "2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a" },
       ],
@@ -330,7 +330,7 @@
       if (fn === "pay") {
         var units = params[3] ? scValI128(params[3].value) : null;
         var usdc = units === null ? null : Number(units) / 1e7;
-        var via = vault.id === "vault2" ? " — via Freighter" : "";
+        var via = vault.id === "vault2" ? " — via Varial Wallet" : "";
         entries.push({ kind: "out", label: usdc === null ? "Pay" + via : "Pay $" + usdc.toFixed(2) + via, sub: fmtTime(op.created_at), amount: usdc === null ? "− USDC" : "−" + usdc.toFixed(2) + " USDC", hash: op.transaction_hash, units: units, day: (op.created_at || "").slice(0, 10) });
       } else if (fn === "agent_pay") {
         var aUnits = params[4] ? scValI128(params[4].value) : null;
@@ -563,7 +563,7 @@
     if (!vault.agent) {
       var p = document.createElement("p");
       p.className = "muted";
-      p.textContent = "No agent key on this vault — pays need the owner's Freighter signature. Vault #9 is the demo vault with a session key.";
+      p.textContent = "No agent key on this vault — pays need the owner's Varial Wallet signature. Vault #9 is the demo vault with a session key.";
       list.appendChild(p);
     } else {
       var a = vault.agent;

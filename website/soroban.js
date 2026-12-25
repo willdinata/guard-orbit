@@ -1,13 +1,13 @@
-/* Pay from a Guard Orbit vault with Freighter (Stellar testnet).
+/* Pay from a Guard Orbit vault with Varial Wallet (Stellar testnet).
  *
  * HONEST DESIGN — read this before changing anything:
  * - A vault's `pay` requires the OWNER's signature (the contract calls
- *   `owner.require_auth()`). A random visitor's Freighter address CANNOT
+ *   `owner.require_auth()`). A random visitor's Varial Wallet address CANNOT
  *   pay from a vault: the transaction would fail auth. So this flow is
  *   for the selected vault's owner only. Anyone else sees exactly why,
  *   in plain words.
  * - The pay is a real Soroban contract invocation, built with
- *   @stellar/stellar-sdk, simulated first, signed in Freighter (the key
+ *   @stellar/stellar-sdk, simulated first, signed in Varial Wallet (the key
  *   never leaves the extension), and submitted to Soroban testnet RPC.
  *   The result is the real tx hash (or the real revert/auth error) — a
  *   blocked pay is shown as blocked, never as a success.
@@ -19,7 +19,7 @@
  *   `owner.require_auth()`, so only Will himself can initialize it. The
  *   "Set up this vault" button below does exactly that — init +
  *   set_guard + add_recipient, each simulated first and signed by him
- *   in Freighter. Until he does, Vault #2 cannot pay at all: its guard
+ *   in Varial Wallet. Until he does, Vault #2 cannot pay at all: its guard
  *   is unconfigured, so every pay fails closed with Error #12.
  * - BUNDLED, not CDN: this file imports bare package names and is
  *   bundled with esbuild (see build-bundle.sh) into soroban.bundle.js.
@@ -32,23 +32,23 @@
  *   the raw tx: the RPC returned a hash but the transaction could never
  *   be included, so the page timed out at "submitted but not confirmed
  *   within 60s" — Will's Vault #2 init, hash c672a0fc…, never landed.
- * - NETWORK CHECK IS FAIL-CLOSED (fixed 21 Dec 2026): Freighter must
+ * - NETWORK CHECK IS FAIL-CLOSED (fixed 21 Dec 2026): Varial Wallet must
  *   provably report Stellar Testnet before any signing. The old check
  *   passed silently when getNetwork() errored or returned nothing (mobile
  *   Varial), so Connect succeeded as owner on Mainnet and the signing
  *   popup then refused with "insufficient funds for fee" — the account
  *   does not exist on Mainnet. Signing also times out after 120s now,
- *   instead of waiting on "approve in Freighter…" forever.
+ *   instead of waiting on "approve in Varial Wallet…" forever.
  * - What was verified, and what was NOT: the tx-construction +
  *   simulation path was proven in Node with the same SDK calls
  *   (tx builds, simulate returns no error, ledger 6355093 for Vault #7;
  *   Vault #2 init simulation passes with source=Will, auth
  *   source_account; the same init simulated from the deployer returns
  *   an auth entry for Will's address — the deployer cannot init it).
- *   The Freighter extension handshake itself (isConnected /
+ *   The Varial Wallet extension handshake itself (isConnected /
  *   requestAccess / signTransaction) could NOT be tested in this VM —
  *   no extension exists there — so try it in a real browser with
- *   Freighter installed. When Freighter is absent, the page says so
+ *   Varial Wallet installed. When Varial Wallet is absent, the page says so
  *   plainly and never shows a fake pay button.
  *
  * @stellar/freighter-api@6.0.2 is deprecated upstream in favour of
@@ -73,7 +73,7 @@ const REFLECTOR_EXT = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"
 const REDSTONE_ADAPTER = "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3";
 const PAY_AMOUNTS = { 1: 10000000, 3: 30000000, 5: 50000000 }; // USDC, 7 decimals
 let selectedPayUsdc = 1; // default $1
-// True once Freighter is connected as the selected vault's owner (set by
+// True once Varial Wallet is connected as the selected vault's owner (set by
 // finishConnect, cleared by resetPayState). The amount buttons use it to
 // decide whether switching amounts may re-enable the Pay button.
 let connectedAsOwner = false;
@@ -144,8 +144,8 @@ function setOwnerNote() {
   el.innerHTML =
     "Only this vault's owner can pay — the contract requires the owner's " +
     "signature, so a pay from any other address fails auth. Selected vault: " +
-    v.label + ", owner " + v.ownerShort + ". No Freighter? " +
-    '<a href="https://www.freighter.app/" target="_blank" rel="noopener">Install Freighter ↗</a> ' +
+    v.label + ", owner " + v.ownerShort + ". No Varial Wallet? " +
+    '<a href="https://varialwallet.com" target="_blank" rel="noopener">Install Varial Wallet ↗</a> ' +
     "and switch it to Stellar Testnet.";
 }
 
@@ -153,7 +153,7 @@ function short(addr) {
   return addr ? addr.slice(0, 4) + "…" + addr.slice(-4) : addr;
 }
 
-// Fail-closed network check: Freighter must provably be on Stellar
+// Fail-closed network check: Varial Wallet must provably be on Stellar
 // Testnet before any signing. The old check only blocked when
 // getNetwork() returned a non-empty non-testnet name — if it errored or
 // returned nothing (seen on mobile Varial on 21 Dec 2026), connect
@@ -166,16 +166,16 @@ async function requireTestnet() {
     net = await getNetwork();
   } catch (err) {
     throw new Error(
-      "Could not read Freighter's network (" +
+      "Could not read Varial Wallet's network (" +
         (err && err.message ? err.message : err) +
-        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+        ") — make sure Varial Wallet is unlocked and on Stellar Testnet, then retry."
     );
   }
   if (net.error) {
     throw new Error(
-      "Could not read Freighter's network (" +
+      "Could not read Varial Wallet's network (" +
         net.error +
-        ") — make sure Freighter is unlocked and on Stellar Testnet, then retry."
+        ") — make sure Varial Wallet is unlocked and on Stellar Testnet, then retry."
     );
   }
   const netName = net.network || "";
@@ -185,11 +185,11 @@ async function requireTestnet() {
   }
   if (!netName && !netPass) {
     throw new Error(
-      "Freighter did not report a network — cannot confirm it is on Stellar Testnet. Unlock Freighter, switch it to Testnet, reconnect, and retry."
+      "Varial Wallet did not report a network — cannot confirm it is on Stellar Testnet. Unlock Varial Wallet, switch it to Testnet, reconnect, and retry."
     );
   }
   throw new Error(
-    `Freighter is on "${netName}" — switch it to Stellar Testnet to pay from this vault.`
+    `Varial Wallet is on "${netName}" — switch it to Stellar Testnet to pay from this vault.`
   );
 }
 
@@ -236,8 +236,8 @@ function friendlyContractError(errText) {
 }
 
 async function signAndSubmit(tx, address, what) {
-  // Freighter's popup can sit unanswered forever (seen on mobile Varial:
-  // the page stuck on "approve in Freighter…" with no error). Time out
+  // Varial Wallet's popup can sit unanswered forever (seen on mobile Varial:
+  // the page stuck on "approve in Varial Wallet…" with no error). Time out
   // so the user gets a real message instead of a frozen status.
   const signed = await Promise.race([
     signTransaction(tx.toXDR(), {
@@ -249,7 +249,7 @@ async function signAndSubmit(tx, address, what) {
         () =>
           reject(
             new Error(
-              "Freighter did not answer within 120s — check the Freighter popup (it may be behind this tab), make sure Freighter is on Stellar Testnet, then retry."
+              "Varial Wallet did not answer within 120s — check the Varial Wallet popup (it may be behind this tab), make sure Varial Wallet is on Stellar Testnet, then retry."
             )
           ),
         120000
@@ -257,7 +257,7 @@ async function signAndSubmit(tx, address, what) {
     ),
   ]);
   if (signed.error || !signed.signedTxXdr) {
-    throw new Error("Freighter did not sign " + what + ": " + (signed.error || "no signed transaction returned"));
+    throw new Error("Varial Wallet did not sign " + what + ": " + (signed.error || "no signed transaction returned"));
   }
   const built = StellarSdk.TransactionBuilder.fromXDR(signed.signedTxXdr, StellarSdk.Networks.TESTNET);
   const sent = await server.sendTransaction(built);
@@ -318,7 +318,7 @@ async function connect() {
   // Fail closed: a new account has no vault yet — never fall back to
   // Vault #2 for a pay.
   if (!v) {
-    setStatus("No vault yet — create your first vault below (Create your own vault), then connect Freighter.", "error");
+    setStatus("No vault yet — create your first vault below (Create your own vault), then connect Varial Wallet.", "error");
     return;
   }
   setResult("");
@@ -326,26 +326,26 @@ async function connect() {
     const conn = await isConnected();
     if (conn.error || !conn.isConnected) {
       setStatus(
-        "Freighter is not installed in this browser — install it to try a testnet pay.",
+        "Varial Wallet is not installed in this browser — install it to try a testnet pay.",
         "error"
       );
       return;
     }
-    setStatus("Requesting access in Freighter…");
+    setStatus("Requesting access in Varial Wallet…");
     const access = await requestAccess();
     if (access.error || !access.address) {
-      setStatus("Freighter access was not granted: " + (access.error || "no address returned"), "error");
+      setStatus("Varial Wallet access was not granted: " + (access.error || "no address returned"), "error");
       return;
     }
     await finishConnect(access.address);
   } catch (err) {
-    setStatus("Could not talk to Freighter: " + (err && err.message ? err.message : err), "error");
+    setStatus("Could not talk to Varial Wallet: " + (err && err.message ? err.message : err), "error");
   }
 }
 
-// Silent reconnect on page load: if Freighter already granted this site
+// Silent reconnect on page load: if Varial Wallet already granted this site
 // access, getAddress() returns the address WITHOUT a popup, so a refresh
-// does not ask again. If it fails (never granted, Freighter locked, or
+// does not ask again. If it fails (never granted, Varial Wallet locked, or
 // the grant was cleared), do nothing — the Connect button stays.
 // 21 Dec 2026, Will: every refresh asked for the connection again.
 async function trySilentReconnect() {
@@ -385,7 +385,7 @@ async function finishConnect(address) {
     setStatus(
       `Connected as ${short(address)}. ${v.label} only pays when its owner (${short(v.owner)}) signs ` +
         `(the contract requires the owner's signature), so a pay from ${short(address)} would fail auth. ` +
-        `Connect Freighter with the owner's key to try a live testnet pay.`,
+        `Connect Varial Wallet with the owner's key to try a live testnet pay.`,
       "error"
     );
     connectBtn.textContent = "Connected: " + short(address);
@@ -406,7 +406,7 @@ async function finishConnect(address) {
     return;
   }
   payBtn.disabled = false;
-  setStatus(`Connected as the vault owner on Stellar Testnet (Freighter: ${netLabel}). Ready to pay ${selectedPayLabel()} to ${selectedRecipientLabel()}.`, "ok");
+  setStatus(`Connected as the vault owner on Stellar Testnet (Varial Wallet: ${netLabel}). Ready to pay ${selectedPayLabel()} to ${selectedRecipientLabel()}.`, "ok");
 }
 
 async function pay() {
@@ -417,7 +417,7 @@ async function pay() {
   try {
     const addr = await getAddress();
     if (addr.error || !addr.address || !v || addr.address !== v.owner) {
-      setStatus("Pay requires the selected vault owner's Freighter account — reconnect as the owner.", "error");
+      setStatus("Pay requires the selected vault owner's Varial Wallet account — reconnect as the owner.", "error");
       payBtn.disabled = false;
       return;
     }
@@ -446,7 +446,7 @@ async function pay() {
     // returns a hash but the transaction can never be included — seen
     // 21 Dec 2026 as "submitted but not confirmed within 60s".
     const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-    setStatus("Approve the transaction in Freighter…");
+    setStatus("Approve the transaction in Varial Wallet…");
     const hash = await signAndSubmit(readyTx, addr.address, "Pay");
     setStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
@@ -457,7 +457,7 @@ async function pay() {
     if (window.guardedRefresh) window.guardedRefresh();
     // Show the new pay in Activity instantly; the live feed re-fetch
     // behind it confirms the entry against Horizon.
-    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "out", label: "Pay " + selectedPayLabel() + " — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "−" + selectedPayUsdc.toFixed(2) + " USDC", hash: hash });
+    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "out", label: "Pay " + selectedPayLabel() + " — via Varial Wallet", sub: "Ledger " + confirmed.ledger, amount: "−" + selectedPayUsdc.toFixed(2) + " USDC", hash: hash });
     // A successful pay must leave the button usable again. Before this
     // fix the button stayed disabled after any successful pay (only the
     // error path re-enabled it), so switching amounts could not revive
@@ -469,7 +469,7 @@ async function pay() {
   }
 }
 
-// --- Deposit: move USDC from the connected Freighter wallet into the
+// --- Deposit: move USDC from the connected Varial Wallet into the
 // selected vault (21 Dec 2026, Will: "tambahkan fungsi dan tombol
 // deposit ke vault dulu di bagian atas"). This is a SAC transfer — an
 // invocation of the USDC Stellar Asset Contract's transfer(from, to,
@@ -480,8 +480,8 @@ async function pay() {
 // every vault was funded before (fund-vault2.py, demo-replay.py,
 // phase proofs) — it is the proven path. The transfer is simulated
 // first (the SAC checks the source balance), assembled, signed in
-// Freighter, and submitted via Soroban RPC. Anyone can deposit into a
-// vault (it is a payment TO it); the source is the connected Freighter
+// Varial Wallet, and submitted via Soroban RPC. Anyone can deposit into a
+// vault (it is a payment TO it); the source is the connected Varial Wallet
 // account, and the key never leaves the extension. The vault pays from
 // its own balance, which is why an empty vault blocks every pay with
 // Error #9 until it is funded.
@@ -508,13 +508,13 @@ function friendlyDepositError(err) {
   const msg = String((err && err.message) || err || "");
   const code = /Error\(Contract, #(\d+)\)/.exec(msg);
   if (code && Number(code[1]) === 10) {
-    return "Error #10 — the connected Freighter wallet does not hold that much USDC (the USDC contract rejected the transfer). Lower the amount, or top up from the Circle faucet first.";
+    return "Error #10 — the connected Varial Wallet does not hold that much USDC (the USDC contract rejected the transfer). Lower the amount, or top up from the Circle faucet first.";
   }
   if (code) {
     return "the USDC contract rejected the transfer (" + msg + ") — nothing was signed or submitted.";
   }
   if (/insufficient|underfunded/i.test(msg)) {
-    return "not enough USDC (or XLM for the fee) in the connected Freighter wallet — nothing was sent.";
+    return "not enough USDC (or XLM for the fee) in the connected Varial Wallet — nothing was sent.";
   }
   return msg;
 }
@@ -550,7 +550,7 @@ async function deposit(e) {
   try {
     const addr = await getAddress();
     if (addr.error || !addr.address) {
-      setDepStatus("Connect Freighter first — the Connect button is in the Pay section below.", "error");
+      setDepStatus("Connect Varial Wallet first — the Connect button is in the Pay section below.", "error");
       return;
     }
     try {
@@ -565,7 +565,7 @@ async function deposit(e) {
     const srcBal = await getUsdcBalanceHorizon(addr.address);
     if (srcBal !== null && amount > srcBal) {
       setDepStatus(
-        "Your Freighter wallet's USDC balance (" + srcBal.toFixed(2) + " USDC) is less than " +
+        "Your Varial Wallet's USDC balance (" + srcBal.toFixed(2) + " USDC) is less than " +
           amount.toFixed(2) + " USDC — lower the amount, or top up from the Circle faucet first.",
         "error"
       );
@@ -591,7 +591,7 @@ async function deposit(e) {
     // Assemble the simulated transaction (footprint + resource fee +
     // auths) BEFORE signing — same rule as pay().
     const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-    setDepStatus("Approve the deposit in Freighter…");
+    setDepStatus("Approve the deposit in Varial Wallet…");
     const hash = await signAndSubmit(readyTx, addr.address, "Deposit");
     setDepStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
@@ -607,7 +607,7 @@ async function deposit(e) {
     // The live Activity feed renders a SAC transfer into the vault as
     // "Vault funded" (app.js liveActivityEntries), so this optimistic
     // entry is confirmed by the re-fetch behind it.
-    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "in", label: "Deposit " + amount.toFixed(2) + " USDC — via Freighter", sub: "Ledger " + confirmed.ledger, amount: "+" + amount.toFixed(2) + " USDC", hash: hash });
+    if (window.guardedAddActivity) window.guardedAddActivity(v.id, { kind: "in", label: "Deposit " + amount.toFixed(2) + " USDC — via Varial Wallet", sub: "Ledger " + confirmed.ledger, amount: "+" + amount.toFixed(2) + " USDC", hash: hash });
   } catch (err) {
     const m = (err && err.message) || String(err);
     setDepStatus(
@@ -620,9 +620,9 @@ async function deposit(e) {
 }
 
 // ---------------------------------------------------------------------------
-// TRY THE GUARD — simulation only. No Freighter, no signing, no submission.
+// TRY THE GUARD — simulation only. No Varial Wallet, no signing, no submission.
 //
-// Anyone (including a judge with no Freighter installed) can run a real
+// Anyone (including a judge with no Varial Wallet installed) can run a real
 // Soroban simulation against the selected vault and see the guard decide:
 //   Pay $1 / Pay $5 / Pay $25 — simulate pay() with the vault OWNER as the
 //     transaction source, exactly as a real pay would be built.
@@ -635,7 +635,7 @@ async function deposit(e) {
 // The auth the contract requires is the source account's own signature,
 // and the simulation is built with that account as the source — so a
 // "would pass" means the call would succeed once that account signs it.
-// What it does NOT do: it never calls Freighter (no isConnected /
+// What it does NOT do: it never calls Varial Wallet (no isConnected /
 // requestAccess / getAddress / signTransaction), never calls
 // sendTransaction, never assembles a submittable transaction, and never
 // changes on-chain state. A blocked simulation has no tx hash — a
@@ -975,8 +975,8 @@ function resetTryState() {
 }
 
 // Set up Vault #2 (owner only): init + set_guard + add_recipient, each
-// simulated first, then signed in Freighter and submitted. Three separate
-// signatures — Freighter asks once per transaction.
+// simulated first, then signed in Varial Wallet and submitted. Three separate
+// signatures — Varial Wallet asks once per transaction.
 async function initializeVault() {
   const initBtn = $("init-btn");
   const payBtn = $("pay-btn");
@@ -986,7 +986,7 @@ async function initializeVault() {
   try {
     const addr = await getAddress();
     if (addr.error || !addr.address || !v || addr.address !== v.owner) {
-      setStatus("Vault setup requires the vault owner's Freighter account — connect as the owner first.", "error");
+      setStatus("Vault setup requires the vault owner's Varial Wallet account — connect as the owner first.", "error");
       initBtn.disabled = false;
       return;
     }
@@ -1034,7 +1034,7 @@ async function initializeVault() {
       // Assemble before signing — see the note in pay(): a raw tx gets a
       // hash from the RPC but can never be included (no footprint/fee).
       const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-      setStatus(`Setup step ${i + 1}/3: ${step.label} — approve in Freighter…`);
+      setStatus(`Setup step ${i + 1}/3: ${step.label} — approve in Varial Wallet…`);
       const hash = await signAndSubmit(readyTx, address, `Setup step ${i + 1} (${step.fn})`);
       const confirmed = await waitForTx(hash);
       hashes.push({ label: step.fn, hash, ledger: confirmed.ledger });
@@ -1060,7 +1060,7 @@ async function initializeVault() {
 
 // Add a recipient to the selected vault's allowlist (owner only).
 // The owner types the address and a note (keterangan) in the Allowlist
-// section; the call is simulated first, then signed in Freighter.
+// section; the call is simulated first, then signed in Varial Wallet.
 // The note is kept in this browser only (app.js reads it by vault +
 // recipient when rendering the allowlist) — the chain stores the
 // address, never the note. A new vault starts with an EMPTY allowlist:
@@ -1114,7 +1114,7 @@ async function addRecipient(e) {
     const addr = await getAddress();
     if (addr.error || !addr.address || addr.address !== v.owner) {
       setAddStatus(
-        "Adding a recipient needs the vault owner's Freighter account — connect as the owner first (Connect Freighter in the Pay section).",
+        "Adding a recipient needs the vault owner's Varial Wallet account — connect as the owner first (Connect Varial Wallet in the Pay section).",
         "error"
       );
       return;
@@ -1132,7 +1132,7 @@ async function addRecipient(e) {
     setAddStatus("Simulating (the call is checked before anything is signed)…");
     const sim = await simulateOrThrow(tx, "add_recipient");
     const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-    setAddStatus("Approve the transaction in Freighter…");
+    setAddStatus("Approve the transaction in Varial Wallet…");
     const hash = await signAndSubmit(readyTx, addr.address, "add_recipient");
     setAddStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
@@ -1165,7 +1165,7 @@ async function addRecipient(e) {
 }
 
 // Remove a recipient from the selected vault's allowlist (owner only).
-// Mirrors addRecipient: simulated first, signed in Freighter. The
+// Mirrors addRecipient: simulated first, signed in Varial Wallet. The
 // stored note for that recipient is deleted with it, so a later re-add
 // starts with a fresh note.
 async function removeRecipient(recipient) {
@@ -1210,7 +1210,7 @@ async function removeRecipient(recipient) {
     const addr = await getAddress();
     if (addr.error || !addr.address || addr.address !== v.owner) {
       setAddStatus(
-        "Removing a recipient needs the vault owner's Freighter account — connect as the owner first (Connect Freighter in the Pay section).",
+        "Removing a recipient needs the vault owner's Varial Wallet account — connect as the owner first (Connect Varial Wallet in the Pay section).",
         "error"
       );
       return;
@@ -1228,7 +1228,7 @@ async function removeRecipient(recipient) {
     setAddStatus("Simulating (the call is checked before anything is signed)…");
     const sim = await simulateOrThrow(tx, "remove_recipient");
     const readyTx = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-    setAddStatus("Approve the transaction in Freighter…");
+    setAddStatus("Approve the transaction in Varial Wallet…");
     const hash = await signAndSubmit(readyTx, addr.address, "remove_recipient");
     setAddStatus("Submitted — waiting for confirmation…");
     const confirmed = await waitForTx(hash);
@@ -1257,7 +1257,7 @@ let lastAllowlistEmpty = null;
 // The recipient addresses from the last rendered allowlist (null =
 // never rendered yet). addRecipient/removeRecipient check this BEFORE
 // building any transaction, so an already-listed add or a not-listed
-// remove never reaches Freighter or pays gas for a no-op (website
+// remove never reaches Varial Wallet or pays gas for a no-op (website
 // fix #4, 25 Dec 2026). A null list means "unknown" — the old path
 // runs (the contract itself reports success for the no-op).
 let lastAllowlist = null;
@@ -1284,7 +1284,7 @@ function resetPayState() {
   const payBtn = $("pay-btn");
   const initBtn = $("init-btn");
   if (connectBtn) {
-    connectBtn.textContent = "Connect Freighter";
+    connectBtn.textContent = "Connect Varial Wallet";
     connectBtn.disabled = false;
   }
   if (payBtn) payBtn.disabled = true;
@@ -1297,7 +1297,7 @@ function resetPayState() {
   lastAllowlist = null;
   setOwnerNote();
   setResult("");
-  setStatus(selectedVault() ? "Connect Freighter to try a live testnet pay." : "No vault yet — create your first vault below (Create your own vault).");
+  setStatus(selectedVault() ? "Connect Varial Wallet to try a live testnet pay." : "No vault yet — create your first vault below (Create your own vault).");
   refreshPayButton();
 }
 
@@ -1347,10 +1347,10 @@ function init() {
   window.addEventListener("guarded-vault-change", resetTryState);
   resetTryState();
   setOwnerNote();
-  // Freighter presence is only known once the extension answers; the
+  // Varial Wallet presence is only known once the extension answers; the
   // Connect button handles the absent case with a plain message.
   window.__guardedPayReady = true;
-  // Try to restore the connection silently (no popup) if Freighter
+  // Try to restore the connection silently (no popup) if Varial Wallet
   // already granted this site access — see trySilentReconnect.
   trySilentReconnect();
 }

@@ -113,7 +113,7 @@ function check(name, ok, extra) {
   el("add-recipient-note").value = "Merchant";
   calls.length = 0;
   await vm.runInContext("addRecipient({ preventDefault: function () {} })", sandbox);
-  check("add existing: blocked with 'sudah ada'", status().includes("sudah ada"), status());
+  check("add existing: blocked with 'already on this vault's allowlist'", status().includes("already on this vault's allowlist"), status());
   check("add existing: Freighter never called", calls.length === 0, calls.join(","));
 
   // 2. Add a NEW recipient: passes the pre-check, reaches buildTx.
@@ -132,7 +132,7 @@ function check(name, ok, extra) {
   fireAllowlist([OTHER]);
   calls.length = 0;
   await sandbox.window.guardedRemoveRecipient(MERCHANT);
-  check("remove non-member: blocked with 'tidak ada di allowlist'", status().includes("tidak ada di allowlist"), status());
+  check("remove non-member: blocked with 'is not on this vault's allowlist'", status().includes("is not on this vault's allowlist"), status());
   check("remove non-member: Freighter never called", calls.length === 0, calls.join(","));
 
   // 4. Remove a member: passes the pre-check, reaches buildTx.

@@ -140,14 +140,14 @@ function check(name, ok, extra) {
     address: MY_ADDR, owner: MY_OWNER, createdLedger: 6367138, createdHash: "00",
     wasmHashHex: "00", balanceKeyB64: "", contractScValB64: "",
   }));
-  localStorage.setItem("guard-orbit-recipient-note:" + MY_ADDR + ":" + OTHER, "Langganan");
+  localStorage.setItem("guard-orbit-recipient-note:" + MY_ADDR + ":" + OTHER, "Subscription");
   allowlistStub = async () => [MERCHANT, OTHER];
   sessionStorage.setItem("guard-orbit-session", "test3");
   sandbox.window.guardedApplyAccount();
   await tick(); await tick();
   check("test3+myvault: My vault selected", sandbox.window.guardedSelectedVaultId === "myvault");
   const t = texts(el("allowlist-list"));
-  check("test3+myvault: allowlist shows Merchant + Langganan note", t.includes("Merchant") && t.includes("Langganan"), t.slice(0, 120));
+  check("test3+myvault: allowlist shows Merchant + Subscription note", t.includes("Merchant") && t.includes("Subscription"), t.slice(0, 120));
   check("test3+myvault: each row has a Remove button", t.includes("Remove"), t.slice(0, 120));
   check("test3+myvault: pay select has 2 options", el("pay-recipient").options.length === 2, String(el("pay-recipient").options.length));
   check("test3+myvault: pay select prefers merchant", el("pay-recipient").value === MERCHANT);

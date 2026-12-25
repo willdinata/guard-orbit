@@ -139,7 +139,7 @@ for (const id of ["cv-status", "cv-result", "cv-balance", "cv-connect-btn", "cv-
 check("no step 5 — the allowlist is not auto-added at creation", !html.includes('id="cv-step-5"'));
 check("create button says 4 signatures, not 5", html.includes("Create my vault (4 signatures)") && !html.includes("Create my vault (5 signatures)"));
 check("allowlist section has no hard-coded merchant row", !html.includes('class="addr-name">Merchant<'));
-check("allowlist form asks for a keterangan (note)", html.includes("Keterangan (description)"));
+check("allowlist form asks for a note", html.includes("Note (description)"));
 check("create-vault source has no add_recipient setup step", !source.includes('fn: "add_recipient"'));
 check("create-vault source keeps every created vault in a per-account list", /guard-orbit-my-vaults/.test(source) && /function loadStoredVaults/.test(source) && /function syncMyVaultEntries/.test(source));
 check("create-vault source rebuilds my-vault entries from storage, newest first", /syncMyVaultEntries/.test(source) && /MY_VAULT_ID \+ "-" \+ idx/.test(source));
@@ -147,7 +147,7 @@ check("create-vault source no longer says a new vault replaces the remembered on
 check("index.html loads create-vault.bundle.js (versioned ?v= so phones never run a cached copy)", html.includes('src="create-vault.bundle.js?v='));
 check("index.html links the Circle faucet", html.includes("https://faucet.circle.com/"));
 check("index.html links the friendbot", html.includes("https://friendbot.stellar.org/"));
-check("gate warns against reusing a password from another account (website fix #3)", html.includes("jangan pakai password yang sama dengan akun lain"));
+check("gate warns against reusing a password from another account (website fix #3)", html.includes("don't reuse a password from another account"));
 check("index.html notes the USDC trustline + issuer", html.includes("GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"));
 
 const appJs = readFileSync(join(ROOT, "website", "app.js"), "utf8");
@@ -186,7 +186,7 @@ check("desktop cards in a row stretch to equal height", /main:not\(\.dash-main\)
 check("appbar wraps instead of squeezing on narrow widths", /\.appbar \{[^}]*flex-wrap: wrap/.test(styleCss));
 check("my-vault Limits note no longer claims 0 USDC after funding", !appJs.includes("It holds 0 USDC until you fund it") && /Funded — /.test(appJs) && /indexOf\("myvault"\) === 0/.test(appJs));
 check("single column caps at 680px, not a 430px strip", /\.phone \{[^}]*max-width: 680px/.test(styleCss) && !/\.phone \{[^}]*max-width: 430px/.test(styleCss));
-check("login distinguishes unknown account from wrong password", /tidak ada di browser ini/.test(authJs) && /Password salah untuk/.test(authJs) && !/if \(!acc \|\| acc\.hash !== hash\)/.test(authJs));
+check("login distinguishes unknown account from wrong password", /does not exist in this browser/.test(authJs) && /Wrong password for/.test(authJs) && !/if \(!acc \|\| acc\.hash !== hash\)/.test(authJs));
 check("demo account test / guardorbit is a plain code check, not a stored account", /username === DEMO_USER && password === DEMO_PASS/.test(authJs));
 check("one-tap demo button exists and logs in without typing", /id="auth-demo-btn"/.test(html) && /auth-demo-btn/.test(authJs) && /function onDemo\(\)/.test(authJs));
 check("demo account starts empty like any new user (no Vault #2 default)", !appJs.includes('guardedSelectedVaultId = "vault2"') && !appJs.includes('user === "test"'));

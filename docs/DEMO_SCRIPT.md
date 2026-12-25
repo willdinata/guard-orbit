@@ -37,7 +37,7 @@
 
 # 4. Check the live website serves the current build:
 curl -s https://guardorbit.vercel.app/ | grep -o 'app.js?v=[0-9]*\|auth.js?v=[0-9]*'
-# Expect app.js?v=12, auth.js?v=10 (HEAD b2d2e73, 25 Dec 2026).
+# Expect app.js?v=12, auth.js?v=11 (HEAD b2d2e73, 25 Dec 2026).
 ```
 
 ## RedStone staleness caveat — read before recording
@@ -64,7 +64,7 @@ a stale feed:
 
 On https://guardorbit.vercel.app, in a fresh tab:
 
-1. Tap **"Masuk sebagai demo (test)"** — one tap, no typing. The demo
+1. Tap **"Log in as demo (test)"** — one tap, no typing. The demo
    account starts empty: "No vault yet", only the create-vault onboarding.
 2. Create a vault: connect Freighter (testnet), follow the on-page
    testnet-funds checklist, then the 4 signatures (upload, create, init,

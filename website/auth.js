@@ -103,7 +103,7 @@
 
   function sha256Hex(text) {
     if (!window.crypto || !window.crypto.subtle) {
-      return Promise.reject(new Error("WebCrypto tidak tersedia di browser ini."));
+      return Promise.reject(new Error("WebCrypto is not available in this browser."));
     }
     var data = new TextEncoder().encode(text);
     return window.crypto.subtle.digest("SHA-256", data).then(function (buf) {
@@ -124,7 +124,7 @@
     var phone = document.querySelector(".phone");
     if (phone) phone.classList.remove("logged-out");
     var label = $("auth-user");
-    if (label) label.textContent = username ? "Masuk sebagai " + username : "";
+    if (label) label.textContent = username ? "Logged in as " + username : "";
   }
 
   function showGate() {
@@ -185,11 +185,11 @@
       // browser where he registered it; in any other browser the
       // account is simply not there, and the password can never match).
       if (!acc) {
-        setStatus("Akun '" + username + "' tidak ada di browser ini. Akun hanya tersimpan di browser tempat kamu mendaftar — daftar lagi di sini, atau masuk dengan akun demo test / guardorbit.", "error");
+        setStatus("Account '" + username + "' does not exist in this browser. Accounts are stored only in the browser where you registered — register again here, or log in with the demo account test / guardorbit.", "error");
         return;
       }
       if (acc.hash !== hash) {
-        setStatus("Password salah untuk '" + username + "'.", "error");
+        setStatus("Wrong password for '" + username + "'.", "error");
         return;
       }
       // Same clean reset as the demo path: reload, so no in-memory
@@ -205,7 +205,7 @@
     var password = $("register-password").value || "";
     if (!username || !password) { setStatus("Isi username dan password.", "error"); return; }
     if (!validUsername(username)) {
-      setStatus("Username: 3–20 karakter, huruf, angka, atau garis bawah saja.", "error");
+      setStatus("Username: 3–20 characters, letters, digits, or underscores only.", "error");
       return;
     }
     if (password.length < 4) {
@@ -213,13 +213,13 @@
       return;
     }
     if (username === DEMO_USER) {
-      setStatus("Username itu sudah dipakai akun demo.", "error");
+      setStatus("That username is taken by the demo account.", "error");
       return;
     }
     sha256Hex(password).then(function (hash) {
       var accounts = loadAccounts();
       if (accounts[username]) {
-        setStatus("Username sudah terdaftar — masuk saja.", "error");
+        setStatus("Username already registered — just log in.", "error");
         return;
       }
       accounts[username] = { hash: hash, createdAt: new Date().toISOString() };

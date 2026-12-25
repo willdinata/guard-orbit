@@ -536,12 +536,12 @@ async function deposit(e) {
   }
   const raw = ($("deposit-amount").value || "").trim();
   if (!/^\d+(\.\d{1,7})?$/.test(raw)) {
-    setDepStatus("Isi jumlah USDC yang mau dideposit dulu — angka, lebih dari 0, maksimal 7 desimal.", "error");
+    setDepStatus("Enter the USDC amount to deposit first — a number, more than 0, at most 7 decimals.", "error");
     return;
   }
   const amount = Number(raw);
   if (!isFinite(amount) || amount <= 0) {
-    setDepStatus("Isi jumlah USDC yang mau dideposit dulu — angka, lebih dari 0.", "error");
+    setDepStatus("Enter the USDC amount to deposit first — a number, more than 0.", "error");
     return;
   }
   if (btn) btn.disabled = true;
@@ -550,7 +550,7 @@ async function deposit(e) {
   try {
     const addr = await getAddress();
     if (addr.error || !addr.address) {
-      setDepStatus("Connect Freighter dulu — tombol Connect ada di bagian Pay di bawah.", "error");
+      setDepStatus("Connect Freighter first — the Connect button is in the Pay section below.", "error");
       return;
     }
     try {
@@ -565,8 +565,8 @@ async function deposit(e) {
     const srcBal = await getUsdcBalanceHorizon(addr.address);
     if (srcBal !== null && amount > srcBal) {
       setDepStatus(
-        "Saldo USDC di wallet Freighter kamu (" + srcBal.toFixed(2) + " USDC) kurang dari " +
-          amount.toFixed(2) + " USDC — kecilkan jumlahnya, atau isi dulu dari Circle faucet.",
+        "Your Freighter wallet's USDC balance (" + srcBal.toFixed(2) + " USDC) is less than " +
+          amount.toFixed(2) + " USDC — lower the amount, or top up from the Circle faucet first.",
         "error"
       );
       return;
@@ -1083,11 +1083,11 @@ async function addRecipient(e) {
   const address = ($("add-recipient-address").value || "").trim();
   const note = ($("add-recipient-note").value || "").trim();
   if (!address) {
-    setAddStatus("Isi alamat penerimanya dulu.", "error");
+    setAddStatus("Enter the recipient's address first.", "error");
     return;
   }
   if (!note) {
-    setAddStatus("Isi keterangannya dulu — setiap penerima perlu keterangan.", "error");
+    setAddStatus("Add a note first — every recipient needs a note.", "error");
     return;
   }
   let valid = false;
@@ -1099,13 +1099,13 @@ async function addRecipient(e) {
     valid = false;
   }
   if (!valid) {
-    setAddStatus("Alamat itu bukan alamat Stellar yang valid (harus diawali G… atau C…).", "error");
+    setAddStatus("That is not a valid Stellar address (it must start with G… or C…).", "error");
     return;
   }
   // Already on this vault's allowlist (as rendered live above): adding
   // again would sign and pay gas for a no-op that reports success.
   if (lastAllowlist !== null && lastAllowlist.indexOf(address) !== -1) {
-    setAddStatus("Alamat itu sudah ada di allowlist vault ini — tidak ada yang ditambahkan.", "error");
+    setAddStatus("That address is already on this vault's allowlist — nothing was added.", "error");
     return;
   }
   btn.disabled = true;
@@ -1195,7 +1195,7 @@ async function removeRecipient(recipient) {
   // Not on this vault's allowlist (as rendered live above): removing
   // would sign and pay gas for a no-op that reports success.
   if (lastAllowlist !== null && lastAllowlist.indexOf(recipient) === -1) {
-    setAddStatus("Alamat itu tidak ada di allowlist vault ini — tidak ada yang dihapus.", "error");
+    setAddStatus("That address is not on this vault's allowlist — nothing was removed.", "error");
     return;
   }
   var note = "";

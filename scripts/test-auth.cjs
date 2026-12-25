@@ -8,11 +8,11 @@
  *    any browser; if it ever fails live, the gate code itself is broken)
  *  - register then login with the same password works
  *  - an account that was never registered IN THIS BROWSER is rejected
- *    with the "tidak ada di browser ini" message, not the generic
+ *    with the "does not exist in this browser" message, not the generic
  *    "Username atau password salah." (Will 21 Dec 2026 22:10 WIB:
  *    his test5 is correct, but it only exists in the browser where he
  *    registered it — in any other browser the password can never match)
- *  - a registered account with the wrong password gets "Password salah"
+ *  - a registered account with the wrong password gets "Wrong password"
  *  - every login, register and logout reloads the page (Minju's
  *    review Dec 2026: without the reload, the previous account's
  *    in-memory vault — same "myvault" id for every account — and its
@@ -125,13 +125,13 @@ const logout = () => els["logout-btn"]._handlers.click();
   els["login-username"].value = "test9";
   els["login-password"].value = "apa-saja";
   await submit("auth-form-login");
-  check("unknown account is rejected as 'tidak ada di browser ini'", session() === null && status().includes("tidak ada di browser ini"), "status=" + status());
+  check("unknown account is rejected as 'does not exist in this browser'", session() === null && status().includes("does not exist in this browser"), "status=" + status());
 
-  // 4. Registered account, wrong password: "Password salah".
+  // 4. Registered account, wrong password: "Wrong password".
   els["login-username"].value = "test5";
   els["login-password"].value = "salah";
   await submit("auth-form-login");
-  check("registered account with wrong password gets 'Password salah'", session() === null && status().includes("Password salah"), "status=" + status());
+  check("registered account with wrong password gets 'Wrong password'", session() === null && status().includes("Wrong password"), "status=" + status());
 
   // 5. One-tap demo button logs in with empty storage, no typing.
   logout();

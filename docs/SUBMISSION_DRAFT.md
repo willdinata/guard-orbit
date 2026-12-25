@@ -215,7 +215,7 @@ receipts: `docs/PROGRESS.md`.
 
 **Fastest path — the live website (no install):** https://guardorbit.vercel.app
 
-1. Tap **"Masuk sebagai demo (test)"** — one tap, no typing. The demo account always starts empty (a fresh account, no vault), exactly like a new user.
+1. Tap **"Log in as demo (test)"** — one tap, no typing. The demo account always starts empty (a fresh account, no vault), exactly like a new user.
 2. Create your own vault from the page: connect Freighter (testnet), get testnet funds from the on-page checklist, then 4 signatures (upload, create, init, set_guard), each simulated first.
 3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Freighter; a blocked pay fails in simulation with a plain-words error and nothing is signed.
 4. "Try the guard" on the same page runs real simulations with no wallet: Vault #9 Pay $1 would pass, Pay $25 is blocked `Error(Contract, #6)`, Vault #2 Pay $1 is blocked `Error(Contract, #7)` (daily cap).

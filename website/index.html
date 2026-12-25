@@ -12,30 +12,30 @@
   <!-- REGISTER / LOGIN GATE — shown at first entry until the visitor
        registers or logs in (see auth.js). Accounts live in this browser
        only; the judges' demo account is test / guardorbit. -->
-  <section class="card auth-gate" id="auth-gate" aria-label="Daftar atau masuk">
+  <section class="card auth-gate" id="auth-gate" aria-label="Register or log in">
     <h2>Guard Orbit</h2>
-    <p class="muted">Daftar atau masuk untuk memakai platform. Akun tersimpan di browser ini saja — ganti browser atau perangkat, akunmu tidak ikut, daftar lagi di sana. Username dan password saja, tidak ada data lain. Gunakan password khusus untuk situs ini — jangan pakai password yang sama dengan akun lain.</p>
+    <p class="muted">Register or log in to use the platform. Your account is stored in this browser only — switch browsers or devices and it doesn't come with you; register again there. Username and password only, nothing else. Use a password made just for this site — don't reuse a password from another account.</p>
     <div class="auth-tabs">
-      <button class="auth-tab active" id="auth-tab-login" type="button">Masuk</button>
-      <button class="auth-tab" id="auth-tab-register" type="button">Daftar</button>
+      <button class="auth-tab active" id="auth-tab-login" type="button">Log in</button>
+      <button class="auth-tab" id="auth-tab-register" type="button">Register</button>
     </div>
     <form id="auth-form-login">
       <label class="field-label" for="login-username">Username</label>
       <input class="field-input" id="login-username" type="text" autocomplete="username" placeholder="Username">
       <label class="field-label" for="login-password">Password</label>
       <input class="field-input" id="login-password" type="password" autocomplete="current-password" placeholder="Password">
-      <p><button class="btn-pay primary" type="submit">Masuk</button></p>
+      <p><button class="btn-pay primary" type="submit">Log in</button></p>
     </form>
     <form id="auth-form-register" hidden>
       <label class="field-label" for="register-username">Username</label>
-      <input class="field-input" id="register-username" type="text" autocomplete="username" placeholder="Pilih username">
+      <input class="field-input" id="register-username" type="text" autocomplete="username" placeholder="Choose a username">
       <label class="field-label" for="register-password">Password</label>
-      <input class="field-input" id="register-password" type="password" autocomplete="new-password" placeholder="Pilih password">
-      <p><button class="btn-pay primary" type="submit">Daftar</button></p>
+      <input class="field-input" id="register-password" type="password" autocomplete="new-password" placeholder="Choose a password">
+      <p><button class="btn-pay primary" type="submit">Register</button></p>
     </form>
     <p class="pay-status" id="auth-status"></p>
-    <p class="muted">Demo juri — username <code>test</code>, password <code>guardorbit</code>. Akun demo selalu mulai kosong (datanya dihapus setiap logout).</p>
-    <p><button class="btn-pay" id="auth-demo-btn" type="button">Masuk sebagai demo (test)</button></p>
+    <p class="muted">Judges' demo — username <code>test</code>, password <code>guardorbit</code>. The demo account always starts empty (its data is wiped on every logout).</p>
+    <p><button class="btn-pay" id="auth-demo-btn" type="button">Log in as demo (test)</button></p>
   </section>
 
   <header class="appbar">
@@ -46,7 +46,7 @@
     <div class="appbar-right">
       <span class="pill pill-testnet">Stellar testnet</span>
       <span class="auth-user" id="auth-user"></span>
-      <button class="auth-logout" id="logout-btn" type="button">Keluar</button>
+      <button class="auth-logout" id="logout-btn" type="button">Log out</button>
     </div>
   </header>
 
@@ -108,8 +108,8 @@
       <form id="add-recipient-form">
         <label class="field-label" for="add-recipient-address">Recipient address</label>
         <input class="field-input" id="add-recipient-address" type="text" placeholder="G… (Stellar address)" autocomplete="off">
-        <label class="field-label" for="add-recipient-note">Keterangan (description)</label>
-        <input class="field-input" id="add-recipient-note" type="text" placeholder="e.g. Merchant, Langganan" autocomplete="off">
+        <label class="field-label" for="add-recipient-note">Note (description)</label>
+        <input class="field-input" id="add-recipient-note" type="text" placeholder="e.g. Merchant, Subscription" autocomplete="off">
         <p><button class="btn-pay primary" id="add-recipient-btn" type="submit">Add recipient</button></p>
         <p class="pay-status" id="add-recipient-status"></p>
       </form>
@@ -148,7 +148,7 @@
     <!-- CREATE YOUR OWN VAULT (testnet, Freighter, self-serve) -->
     <section class="card" aria-label="Create your own vault">
       <h2>Create your own vault</h2>
-      <p class="muted">Deploy a fresh Guard Orbit vault that you own — the same guarded-wallet 0.6.0 code as the demo vaults. Four signatures in Freighter (upload the code, create the contract, init, guard); each step is simulated first, and the real contract address and transaction hashes are shown at the end. The allowlist starts empty — you add your own recipients after creation, each with a note. Testnet only, no real funds.</p>
+      <p class="muted">Deploy a fresh Guard Orbit vault that you own — the same guarded-wallet 0.6.1 code as the demo vaults. Four signatures in Freighter (upload the code, create the contract, init, guard); each step is simulated first, and the real contract address and transaction hashes are shown at the end. The allowlist starts empty — you add your own recipients after creation, each with a note. Testnet only, no real funds.</p>
       <p class="muted" id="cv-mine">No vault created from this browser yet.</p>
       <p class="pay-status" id="cv-status">Connect Freighter to check whether you can create a vault.</p>
       <p class="muted" id="cv-balance">Your testnet XLM balance will be read live from Horizon after you connect.</p>
@@ -279,9 +279,9 @@
      Will's phone showed the pre-fix Vault #2 default for new accounts
      even after the fix was deployed; and the unversioned style.css let
      a stale stylesheet leak the Create section under the login gate). -->
-<script src="auth.js?v=10"></script>
+<script src="auth.js?v=11"></script>
 <script src="app.js?v=12"></script>
-<script type="module" src="soroban.bundle.js?v=10"></script>
+<script type="module" src="soroban.bundle.js?v=11"></script>
 <script type="module" src="create-vault.bundle.js?v=9"></script>
 <script>
   // If the signing bundle (soroban.bundle.js, all local code — no CDN)

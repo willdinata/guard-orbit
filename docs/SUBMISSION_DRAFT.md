@@ -220,6 +220,22 @@ receipts: `docs/PROGRESS.md`.
 3. Fund it with the Deposit button (20 USDC), add a recipient in the Allowlist section (with a note), and pay $1 / $3 / $5. Every pay is simulated first and signed in Freighter; a blocked pay fails in simulation with a plain-words error and nothing is signed.
 4. "Try the guard" on the same page runs real simulations with no wallet: Vault #9 Pay $1 would pass, Pay $25 is blocked `Error(Contract, #6)`, Vault #2 Pay $1 is blocked `Error(Contract, #7)` (daily cap).
 
+### If a pay is blocked with `Error #12` while you test
+
+That is the guard working, not a broken demo. A pay is refused
+(`PriceGuardBlocked` — no transaction, nothing signed, no USDC moves)
+when either price feed is stale, missing, or the two disagree by more
+than 200 bps. Each feed has its own staleness bound — Reflector 1 hour,
+RedStone 12 hours — and RedStone's testnet ticks arrive irregularly
+(longest gap measured: ~8.4 hours), so a RedStone tick older than 12
+hours can block a pay. The site states the reason in plain words, and
+"Try the guard" shows which feed is stale and how old it is. Everything
+else still works while a pay is blocked — demo login, create vault,
+deposit, allowlist — and the demo video shows a good pay, a forced #12
+block, and a recovery pay. If you hit a #12, wait for the next RedStone
+tick (usually within hours) and retry; the block is the product, not a
+failure of it.
+
 The owner dashboard is at `/dashboard.html` (login test / guardorbit): balance, caps, live oracle prices, per-payment memo form, agent keys, blocked events, allowlist.
 
 **Local path (for the code):** Rust 1.91+ (tested 1.100.0), Stellar CLI 30+ (build only), Python 3.12 with `stellar-sdk` 17.0.2.

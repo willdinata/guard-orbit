@@ -642,7 +642,7 @@ with the Phase 7 proof once Vault #7 lands.
   not_connected) — deploy is Will's step: import the repo in Vercel,
   Root Directory `website`, Framework Other, no build command.
 
-## 21 Dec 2026, ~03:35 WIB — Product built: agent connector (MCP) + Freighter web pay
+## 21 Dec 2026, ~03:35 WIB — Product built: agent connector (MCP) + Varial Wallet web pay
 
 Will: "hold the submission, let's build the product first." The gap was
 honest: the vault had no agent connection and no user-facing way to pay.
@@ -669,40 +669,40 @@ honest: the vault had no agent connection and no user-facing way to pay.
   `docs/AGENT_CONNECTOR.md` (no API key — the agent runs the MCP server,
   which signs with the owner's local key).
 
-### Phase 2 — Freighter web pay (owner only), implemented, handshake untested
+### Phase 2 — Varial Wallet web pay (owner only), implemented, handshake untested
 - `website/soroban.js` (ESM, pinned `@stellar/stellar-sdk@17.5.0` +
   `@stellar/freighter-api@6.0.2` via esm.sh) + a Pay section in the
-  wallet card. Connect Freighter → if the address is the vault owner,
+  wallet card. Connect Varial Wallet → if the address is the vault owner,
   Pay 0.01 USDC builds a real Soroban `pay` invocation, simulates it,
-  asks Freighter to sign, submits it, and shows the real tx hash or the
+  asks Varial Wallet to sign, submits it, and shows the real tx hash or the
   real revert/auth error.
 - Owner-only is a contract fact, not a UI choice: `pay` calls
-  `owner.require_auth()`, so a visitor's Freighter address cannot pay
+  `owner.require_auth()`, so a visitor's Varial Wallet address cannot pay
   from this vault — the page says so plainly instead of showing a fake
-  pay button. Without Freighter, the page says so too.
+  pay button. Without Varial Wallet, the page says so too.
 - Verified: the JS tx-construction + simulation path was proven in Node
   with the same SDK calls (tx builds, 288-char XDR, simulate returns no
-  error, ledger 6355093); the Freighter extension handshake itself was
+  error, ledger 6355093); the Varial Wallet extension handshake itself was
   NOT testable in this VM (no extension exists there) — try it in a real
-  browser with Freighter installed. Absence path verified in Node:
+  browser with Varial Wallet installed. Absence path verified in Node:
   `isConnected()` returns `{isConnected: false}` cleanly.
 - Note: `@stellar/freighter-api` is deprecated upstream in favour of
   `@stellar/varial-sdk` (bug fixes continue); pinned 6.0.2, revisit later.
 - Website still wallet-style (single centered card); nothing reverted to
   a landing page. Vercel auto-deploys on push.
 
-### Vault #2 (Will's Freighter vault) + bundled signing module, 21 Dec 2026
+### Vault #2 (Will's Varial Wallet vault) + bundled signing module, 21 Dec 2026
 - **Ownership fact found by reading the contract first:** `init(owner, ...)`
   takes an arbitrary owner BUT calls `owner.require_auth()`. So a vault
   owned by Will can ONLY be initialized by Will himself, signing in
-  Freighter — the deployer cannot init it for him. There is no
+  Varial Wallet — the deployer cannot init it for him. There is no
   ownership-transfer function. The work was shaped around that fact
   instead of pretending otherwise.
 - **Vault #2 deployed** (same 0.4.0 wasm as Vault #7, sha256
   `909dd437…61ea`): `CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
   create tx `2108efbe255186dcfd3e63ae5d5098ada91c394bd6de8135223cf1b271c01c2a`,
   ledger 6362578 (upload tx `77613356a6a503e704f3459f6ab96403b67a2cb6ff001adb7a1671621e6a1d16`,
-  ledger 6362577). Owner-to-be: Will's Freighter address
+  ledger 6362577). Owner-to-be: Will's Varial Wallet address
   `GCN4SXRJCY5BXW43TVT3I7RR5X4JJ34VO6UBTW5NJAXLK4FTOY2I6SLZ`
   (verified live: 10,000 XLM Friendbot-funded, no USDC).
 - **Funded 100 USDC:** DEX swap 100 USDC for 45.68 XLM (0.4568 XLM/USDC),
@@ -735,19 +735,19 @@ honest: the vault had no agent connection and no user-facing way to pay.
   verified live; its activity shows created + funded). New "Set up this
   vault" button (Vault #2 only, owner only, shown when the vault probes
   uninitialized): runs init + set_guard + add_recipient, each simulated
-  first and signed in Freighter (3 signatures). The "only the owner can
+  first and signed in Varial Wallet (3 signatures). The "only the owner can
   pay" note now names the selected vault's owner. Missing USDC balance
   now shows 0.00 USDC instead of "unavailable".
 - **Still NOT done / not verifiable here:** Will's init/set_guard/
   add_recipient signatures (only he can sign them), the first Vault #2
-  pay, the Freighter extension handshake (no extension in this VM),
+  pay, the Varial Wallet extension handshake (no extension in this VM),
   and the over-cap #6 proof on Vault #2 (needs init first). Vault #7
   is untouched. Tests still 90/90 (cargo 25, merchant 21, dashboard 30,
   agent-connector 14).
 
 ## Fail-closed network check — 21 Dec 2026 ~14:25 WIB
 
-Will's setup stuck at "Setup step 1/3 … approve in Freighter…" and the
+Will's setup stuck at "Setup step 1/3 … approve in Varial Wallet…" and the
 Varial popup refused with "INSUFFICIENT FUNDS FOR FEE". On-chain re-check:
 his testnet balance still exactly 10,000 XLM, only the Friendbot funding
 tx in history, Vault #2 still uninitialized — no setup tx ever landed.
@@ -761,7 +761,7 @@ network blocks, with a plain message), is re-checked in pay() and
 initializeVault(), the connected status shows the detected network, and
 signTransaction times out after 120s instead of hanging forever.
 Bundle rebuilt (680,466 bytes, no esm.sh). Still waiting on Will: switch
-Freighter to Testnet, refresh the page, retry setup.
+Varial Wallet to Testnet, refresh the page, retry setup.
 
 ## Assemble-before-signing fix — 21 Dec 2026 ~14:24 WIB
 
@@ -781,7 +781,7 @@ Still waiting on Will: refresh the page and retry setup.
 ## Vault #2 set up + first pay by Will — 21 Dec 2026 ~14:27–14:28 WIB
 
 The assemble fix (commit 6188906) was proven by Will's own signatures.
-After refreshing the website, Will connected Freighter as Vault #2's
+After refreshing the website, Will connected Varial Wallet as Vault #2's
 owner and ran "Set up this vault": init
 `40cb8386f0ea78f74a7a3a758980ef9e54ca41f3208cc8fa80ffc7bdb69c404c`
 (ledger 6362875), set_guard
@@ -789,7 +789,7 @@ owner and ran "Set up this vault": init
 (ledger 6362877), add_recipient
 `f81eb858dbdd7143ddb327651679bd6c16a91843b27c146b65828801d7a6fb69`
 (ledger 6362879) — all successful, all Horizon-verified. He then clicked
-Pay 0.01 USDC and signed in Freighter: tx
+Pay 0.01 USDC and signed in Varial Wallet: tx
 `24bdb5e4b66ab8576b6b1da4372ca996d7b129508ad54e10487f946f7e5624de`
 (ledger 6362892, successful). Merchant USDC 10.13 → 10.14; Vault #2
 balance 100.00 → 99.99 USDC; spent_today 0.01/20 USDC. Guard at
@@ -797,7 +797,7 @@ verification 07:33:29Z: Reflector $0.99980564 (206s old), RedStone
 $0.99979946 (12,896s old), deviation 0 bps — the pay succeeded, so both
 feeds were inside their bounds at pay time. This is the first
 owner-signed website pay, end-to-end (not simulated). Recorded in
-`data/audit.json` (phase `vault-2-freighter`, 18 entries now), the
+`data/audit.json` (phase `vault-2-varial`, 18 entries now), the
 website Vault #2 activity list (needsSetup now false), and
 `docs/SUBMISSION_DRAFT.md` (still a draft — DoraHacks submission on hold
 per Will's word). Two website bugs found and fixed along the way by live
@@ -870,10 +870,10 @@ limit was raised 20 → 200 so a full day fits in one request.
 Bug 2 root cause: the page only connected when Will tapped the button;
 a refresh reset it to disconnected. Fix: on load the page now tries a
 silent reconnect — getAddress() returns the address without a popup
-when Freighter already granted this site access (connect() was split
+when Varial Wallet already granted this site access (connect() was split
 into connect() + finishConnect(), shared with trySilentReconnect()).
-If the grant is gone or Freighter is locked, it silently leaves the
-Connect button. Honest limit: the Freighter handshake itself cannot be
+If the grant is gone or Varial Wallet is locked, it silently leaves the
+Connect button. Honest limit: the Varial Wallet handshake itself cannot be
 tested in this VM (no extension), so Will must confirm the silent
 reconnect on his phone; if Varial still prompts every time, that is
 the extension's own session behaviour, not the page.
@@ -908,7 +908,7 @@ ledger 6363384, 15:09:36 WIB) → spent 14.01/20; $5
 6363388, 15:09:56 WIB) → spent 19.01/20; third $5 → BLOCKED with the
 exact predicted error: "Pay failed: Pay simulation failed — nothing was
 signed or submitted: HostError: Error(Contract, #7)" (OverDailyCap,
-event blocked:daily_cap). No Freighter popup, no tx hash, no USDC
+event blocked:daily_cap). No Varial Wallet popup, no tx hash, no USDC
 moved. The guard was PASS at the time (RedStone age ~15,087s, inside
 the 43,200s bound), so the block is unambiguously the daily cap.
 Balances verified live: Vault #2 80.99 USDC, spent_today 19.01/20
@@ -1136,7 +1136,7 @@ revoked or not) and the live Activity feed labels `agent_pay` /
 (agent-signed txs do not appear in the owner's ops). Verified in
 Node against real Horizon data: 10 rendered entries, spent-today
 3.00/20 USDC exact. No agent-pay button — the website's Pay stays
-owner-only via Freighter, and the page says so. See
+owner-only via Varial Wallet, and the page says so. See
 `website/README.md`.
 
 **Final live state (21 Dec 2026, ledger 6364068):** Vault #9 97.00
@@ -1165,7 +1165,7 @@ Will asked whether the "try the guard without signing" button from the
 first, at his word). He said "Ya, bangun tombolnya sekarang."
 
 **What it is:** a "Try the guard" card on the website, below Pay — any
-visitor (including a judge with no Freighter) runs a REAL Soroban
+visitor (including a judge with no Varial Wallet) runs a REAL Soroban
 simulation against the selected vault. Scenarios: Pay $1, Pay $5,
 Pay $25 (simulated `pay`, source = vault owner) and Agent pay $1
 (simulated `agent_pay`, source = the agent, Vault #9 only — the button
@@ -1184,11 +1184,11 @@ as a real pay would be (same vault, same source account — the auth the
 contract requires is the source account's own signature, so "would
 pass" means the call would succeed once that account signs it),
 simulated with `server.simulateTransaction()`, and never assembled,
-signed, or submitted. The try-guard code path never calls Freighter
+signed, or submitted. The try-guard code path never calls Varial Wallet
 (no isConnected / requestAccess / getAddress / signTransaction) and
 never calls sendTransaction — asserted by the static check in
 `scripts/test-try-guard.mjs`, and behaviourally by the smoke test
-running every scenario in Node, where no Freighter extension exists.
+running every scenario in Node, where no Varial Wallet extension exists.
 
 **The band has NO scenario button, deliberately.** A 2-op simulation
 (set_price_band to $0.90–$0.95, then pay $1) was tried live and the
@@ -1224,7 +1224,7 @@ age 19,765 s; deviation 0 bps; both in band):
 **Tests:** `scripts/test-try-guard.mjs` — Node DOM-stub smoke test of
 the BUILT bundle against live testnet: 21 checks, all pass (bundle
 loads, agent button shows/hides per vault, the four scenarios above
-with the same verdicts, the static no-Freighter/no-submit check, the
+with the same verdicts, the static no-Varial Wallet/no-submit check, the
 band-proof links in index.html). Two test-stub lessons: Node 24's
 `navigator` is getter-only (use defineProperty), and freighter-api's
 silent-reconnect handshake prints a caught `window.postMessage is not
@@ -1299,3 +1299,29 @@ wasm (SHA-256 checked before building; `website/guarded_wallet.wasm`
 + `WASM_SHA256` updated, bundle `create-vault.bundle.js?v=9`).
 Vaults #2/#7/#8/#9 are immutable and stay on 0.6.0 — only new vaults
 get the fix.
+
+## Freighter → Varial Wallet rename + SDK swap — 26 Dec 2026 ~02:20–02:30 WIB
+
+**Will:** the wallet renamed itself (Freighter became Varial). Display name
+changed everywhere it appeared as current — website strings, draft, README,
+checklist, demo script, connector docs, SWOT, this log, the audit notes
+(`vault-2-freighter` phase → `vault-2-varial`), the old deploy scripts and
+the harness check names. The install link now points at
+https://varialwallet.com (verified live: serves the Varial homepage, same
+as freighter.app). The log entries dated 21 Dec now read Varial Wallet too,
+at Will's word — judges read the log as the current record, and the old
+name there only confused.
+
+**SDK swap (Will asked "bakalan ribet ga?"):** not ribet. `@stellar/varial-sdk@7.0.0`
+is the same code rebadged — it exports the same five functions the site
+uses (`isConnected, requestAccess, getAddress, getNetwork, signTransaction`)
+and still talks to the extension over the same `window.freighter` channel
+(verified by reading the published module). Two import lines changed
+(`soroban.js`, `create-vault.js`), `build-bundle.sh` now installs
+varial-sdk 7.0.0, bundles rebuilt (no esm.sh), `soroban.bundle.js?v=13`,
+`create-vault.bundle.js?v=11`. The precheck harness needed its import-block
+regex updated to match. All harnesses green after the swap: smoke 91, auth
+12/12, app allowlist 30/30, precheck 8/8, try-guard 21/21. One honest limit:
+the harnesses stub the wallet, so the live extension handshake with the
+renamed Varial extension still wants one real tap from Will's browser
+(Connect on the live site) before submission.

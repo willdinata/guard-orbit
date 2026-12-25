@@ -16,7 +16,7 @@
  *  - every login, register and logout reloads the page (Minju's
  *    review Dec 2026: without the reload, the previous account's
  *    in-memory vault — same "myvault" id for every account — and its
- *    Freighter connection survive a same-tab account switch, and the
+ *    Varial Wallet connection survive a same-tab account switch, and the
  *    new account sees the old account's vault)
  *
  * Run from the repo root:  node scripts/test-auth.cjs

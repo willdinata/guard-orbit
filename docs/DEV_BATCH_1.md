@@ -57,7 +57,7 @@ from his phone. All times WIB, all commits on `master` of
   localStorage only; demo account `test` still works (`5d473bc`).
 
 ### 5. Self-serve "Create my vault" (18:08–19:45)
-- Connect Freighter → testnet funds checklist → signatures → My
+- Connect Varial Wallet → testnet funds checklist → signatures → My
   vault → fund it. Branch `feature/create-my-vault` (`c7808cf`),
   merged cleanly (`cca7ba4`).
 - **Per-account empty state (19:21–19:30):** a new account no longer
@@ -88,7 +88,7 @@ from his phone. All times WIB, all commits on `master` of
   "Pay to" picker fed by the live allowlist.
 - **Remove button** (`939217f`, `?v=6`): every allowlist row has an
   owner-only Remove (`remove_recipient`, simulated first, signed in
-  Freighter).
+  Varial Wallet).
 
 ### 8. Demo vaults hidden + plain-words errors (20:54–21:0x)
 - Demo chips (Vault #2/#7/#8/#9) hidden for every account except the
@@ -96,7 +96,7 @@ from his phone. All times WIB, all commits on `master` of
   (`c39f0d3`, `app.js?v=7`).
 - Contract errors translated into plain words (`friendlyContractError`,
   codes 1–16); #9 gets a fund hint (`75d69fa`, `soroban?v=7`).
-- **Will's correction (21:12):** GCN4…6SLZ (his own Freighter wallet)
+- **Will's correction (21:12):** GCN4…6SLZ (his own Varial Wallet)
   IS his intended merchant — GDUH…WNKX is only the demo merchant.
   Minju's earlier advice to remove GCN4 was wrong, and is retracted.
 
@@ -148,7 +148,7 @@ headroom left; the cap resets 07:00 WIB, 22 Dec 2026.
 ## Also proven earlier in the day
 
 - Vault #2 built by Will himself (init/guard/allowlist signed in
-  Freighter), $1/$3/$5 pays, daily-cap test (third $5 blocked #7).
+  Varial Wallet), $1/$3/$5 pays, daily-cap test (third $5 blocked #7).
 - Vault #7 (Phase 7 guard) + Vault #8 (absolute price band
   $0.95–$1.05, forced `out_of_band` block + recovery).
 - Vault #9 session keys: grant, agent pay $1 signed by the agent key,

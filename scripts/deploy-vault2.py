@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Deploy Vault #2 — a SECOND guarded-wallet vault, owned by Will's own
-Freighter address (Stellar TESTNET).
+Varial Wallet address (Stellar TESTNET).
 
 IMPORTANT ownership fact (read the contract first): `init(owner, ...)`
 takes an arbitrary owner address BUT calls `owner.require_auth()`. So a
 vault owned by Will can ONLY be initialized by Will himself, signing in
-Freighter. The deployer (guarded-owner) CANNOT init it for him. This script
+Varial Wallet. The deployer (guarded-owner) CANNOT init it for him. This script
 therefore deploys the contract ONLY — it stays uninitialized until Will
 completes "Set up this vault" on the website (init + set_guard +
 add_recipient, all signed by him). Funding (100 USDC) happens separately
@@ -53,7 +53,7 @@ def main() -> int:
     print(f"VAULT #2 (uninitialized, owner-to-be {WILL}): {vault_id}")
     print("NEXT: fund it with 100 USDC (separate step), then Will initializes")
     print("it on the website (init + set_guard + add_recipient, signed by him")
-    print("in Freighter). The funds sit in the vault's SAC balance and can")
+    print("in Varial Wallet). The funds sit in the vault's SAC balance and can")
     print("only move once he has initialized it.")
     return 0
 

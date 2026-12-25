@@ -87,7 +87,7 @@ Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true }
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.GUARDED_VAULTS = [];
 globalThis.guardedSelectedVaultId = "vault2";
-// freighter-api posts window messages to talk to the extension; in Node
+// varial-sdk posts window messages to talk to the extension; in Node
 // there is none, so the call is a no-op and its promise never resolves —
 // trySilentReconnect is fire-and-forget, so the test does not wait on it.
 // (Without this stub the call throws a TypeError to stderr.)
@@ -103,7 +103,7 @@ await import(new URL("../website/create-vault.bundle.js", import.meta.url));
 check("bundle loads, __guardedCreateVaultReady set", globalThis.__guardedCreateVaultReady === true);
 // The signing bundle (soroban.bundle.js) loads in the same stubbed DOM:
 // its init() wires Connect / Pay / Add-recipient / Deposit and sets
-// __guardedPayReady. Freighter calls inside it post window messages
+// __guardedPayReady. Varial Wallet calls inside it post window messages
 // (stubbed to a no-op) and never resolve — trySilentReconnect is
 // fire-and-forget, so the import does not hang.
 await import(new URL("../website/soroban.bundle.js", import.meta.url));
@@ -113,7 +113,7 @@ const connectBtn = el("cv-connect-btn");
 const createBtn = el("cv-create-btn");
 check("Connect button has exactly 1 click handler", (connectBtn._handlers.click || []).length === 1);
 check("Create button has exactly 1 click handler", (createBtn._handlers.click || []).length === 1);
-check("Create button starts disabled (no Freighter yet)", createBtn.disabled === true);
+check("Create button starts disabled (no Varial Wallet yet)", createBtn.disabled === true);
 for (let i = 1; i <= 4; i++) {
   check("step " + i + " starts as todo", el("cv-step-" + i).className === "cv-step todo");
 }

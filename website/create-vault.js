@@ -63,9 +63,10 @@
  *   Varial Wallet installed. When Varial Wallet is absent, the page says so
  *   plainly and never shows a fake create button.
  *
- * @stellar/freighter-api@6.0.2 is deprecated upstream in favour of
- * @stellar/varial-sdk (bug fixes continue). Pinned here because its API
- * is the documented one; revisit if it stops working.
+ * Uses `@stellar/varial-sdk@7.0.0` — the renamed freighter-api (same five
+ * functions, same extension channel; the SDK still talks to
+ * `window.freighter`). Swapped 26 Dec 2026; the old
+ * `@stellar/freighter-api@6.0.2` import is gone.
  */
 import * as StellarSdk from "@stellar/stellar-sdk";
 import {
@@ -74,7 +75,7 @@ import {
   getAddress,
   getNetwork,
   signTransaction,
-} from "@stellar/freighter-api";
+} from "@stellar/varial-sdk";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const HORIZON_URL = "https://horizon-testnet.stellar.org";

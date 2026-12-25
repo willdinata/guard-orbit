@@ -3,7 +3,7 @@
 
 SAC transfer owner -> Vault #2. The vault is uninitialized until Will
 completes the website setup step (init + set_guard + add_recipient,
-signed by him in Freighter); the funds sit in the vault's SAC balance
+signed by him in Varial Wallet); the funds sit in the vault's SAC balance
 and can only move after that. Verifies the vault balance live afterwards.
 
 Testnet only. Secrets are derived in-memory from the CLI identity seed

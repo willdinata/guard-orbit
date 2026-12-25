@@ -3,7 +3,7 @@
 Static wallet-style page for the project: one centered wallet card with the
 live vault balance, limits, allowlist, activity, and the price guard.
 Plain HTML + CSS + JS, no backend, no secrets, no keys. Four vaults, with a
-selector in the Pay section (default: Vault #2, Will's own Freighter vault):
+selector in the Pay section (default: Vault #2, Will's own Varial Wallet vault):
 Vault #2 (`CBPNHMCBKJ7B4MZER7ZPASNWVCFJZNFFH3MNEME2VXN4XQKIY6YCNC2Z`,
 owner `GCN4…SLZ`), Vault #7 (`CDGSYZ72HPEUFCJH2W7FWUN4K3S4YZXTUG6YZ2NF4YQVRH5FHOQYVVOP`,
 owner `GAFT…SJ3`), Vault #8 (`CBXTFSOQHWCMAYGKKVILLIRMYOLJIH2Z5T66MYAVONG3XGRBEDDHNVIB`,
@@ -15,7 +15,7 @@ read-only). The balance card, limits, activity, guard line, and contract
 version all follow the selected vault. The live Activity feed labels
 `agent_pay` / `grant_agent` / `revoke_agent` calls and merges the agent
 account's ops, so agent-signed pays show up too. The website's Pay
-stays owner-only via Freighter (Freighter holds the owner key, not the
+stays owner-only via Varial Wallet (Varial Wallet holds the owner key, not the
 agent key) — there is no agent-pay button, and the agent section says so.
 
 ## Signing bundle — no CDN at runtime
@@ -24,7 +24,7 @@ agent key) — there is no agent-pay button, and the agent section says so.
 `create-vault.js` is the source for the self-serve deploy flow;
 `create-vault.bundle.js` is what the page loads for it. Both bundles are
 built with esbuild and contain `@stellar/stellar-sdk`
-(17.5.0) + `@stellar/freighter-api` (6.0.2) — no esm.sh import at runtime.
+(17.5.0) + `@stellar/varial-sdk` (7.0.0) — no esm.sh import at runtime.
 This was the fix for 21 Dec 2026, when the esm.sh imports failed to load
 on Will's phone over slow LTE within the page's 10s watchdog and the
 Connect button was dead. The watchdog now says "still loading" at 60s
@@ -43,30 +43,30 @@ cleanly in Node with DOM stubs (`__guardedPayReady === true`,
 `__guardedCreateVaultReady === true`)
 and serve 200 from a local server with all other site files.
 
-## Pay (Freighter, testnet, owner only) — `soroban.js`
+## Pay (Varial Wallet, testnet, owner only) — `soroban.js`
 
-The page has a real Pay flow: connect Freighter, pick an amount
+The page has a real Pay flow: connect Varial Wallet, pick an amount
 ($1 / $3 / $5 USDC — 0.01 USDC was too small, changed 21 Dec 2026 at
 Will's word), and if the connected address is the selected vault's
 owner, pay that amount to the merchant through the vault's guarded
 `pay` — built with `@stellar/stellar-sdk`, simulated first, signed in
-Freighter (`@stellar/freighter-api` 6.0.2), submitted to Soroban
+Varial Wallet (`@stellar/varial-sdk` 7.0.0), submitted to Soroban
 testnet RPC, with the real tx hash or the real revert/auth error
 shown. $5 is the per-tx cap, so every choice fits the policy.
 
 Owner-only is not a UI choice — the contract requires the owner's
-signature (`owner.require_auth()`), so a visitor's Freighter address
+signature (`owner.require_auth()`), so a visitor's Varial Wallet address
 cannot pay from the selected vault; the page says so plainly instead of
-showing a fake pay button. Without Freighter installed, the page says
+showing a fake pay button. Without Varial Wallet installed, the page says
 so too. Verified: the JS tx-construction + simulation path was proven
 in Node with the same SDK calls (tx builds, simulate returns no error,
-ledger 6355093 for Vault #7). The Freighter extension handshake itself
+ledger 6355093 for Vault #7). The Varial Wallet extension handshake itself
 was NOT testable in this VM (no extension exists there) — try it in a
-real browser with Freighter installed.
+real browser with Varial Wallet installed.
 
 ## Try the guard — no signing needed (`soroban.js`, "Try the guard" card)
 
-Any visitor — including a judge with no Freighter installed — can run a
+Any visitor — including a judge with no Varial Wallet installed — can run a
 real simulation against the selected vault and see the guard decide.
 Scenarios: **Pay $1**, **Pay $5**, **Pay $25** (simulated `pay` with the
 vault owner as source) and, on Vault #9 only, **Agent pay $1** (simulated
@@ -82,7 +82,7 @@ with the blocked reason read from the simulation's own `blocked` event
 Simulation only: the invocation is built exactly as a real pay would
 be (same vault, same source account), simulated with
 `server.simulateTransaction()`, and never assembled, signed, or
-submitted. The try-guard code path never calls Freighter (no
+submitted. The try-guard code path never calls Varial Wallet (no
 `isConnected` / `requestAccess` / `getAddress` / `signTransaction`) and
 never calls `sendTransaction` — asserted by `scripts/test-try-guard.mjs`.
 A blocked simulation has no tx hash: a Soroban revert is never
@@ -113,7 +113,7 @@ the deployer cannot do it for him (proven by simulation: the same init
 simulated from the deployer returns an auth entry for Will's address,
 `GCN4…SLZ`). On the website, with Vault #2 selected and connected as
 its owner, the “Set up this vault” button runs init + set_guard +
-add_recipient — each simulated first, then signed in Freighter (3
+add_recipient — each simulated first, then signed in Varial Wallet (3
 signatures) and submitted. Until then Vault #2 cannot pay at all: its
 guard is unconfigured, so every pay fails closed with Error #12
 (also proven by simulation, source = Will).
@@ -121,7 +121,7 @@ guard is unconfigured, so every pay fails closed with Error #12
 ## Create your own vault — “Create my vault” (`create-vault.js`)
 
 Any visitor can deploy their own vault from the website — no CLI, no
-deployer key, no asking Will. Connect Freighter (testnet, fail-closed
+deployer key, no asking Will. Connect Varial Wallet (testnet, fail-closed
 network check, same as Pay), and the page reads the visitor's testnet
 XLM live from Horizon: under ~1 XLM it shows the friendbot link
 prefilled with their address instead of a button that would fail.
@@ -181,7 +181,7 @@ first real vault creation is proven live — Will created his own vault
 from his phone on 21 Dec 2026 (~20:22 WIB, ledger 6367138). NOT
 verified yet: adding a recipient from the phone (the new
 add-recipient flow) — the VM's egress proxy denies POST to
-`soroban-testnet.stellar.org` in this session, and no Freighter
+`soroban-testnet.stellar.org` in this session, and no Varial Wallet
 extension exists there. The first real add (by Will, on his phone) is
 the end-to-end proof; until then the draft says so plainly instead of
 claiming it.

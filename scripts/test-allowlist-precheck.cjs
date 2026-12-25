@@ -1,6 +1,6 @@
 // Offline harness for website/soroban.js: add/remove recipient
 // pre-checks the live allowlist BEFORE building any transaction
-// (website fix #4, 25 Dec 2026). No network, no Freighter, no signing:
+// (website fix #4, 25 Dec 2026). No network, no Varial Wallet, no signing:
 // the ES imports are replaced with stubs, and buildTx is swapped
 // in-context for a sentinel throw so a "proceed" case proves the flow
 // reached the build stage. Run from the repo root:
@@ -89,7 +89,7 @@ vm.createContext(sandbox);
 // Replace the two ES imports with the stubs (soroban.js is bundled
 // with esbuild for the page; the harness runs the source directly).
 const src = fs.readFileSync(path.join(ROOT, "website", "soroban.js"), "utf8");
-const importBlock = /import \* as StellarSdk from "@stellar\/stellar-sdk";\s*import \{[^}]*\} from "@stellar\/freighter-api";/;
+const importBlock = /import \* as StellarSdk from "@stellar\/stellar-sdk";\s*import \{[^}]*\} from "@stellar\/varial-sdk";/;
 if (!importBlock.test(src)) { console.log("FAIL  import block not found — harness out of date"); process.exit(1); }
 const patched = src.replace(importBlock,
   "const StellarSdk = globalThis.__stubs.StellarSdk;\n" +
@@ -107,14 +107,14 @@ function check(name, ok, extra) {
 
 (async () => {
   const status = () => el("add-recipient-status").textContent;
-  // 1. Add an already-listed recipient: blocked before Freighter.
+  // 1. Add an already-listed recipient: blocked before Varial Wallet.
   fireAllowlist([MERCHANT]);
   el("add-recipient-address").value = MERCHANT;
   el("add-recipient-note").value = "Merchant";
   calls.length = 0;
   await vm.runInContext("addRecipient({ preventDefault: function () {} })", sandbox);
   check("add existing: blocked with 'already on this vault's allowlist'", status().includes("already on this vault's allowlist"), status());
-  check("add existing: Freighter never called", calls.length === 0, calls.join(","));
+  check("add existing: Varial Wallet never called", calls.length === 0, calls.join(","));
 
   // 2. Add a NEW recipient: passes the pre-check, reaches buildTx.
   freighter.__mode = "owner";
@@ -127,13 +127,13 @@ function check(name, ok, extra) {
   check("add new: reaches buildTx (sentinel)", status().includes("SENTINEL_BUILD"), status());
   check("add new: getAddress called once", calls.filter((c) => c === "getAddress").length === 1, calls.join(","));
 
-  // 3. Remove a non-member: blocked before Freighter.
+  // 3. Remove a non-member: blocked before Varial Wallet.
   freighter.__mode = "reject";
   fireAllowlist([OTHER]);
   calls.length = 0;
   await sandbox.window.guardedRemoveRecipient(MERCHANT);
   check("remove non-member: blocked with 'is not on this vault's allowlist'", status().includes("is not on this vault's allowlist"), status());
-  check("remove non-member: Freighter never called", calls.length === 0, calls.join(","));
+  check("remove non-member: Varial Wallet never called", calls.length === 0, calls.join(","));
 
   // 4. Remove a member: passes the pre-check, reaches buildTx.
   freighter.__mode = "owner";

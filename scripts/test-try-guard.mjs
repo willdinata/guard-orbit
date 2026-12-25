@@ -3,7 +3,7 @@
  *
  * Loads the BUILT bundle (website/soroban.bundle.js) in Node with DOM
  * stubs and runs the scenarios against the LIVE testnet — simulation
- * only, nothing signed or submitted. A judge with no Freighter gets
+ * only, nothing signed or submitted. A judge with no Varial Wallet gets
  * exactly this path, so this test exercises the real one.
  *
  * Run from the repo root:  node scripts/test-try-guard.mjs
@@ -20,10 +20,10 @@
  *    pass is the correct expectation instead)
  *  - every verdict shows the live guard data (both feed prices) and the
  *    "Simulation only" footer
- *  - the try-guard code path never calls Freighter: static check on the
+ *  - the try-guard code path never calls Varial Wallet: static check on the
  *    source section (no signTransaction / sendTransaction / requestAccess
  *    / isConnected / getAddress) — and behaviourally, every run above
- *    succeeds in Node, where no Freighter extension exists at all
+ *    succeeds in Node, where no Varial Wallet extension exists at all
  *  - the band note in index.html links the real Vault #8 proof txs
  */
 import { readFileSync } from "node:fs";
@@ -68,7 +68,7 @@ const TRY_BUTTONS = ["pay1", "pay5", "pay25", "agent1"].map((scenario) => {
 });
 const windowHandlers = {};
 globalThis.window = globalThis;
-// freighter-api reads window.location.origin at import time (its silent
+// varial-sdk reads window.location.origin at import time (its silent
 // reconnect path); a real browser always has it — stub it so the Node
 // run stays clean instead of printing its caught TypeError to stderr.
 globalThis.location = { origin: "http://localhost" };
@@ -165,7 +165,7 @@ await clickTry("pay1");
   }
 }
 
-// Static check: the try-guard code path never touches Freighter and never
+// Static check: the try-guard code path never touches Varial Wallet and never
 // submits. Extract the try-guard section of soroban.js (banner comment to
 // the Vault #2 setup comment) and assert the forbidden identifiers are
 // absent while simulateTransaction is present.

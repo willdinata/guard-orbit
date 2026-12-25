@@ -1,6 +1,6 @@
 # Submission checklist — Guard Orbit (Stellar Hacks: Full Orbit)
 
-- **Submit: 26 Dec 2026** (Will's plan, moved up from 27 Dec). **Deadline: 30 Dec 2026, 03:00 WIB** (29 Dec 20:00 UTC).
+- **Submit: 26 Dec siang** — Will reads and understands the draft first (plan moved up from 27 Dec). **Deadline: 30 Dec 2026, 03:00 WIB** (29 Dec 20:00 UTC).
 - **Repo:** https://github.com/willdinata/guard-orbit — public, branch master.
 - **Live site:** https://guardorbit.vercel.app — verified HTTP 200 on 26 Dec 2026, current versions (app.js?v=13, auth.js?v=12, soroban.bundle.js?v=13, create-vault.bundle.js?v=11, style.css?v=9, dashboard.js?v=4).
 - **Draft:** `docs/SUBMISSION_DRAFT.md` — cleaned 26 Dec 2026: pure submission text now, nothing in it is addressed to Will. All process notes for Will live in this checklist.

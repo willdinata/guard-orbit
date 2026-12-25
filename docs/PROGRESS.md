@@ -1321,7 +1321,6 @@ and still talks to the extension over the same `window.freighter` channel
 varial-sdk 7.0.0, bundles rebuilt (no esm.sh), `soroban.bundle.js?v=13`,
 `create-vault.bundle.js?v=11`. The precheck harness needed its import-block
 regex updated to match. All harnesses green after the swap: smoke 91, auth
-12/12, app allowlist 30/30, precheck 8/8, try-guard 21/21. One honest limit:
-the harnesses stub the wallet, so the live extension handshake with the
-renamed Varial extension still wants one real tap from Will's browser
-(Connect on the live site) before submission.
+12/12, app allowlist 30/30, precheck 8/8, try-guard 21/21. **Live proof
+26 Dec 2026 ~02:34 WIB: Will connected Varial Wallet on the live site —
+the handshake works with varial-sdk 7.0.0. Swap fully proven.**

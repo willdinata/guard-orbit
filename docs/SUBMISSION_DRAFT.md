@@ -2,9 +2,9 @@
 
 > **Status: draft only.** Do NOT submit, register, push to GitHub, or do KYC
 > from this file.
-> Last updated: **25 Dec 2026**, HEAD `3d5f69a` — rewritten for the live
-> website (live-site judges' path first, create-vault proven live).
-> Submit planned **27 Dec 2026** (Will).
+> Last updated: **26 Dec 2026**, HEAD `d4623d9` — video link added to the
+> draft (Unlisted, https://youtu.be/OlONvrFIufo).
+> Submit planned **26 Dec 2026** (Will, changed from 27 Dec).
 > Deadline: **29 Dec 2026, 20:00 UTC**. Hackathon: Stellar Hacks: Full Orbit,
 > DoraHacks, submissions 14–29 Dec 2026, $10,000 in XLM for the top 10.
 > Judging: Working product 30 / Innovation 25 / Market fit 25 / Code quality 20.
@@ -275,5 +275,5 @@ Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIu
 1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
 2. Demo video — DONE 26 Dec 2026: recorded and uploaded as Unlisted, https://youtu.be/OlONvrFIufo (post text: `docs/YOUTUBE_POST.md`).
 3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
-4. Submit on DoraHacks **27 Dec 2026** (Will's plan) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
+4. Submit on DoraHacks **26 Dec 2026** (Will's plan, moved up from 27 Dec) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
 5. Confidentiality (open since 21 Dec): the repo and site are already public. Video visibility DECIDED 26 Dec 2026 — Unlisted. Remaining: whether the demo account stays on the site.

@@ -2,8 +2,9 @@
 
 > **Status: draft only.** Do NOT submit, register, push to GitHub, or do KYC
 > from this file.
-> Last updated: **26 Dec 2026**, HEAD `d4623d9` — video link added to the
-> draft (Unlisted, https://youtu.be/OlONvrFIufo).
+> Last updated: **26 Dec 2026**, HEAD `e86628c` — brand clean-up: no Exponent,
+> no model brand, wallet renamed Freighter → Varial Wallet, SDK swapped to
+> `@stellar/varial-sdk` 7.0.0 (live connect proven by Will).
 > Submit planned **26 Dec 2026** (Will, changed from 27 Dec).
 > Deadline: **29 Dec 2026, 20:00 UTC**. Hackathon: Stellar Hacks: Full Orbit,
 > DoraHacks, submissions 14–29 Dec 2026, $10,000 in XLM for the top 10.
@@ -62,7 +63,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
 - A live dashboard showing vault balance, caps, live oracle prices with
   ages, deviation, guard verdict, and an append-only audit log (39 entries, including 4 clearly-marked simulations with outcome `simulated` and no tx hash).
 - 127/127 tests pass (cargo 50/50, merchant 21/21, dashboard 33/33, agent-connector 23/23).
-- Website harnesses at HEAD: create-vault smoke 90/90, app allowlist 29/29, auth 12/12 (incl. reload on every login/register/logout, demo reset on every demo login/logout).
+- Website harnesses at HEAD: create-vault smoke 91/91, app allowlist 30/30, auth 12/12 (incl. reload on every login/register/logout, demo reset on every demo login/logout), allowlist pre-check 8/8, try-guard 21/21.
 - **Price-band proof (Vault #8, 21 Dec 2026):** good pay $5
   (`976b9bc2…`, ledger 6363518) with both feeds inside the $0.95–$1.05
   band; forced block by tightening the band to $0.90–$0.95
@@ -120,7 +121,8 @@ vault ended at 1.00 USDC, spent 19.00/20 for the day. A first vault
 The allowlist starts empty; the owner adds/removes recipients with a note,
 the page reads the live allowlist with `get_allowlist`, and Pay pays the
 recipient chosen in its "Pay to" picker. Website harnesses at HEAD:
-create-vault smoke 90/90, app allowlist 29/29, auth 12/12.
+create-vault smoke 91/91, app allowlist 30/30, auth 12/12, allowlist
+pre-check 8/8, try-guard 21/21.
 
 Honest limits, stated in the README: the merchant's HTTP layer is a plain
 `POST /buy` trigger, not a spec x402/MPP flow — those protocols settle by
@@ -134,7 +136,7 @@ works in any browser.
 
 ## Repository
 
-**GitHub URL: https://github.com/willdinata/guard-orbit** (public, pushed 21 Dec 2026, commit `b50e9b7`).
+**GitHub URL: https://github.com/willdinata/guard-orbit** (public, HEAD `e86628c`, pushed 26 Dec 2026).
 
 ## Contract IDs and transaction hashes (Stellar testnet)
 
@@ -265,17 +267,17 @@ Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIu
 
 | Requirement | Status | Evidence / note |
 |---|---|---|
-| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, commit `3d5f69a` (25 Dec 2026). |
+| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, HEAD `e86628c` (26 Dec 2026). |
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vaults, merchant, dashboard, replay — proven on testnet 17 Dec 2026; live website with create-vault, SAC deposit, live allowlist and demo login proven from a phone 21 Dec 2026; reload-on-every-transition 25 Dec 2026. |
 | Demo video (optional) | **DONE** | Recorded and uploaded 26 Dec 2026 — https://youtu.be/OlONvrFIufo (Unlisted). Shows the current product on the live website. Post text: `docs/YOUTUBE_POST.md`. |
-| Only work done 14–29 Dec 2026 counts | **MET** | All work 17–25 Dec 2026 (Phases 1–7, website, create-vault, deposit, review fixes). |
+| Only work done 14–29 Dec 2026 counts | **MET** | All work 17–26 Dec 2026 (Phases 1–7, website, create-vault, deposit, review fixes, brand clean-up, SDK swap). |
 | Testnet only, no real funds | **MET** | Stated in README; no mainnet use anywhere. |
 
 ## Before submitting (Will's steps)
 
-1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
+1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `e86628c`) — no push needed.
 2. Demo video — DONE 26 Dec 2026: recorded and uploaded as Unlisted, https://youtu.be/OlONvrFIufo (post text: `docs/YOUTUBE_POST.md`).
 3. Decide the open product questions: (a) Independent code-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
 4. Submit on DoraHacks **26 Dec 2026** (Will's plan, moved up from 27 Dec) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).

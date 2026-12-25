@@ -1,16 +1,3 @@
-# DoraHacks submission — DRAFT (not submitted)
-
-> **Status: draft only.** Do NOT submit, register, push to GitHub, or do KYC
-> from this file.
-> Last updated: **26 Dec 2026**, HEAD `e86628c` — brand clean-up: no Exponent,
-> no model brand, wallet renamed Freighter → Varial Wallet, SDK swapped to
-> `@stellar/varial-sdk` 7.0.0 (live connect proven by Will).
-> Submit planned **26 Dec 2026** (Will, changed from 27 Dec).
-> Deadline: **29 Dec 2026, 20:00 UTC**. Hackathon: Stellar Hacks: Full Orbit,
-> DoraHacks, submissions 14–29 Dec 2026, $10,000 in XLM for the top 10.
-> Judging: Working product 30 / Innovation 25 / Market fit 25 / Code quality 20.
-> Only work done 14–29 Dec 2026 counts.
-
 ## Project title
 
 **Guard Orbit — a fail-closed agent wallet for Stellar**
@@ -274,11 +261,3 @@ Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIu
 | Demo video (optional) | **DONE** | Recorded and uploaded 26 Dec 2026 — https://youtu.be/OlONvrFIufo (Unlisted). Shows the current product on the live website. Post text: `docs/YOUTUBE_POST.md`. |
 | Only work done 14–29 Dec 2026 counts | **MET** | All work 17–26 Dec 2026 (Phases 1–7, website, create-vault, deposit, review fixes, brand clean-up, SDK swap). |
 | Testnet only, no real funds | **MET** | Stated in README; no mainnet use anywhere. |
-
-## Before submitting (Will's steps)
-
-1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `e86628c`) — no push needed.
-2. Demo video — DONE 26 Dec 2026: recorded and uploaded as Unlisted, https://youtu.be/OlONvrFIufo (post text: `docs/YOUTUBE_POST.md`).
-3. Decide the open product questions: (a) Independent code-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
-4. Submit on DoraHacks **26 Dec 2026** (Will's plan, moved up from 27 Dec) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
-5. Confidentiality (open since 21 Dec): the repo and site are already public. Video visibility DECIDED 26 Dec 2026 — Unlisted. Remaining: whether the demo account stays on the site.

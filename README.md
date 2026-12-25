@@ -98,17 +98,17 @@ anyone can replay it.
 | Criterion (points) | What to look at | Proof |
 |---|---|---|
 | Working product (30) | Run the one-command demo below, or open the dashboard | Real testnet pays + blocks, tx hashes in the table below |
-| Innovation (25) | The fail-closed price guard — no price, no payment | Exponent S38 story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
+| Innovation (25) | The fail-closed price guard — no price, no payment | Failure-mode story below; guard design in [`docs/PRICE_GUARD.md`](docs/PRICE_GUARD.md) |
 | Market fit (25) | An agent wallet that cannot spend on a stale price — the failure that loses real money in production agent wallets | Policy + guard + audit log, all enforced on-chain |
 | Code quality (20) | `cargo test` + merchant + dashboard tests, all green from a fresh clone | 127/127 tests (see below); clone-fresh verification in [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
 ## Why it matters
 
-This guard targets a real failure mode. In Exponent's S38 bug, a missing
-price entry caused the vault to **skip** its NAV-drift checks and mint at a
-cached price — the check silently did nothing, and money moved on stale data.
-The same class of bug — "no price, so skip the check" — is exactly what this
-wallet refuses to do: no price, no payment. The guard is check 0 of `pay`,
+This guard targets a real failure mode. When a price entry is missing, a
+vault can **skip** its checks and settle at a cached price — the check
+silently does nothing, and money moves on stale data. The same class of bug
+— "no price, so skip the check" — is exactly what this wallet refuses to do:
+no price, no payment. The guard is check 0 of `pay`,
 before revoked / expiry / policy, and it reverts with
 `Error(Contract, #12)` (`PriceGuardBlocked`) plus a `blocked:price` event
 naming the reason (`missing`, `stale`, `deviation`, …).

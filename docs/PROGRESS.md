@@ -143,7 +143,7 @@ Full results in `docs/PRICE_GUARD.md`. Headlines (probe time unix ~1797449600):
 ### Design (see `docs/PRICE_GUARD.md`)
 
 - **Guard logic lives inside the vault contract**, not a separate `contracts/price_guard/` contract: one deploy, one auth/storage/events surface; the guard's only external calls are vault → oracle reads either way. A separate guard contract would add a vault → guard hop for zero reuse benefit.
-- `pay` runs `check_price_guard` as check 0, before revoked/expiry/policy. Any failure reverts with new `Error::PriceGuardBlocked` (12) and emits `blocked:price` with a reason symbol (`unconfigured`, `missing`, `call_failed`, `stale`, `nonpositive`, `deviation`). A missing price entry **blocks — never skips** (the Exponent S38 mode). Both oracle calls go through `try_invoke_contract`, so a trapping callee becomes a block, not a host-error abort.
+- `pay` runs `check_price_guard` as check 0, before revoked/expiry/policy. Any failure reverts with new `Error::PriceGuardBlocked` (12) and emits `blocked:price` with a reason symbol (`unconfigured`, `missing`, `call_failed`, `stale`, `nonpositive`, `deviation`). A missing price entry **blocks — never skips** (the missing-price failure mode). Both oracle calls go through `try_invoke_contract`, so a trapping callee becomes a block, not a host-error abort.
 - Normalisation: Reflector 14-decimal price ÷ 10⁶ → 8 decimals; RedStone U256 8-decimal price via `to_u128` (overflow → block); RedStone ms timestamps ÷ 1,000 → seconds. Deviation is checked against the mean price in integer math.
 - Owner-settable: `set_guard(feed_a, feed_b)` installs the feeds with defaults; `set_guard_params(max_staleness, max_deviation_bps)` tunes them (`max_deviation_bps > 10000` rejected). An unconfigured vault cannot pay at all — there is no "guard off" state that pays. `get_guard` view added.
 - **Unit tests: 21/21 pass** (`cargo test`) — the 13 Phase 1–2 tests (their `setup()` now wires fresh mock oracles, since the guard is fail-closed; assertions unchanged) plus 8 new guard tests with mock oracles (`MockReflector` SEP-40, `MockRedStone` adapter, ledger-time-relative timestamps, no live calls): good price passes, stale blocks (+ restore unblocks), missing Reflector price (`None`) blocks, missing RedStone feed (contract without the function) blocks, divergent prices block (+ restore unblocks), unconfigured guard blocks, `max_deviation_bps = 0` blocks then restoring 200 passes, guard + policy together (good price but over-cap still blocks; stale price but otherwise-valid pay still blocks).
@@ -221,7 +221,7 @@ Phase 5 started early (planned 27 Dec) because Phase 4 finished early. Two paral
 
 ### Phase 5A — DONE, committed `dc96f1c` (no push, no submit, no KYC)
 
-- README.md rewritten for judges: what it is, Exponent S38 story in plain words, guard+policy, one-command demo replay front and centre, contract IDs + 5 settled tx hashes, status through Phase 4, honest real-vs-mocked section.
+- README.md rewritten for judges: what it is, missing-price failure-mode story in plain words, guard+policy, one-command demo replay front and centre, contract IDs + 5 settled tx hashes, status through Phase 4, honest real-vs-mocked section.
 - New `docs/SUBMISSION_DRAFT.md`: title "Guarded Agent Wallet — a fail-closed agent wallet for Stellar", pitch "An agent wallet that pays only when the price check passes — and refuses to pay when the price is missing, stale, or disputed." Checklist: public repo PENDING (GitHub push is Will's step, no URL fabricated), runs on testnet with contract IDs/tx hashes MET, clear run instructions MET, demo video PENDING (script ready, not recorded), only work 14–29 Dec MET.
 - New `docs/DEMO_SCRIPT.md`: 2-minute script, 5 shots in order (dashboard idea → good pay → forced block → recovery pay → merchant + audit log), exact commands, RedStone staleness caveat (wait for a fresh tick; fallback loosen to 14400 s only if said on camera, then restore 7200 s).
 - **Merchant / x402-MPP truth, verified in code (`merchant/server.py`, `scripts/merchant-buy.py`): the merchant buy DOES go through the vault** — `do_buy()` calls vault `pay` via `testnet-invoke.py`, then verifies the tx on Horizon before answering (live buy tx `ced7ddd3…`, ledger 6285340). It is NOT a spec x402 `402` flow and NOT an MPP Charge flow — deliberately: both protocols settle by direct SAC transfer from the payer's own account, which would bypass the vault entirely (no `pay()`, so no guard, no allowlist, no caps). README + draft state this plainly. OZ `stellar-accounts` was NOT adopted (SDK 28 pin vs repo SDK 30, no allowlist/cap-delay policies) — also stated plainly.
@@ -624,7 +624,7 @@ with the Phase 7 proof once Vault #7 lands.
   `style.css`, `app.js`, `vercel.json`, `README.md`). Plain HTML/CSS/JS, no
   build step, no backend, no keys, no signing flow, no connect-wallet
   button. Sections: hero, how it works (policy + guard), live status,
-  proven on testnet (7 tx hashes), why it matters (Exponent S38), how to
+  proven on testnet (7 tx hashes), why it matters (missing-price failure mode), how to
   run, honest limits, footer.
 - Live panel finding (verified, not assumed): Horizon's account endpoint
   REJECTS contract IDs (400, "Account ID must start with G"), so the

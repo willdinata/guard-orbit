@@ -74,9 +74,9 @@ Any failure reverts with `Error::PriceGuardBlocked` (12) and emits a
 `blocked:price` event whose data is the reason symbol
 (`unconfigured`, `missing`, `call_failed`, `stale`, `nonpositive`,
 `deviation`, `out_of_band`).
-A missing price entry **blocks** — this is the Exponent S38 failure mode
-(missing price entry skipping NAV-drift checks, minting at a cached price),
-and the whole point of the guard.
+A missing price entry **blocks** — the failure mode is a missing price entry
+skipping the checks and settling at a cached price, and the whole point of
+the guard is to refuse exactly that.
 
 Per payment, with `now` = ledger timestamp (seconds):
 

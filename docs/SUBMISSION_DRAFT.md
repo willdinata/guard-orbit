@@ -45,9 +45,9 @@ holds testnet USDC and enforces two layers before any payment settles:
   when both feeds agree — the check that catches two feeds wrong
   together.
 
-This targets a real failure mode: in Exponent's S38 bug, a missing price
-entry caused a vault to skip its NAV-drift checks and mint at a cached
-price. This wallet refuses to do that — no price, no payment.
+This targets a real failure mode: when a price entry is missing, a vault
+can silently skip its checks and settle at a cached price. This wallet
+refuses to do that — no price, no payment.
 
 What is proven live on Stellar testnet (all verified on Horizon):
 

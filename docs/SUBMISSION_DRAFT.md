@@ -66,8 +66,7 @@ What is proven live on Stellar testnet (all verified on Horizon):
   $1 (`bd2cb31e…`, ledger 6364019); re-grant; and a $1 agent pay
   through the MCP server in agent mode (`e519c863…`, ledger 6364053).
 
-**Product surface (added 21 Dec 2026, after Will put the submission on
-hold to build the product first):** an MCP server (`agent_connector/`)
+**Product surface (added 21 Dec 2026):** an MCP server (`agent_connector/`)
 exposes the vault as four real tools — `get_balance`, `get_guard_status`,
 `get_limits`, `pay` — so an agent connects with no API key (it runs the
 server, which signs with the owner's local key). Proven live via MCP:
@@ -123,7 +122,7 @@ works in any browser.
 
 ## Repository
 
-**GitHub URL: https://github.com/willdinata/guard-orbit** (public, HEAD `e86628c`, pushed 26 Dec 2026).
+**GitHub URL: https://github.com/willdinata/guard-orbit** (public, branch master).
 
 ## Contract IDs and transaction hashes (Stellar testnet)
 
@@ -254,7 +253,7 @@ Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIu
 
 | Requirement | Status | Evidence / note |
 |---|---|---|
-| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master, HEAD `e86628c` (26 Dec 2026). |
+| Public GitHub/GitLab/Bitbucket repo | **MET** | Public repo https://github.com/willdinata/guard-orbit, branch master. |
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vaults, merchant, dashboard, replay — proven on testnet 17 Dec 2026; live website with create-vault, SAC deposit, live allowlist and demo login proven from a phone 21 Dec 2026; reload-on-every-transition 25 Dec 2026. |

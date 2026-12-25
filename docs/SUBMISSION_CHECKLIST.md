@@ -1,7 +1,7 @@
 # Submission checklist — Guard Orbit (Stellar Hacks: Full Orbit)
 
 - **Submit: 26 Dec 2026** (Will's plan, moved up from 27 Dec). **Deadline: 30 Dec 2026, 03:00 WIB** (29 Dec 20:00 UTC).
-- **Repo:** https://github.com/willdinata/guard-orbit — public, HEAD `5f6cd49` (26 Dec 2026).
+- **Repo:** https://github.com/willdinata/guard-orbit — public, branch master.
 - **Live site:** https://guardorbit.vercel.app — verified HTTP 200 on 26 Dec 2026, current versions (app.js?v=13, auth.js?v=12, soroban.bundle.js?v=13, create-vault.bundle.js?v=11, style.css?v=9, dashboard.js?v=4).
 - **Draft:** `docs/SUBMISSION_DRAFT.md` — cleaned 26 Dec 2026: pure submission text now, nothing in it is addressed to Will. All process notes for Will live in this checklist.
 - **Demo script:** `docs/DEMO_SCRIPT.md` — rewritten 25 Dec 2026, website-first (phone clips + terminal replay).
@@ -9,7 +9,7 @@
 ## Ready — no action needed
 
 - [x] Draft rewritten for the Dec 21–25 product (live site, demo login + one-tap button, create-vault, SAC deposit, live allowlist, reload on every transition).
-- [x] Repo public, HEAD `5f6cd49`, working tree clean.
+- [x] Repo public, working tree clean.
 - [x] Live site verified 25 Dec 2026 (HTTP 200, current `?v=` on all files).
 - [x] Tests green at HEAD: 127/127 (cargo 50/50, merchant 21/21, dashboard 33/33, agent-connector 23/23) + create-vault smoke 91/91, app allowlist harness 30/30, auth harness 12/12, allowlist pre-check 8/8, try-guard 21/21.
 - [x] Live proofs on record: Vault #7 good pay / forced #12 block / recovery; Vault #8 band proof; Vault #9 session keys; Will's phone proof 21 Dec (vault CDBU…I6VX, 20 USDC SAC deposit, five pays $1/$3/$5/$5/$5); demo reset proven twice.

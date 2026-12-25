@@ -261,7 +261,7 @@ python3 scripts/merchant-buy.py       # POST /buy + Horizon verification
 ```
 
 Full instructions: `docs/RUN.md`. Demo script: `docs/DEMO_SCRIPT.md`.
-Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIufo (Unlisted; the Dec 17 recording, `docs/demo/demo-screen-recording.mp4`, 103 s, is stale and superseded). The video shows the current product on the live website (demo login, create vault, deposit, $1 pay). Post text: `docs/YOUTUBE_POST.md`.
+Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIufo (Unlisted; the Dec 17 recording, `docs/demo/demo-screen-recording.mp4`, 103 s, is stale and superseded). The video shows the current product on the live website. Post text: `docs/YOUTUBE_POST.md`.
 
 ## Submission requirements checklist
 

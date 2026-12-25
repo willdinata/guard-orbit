@@ -256,7 +256,7 @@ python3 scripts/merchant-buy.py       # POST /buy + Horizon verification
 ```
 
 Full instructions: `docs/RUN.md`. Demo script: `docs/DEMO_SCRIPT.md`.
-Demo video: **not yet recorded.** The Dec 17 recording (`docs/demo/demo-screen-recording.mp4`, 103 s) predates the website, the auth gate, create-vault, and the SAC deposit — it is stale. A new ~2-minute video of the current product is planned before submission (script: `docs/DEMO_SCRIPT.md`); the website parts are screen-recorded from a phone, the terminal replay is recorded on the VM.
+Demo video: **recorded and uploaded 26 Dec 2026** — https://youtu.be/OlONvrFIufo (Unlisted; the Dec 17 recording, `docs/demo/demo-screen-recording.mp4`, 103 s, is stale and superseded). The video shows the current product on the live website (demo login, create vault, deposit, $1 pay). Post text: `docs/YOUTUBE_POST.md`.
 
 ## Submission requirements checklist
 
@@ -266,14 +266,14 @@ Demo video: **not yet recorded.** The Dec 17 recording (`docs/demo/demo-screen-r
 | Runs on Stellar testnet/mainnet, with contract IDs and tx hashes | **MET** | Vault #7 on testnet + 8 settled tx hashes above (deploy, fund, 2× 5 USDC pays, demo replay 2× 0.01 USDC pays, merchant buy); Vault #5 history kept; `docs/PROGRESS.md`. |
 | Clear run instructions | **MET** | README one-command demo + `docs/RUN.md` + `docs/DEMO_SCRIPT.md`. |
 | Working product | **MET** | Live vaults, merchant, dashboard, replay — proven on testnet 17 Dec 2026; live website with create-vault, SAC deposit, live allowlist and demo login proven from a phone 21 Dec 2026; reload-on-every-transition 25 Dec 2026. |
-| Demo video (optional) | **PENDING** | Dec 17 video is stale (predates the website). New ~2-min video planned before submit per `docs/DEMO_SCRIPT.md`; needs Will's phone clips (create vault, deposit, $1 pay). |
+| Demo video (optional) | **DONE** | Recorded and uploaded 26 Dec 2026 — https://youtu.be/OlONvrFIufo (Unlisted). Shows the current product on the live website. Post text: `docs/YOUTUBE_POST.md`. |
 | Only work done 14–29 Dec 2026 counts | **MET** | All work 17–25 Dec 2026 (Phases 1–7, website, create-vault, deposit, review fixes). |
 | Testnet only, no real funds | **MET** | Stated in README; no mainnet use anywhere. |
 
 ## Before submitting (Will's steps)
 
 1. Repo is public at https://github.com/willdinata/guard-orbit (HEAD `3d5f69a`) — no push needed.
-2. Decide the demo video: record the new ~2-minute video from `docs/DEMO_SCRIPT.md` (needs Will's phone clips) or submit without one. If the video goes public, decide its visibility (public vs unlisted) — the confidentiality scope is still open (see below).
+2. Demo video — DONE 26 Dec 2026: recorded and uploaded as Unlisted, https://youtu.be/OlONvrFIufo (post text: `docs/YOUTUBE_POST.md`).
 3. Decide the open product questions: (a) Opus contract-review fix #1 (checked_mul) — DONE 25 Dec 2026 (Vault #10 proven, website deploys 0.6.1); (b) website-review Low findings #2/#3/#4 — DONE 25 Dec 2026 (legacy fallback dropped, gate warning added, allowlist pre-check live).
 4. Submit on DoraHacks **27 Dec 2026** (Will's plan) — before the **29 Dec 2026, 20:00 UTC** deadline (30 Dec 03:00 WIB). Do not leave it to the last hour; the demo replay needs daily-cap headroom on Vault #7 (20 USDC/day, resets daily).
-5. Confidentiality (open since 21 Dec): the repo and site are already public. Decide before submit: video visibility, and whether the demo account stays on the site.
+5. Confidentiality (open since 21 Dec): the repo and site are already public. Video visibility DECIDED 26 Dec 2026 — Unlisted. Remaining: whether the demo account stays on the site.

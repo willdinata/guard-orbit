@@ -3,13 +3,13 @@
 > **Do not record a video from this file without checking the live state
 > first.** Run the preflight below. Total target: ~2 minutes of footage.
 > The demo is the live website first (a real user creating a vault and
-> paying from their phone), then the one-command replay (good pay → forced
+> paying from the new browser), then the one-command replay (good pay → forced
 > block → recovery) and the merchant. No narration of code, no terminal
 > scrolling.
 
 ## Who records what
 
-- **Will (phone, screen recording):** Shots 1 — the live website:
+- **Will (new browser — Windows B Chrome, screen recording):** Shots 1 — the live website:
   one-tap demo login, empty state, create vault, deposit, $1 pay.
   Send the clips to Minju; she assembles with ffmpeg.
 - **Minju (VM):** Shots 2–5 — the terminal replay, the merchant buy,
@@ -37,7 +37,7 @@
 
 # 4. Check the live website serves the current build:
 curl -s https://guardorbit.vercel.app/ | grep -o 'app.js?v=[0-9]*\|auth.js?v=[0-9]*'
-# Expect app.js?v=11, auth.js?v=10 (HEAD 3d5f69a, 25 Dec 2026).
+# Expect app.js?v=12, auth.js?v=10 (HEAD b2d2e73, 25 Dec 2026).
 ```
 
 ## RedStone staleness caveat — read before recording
@@ -60,7 +60,7 @@ a stale feed:
 
 ## Shots (in order)
 
-### Shot 1 — A new user, on the live website (0:00–0:50, phone screen recording, Will)
+### Shot 1 — A new user, on the live website (0:00–0:50, screen recording in the new browser, Will)
 
 On https://guardorbit.vercel.app, in a fresh tab:
 

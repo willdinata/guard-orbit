@@ -26,7 +26,9 @@ on bad data. Guard Orbit is a Soroban vault on Stellar testnet that
 holds testnet USDC and enforces two layers before any payment settles:
 
 - **Policy:** per-transaction cap (5 USDC), daily cap (20 USDC),
-  recipient allowlist, expiry. The owner can revoke instantly; raising a
+  recipient allowlist, expiry. The 5 USDC is the maximum per payment, not
+  the only amount — the website's Pay section offers $1 / $3 / $5 as quick
+  amounts, and any amount up to the 5 USDC cap is allowed. The owner can revoke instantly; raising a
   limit takes effect only after a 24-hour delay. (Vault #5, kept as
   history, used 0.05 / 0.10 USDC caps.)
 - **Fail-closed price guard (the core contribution):** before any payment,
